@@ -323,6 +323,13 @@
       "when": 1795866589004,
       "tag": "0045_impedir_reversao_de_carga_em_rota",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1795889969377,
+      "tag": "0046_consolidated_operations_finance",
+      "breakpoints": true
     }
   ]
 }

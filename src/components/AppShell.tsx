@@ -1,13 +1,14 @@
 import { Rows3, Rows4, Sun, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck } from "lucide-react";
+import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck, MapPinned } from "lucide-react";
 import { AgendaBell } from "./AgendaBell";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { GlobalSearch } from "./GlobalSearch";
 import { MODULES } from "@/lib/modules";
+import { ConsultaHost } from "./Consulta";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, isDriver, signOut } = useAuth();
@@ -33,7 +34,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ...(isAdmin ? [{ to: "/usuarios", label: "Usuários", icon: ShieldCheck, group: "Cadastros" }] : []),
     { to: "/motoristas", label: "Motoristas", icon: Users, group: "Cadastros" },
     { to: "/veiculos", label: "Veículos", icon: Truck, group: "Cadastros" },
-    { to: "/clientes-agendamento", label: "Clientes com Agendamento", icon: CalendarCheck, group: "Cadastros" },
+    { to: "/clientes-agendamento", label: "Clientes", icon: CalendarCheck, group: "Cadastros" },
+    { to: "/cidades", label: "Cidades", icon: MapPinned, group: "Cadastros" },
     { to: "/fornecedores", label: "Fornecedores", icon: Building2, group: "Cadastros" },
   ];
 
@@ -79,6 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </SheetContent>
       </Sheet>
       <main className="flex-1 overflow-auto p-4">{children}</main>
+      {!isDriver && <ConsultaHost />}
     </div>
   );
 }

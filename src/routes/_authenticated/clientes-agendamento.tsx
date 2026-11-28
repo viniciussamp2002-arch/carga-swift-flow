@@ -14,14 +14,14 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/clientes-agendamento")({
-  head: () => pageHead("Clientes com Agendamento Obrigatório", "Clientes que exigem agendamento para receber mercadorias"),
+  head: () => pageHead("Clientes", "Cadastro de clientes: apelido de exibição e necessidade de agendamento"),
   component: ClientesAgPage,
 });
 
 function ClientesAgPage() {
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
-  const [cnpj, setCnpj] = useState(""); const [nome, setNome] = useState(""); const [apelido, setApelido] = useState("");
+  const [cnpj, setCnpj] = useState(""); const [nome, setNome] = useState(""); const [apelido, setApelido] = useState(""); const [necessita, setNecessita] = useState(true); const [orient, setOrient] = useState("");
   const { data: rows = [] } = useQuery({
     queryKey: ["clientes-ag"],
     queryFn: async () => (await supabase.from("clientes_agendamento").select("*").order("nome")).data ?? [],
@@ -34,27 +34,34 @@ function ClientesAgPage() {
       return Array.from(m.entries()).map(([c, n]) => ({ cnpj: c, nome: n })).sort((a, b) => a.nome.localeCompare(b.nome));
     },
   });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["clientes-ag"] }); qc.invalidateQueries({ queryKey: ["agendamentos"] }); qc.invalidateQueries({ queryKey: ["notas"] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["clientes-ag"] }); qc.invalidateQueries({ queryKey: ["clientes-alias"] }); qc.invalidateQueries({ queryKey: ["agendamentos"] }); qc.invalidateQueries({ queryKey: ["notas"] }); };
   const add = useMutation({
     mutationFn: async () => {
       const c = onlyDigits(cnpj);
       if (c.length !== 14 && c.length !== 11) throw new Error("Informe um CNPJ (14 dígitos) ou CPF válido");
-      const { error } = await supabase.from("clientes_agendamento").insert({ cnpj: c, nome: nome.trim(), apelido: apelido.trim() });
+      const { error } = await supabase.from("clientes_agendamento").insert({ cnpj: c, nome: nome.trim(), apelido: apelido.trim(), necessita_agendamento: necessita, observacoes: orient.trim() || null });
       if (error) throw new Error(error.code === "23505" ? "Cliente já cadastrado" : error.message);
       // notas já no depósito desse cliente passam a ter vínculo de agendamento
-      await supabase.from("notas_fiscais").update({ cnpj_destinatario: c }).eq("cnpj_destinatario", c).eq("recebida", true).in("status", ["disponivel", "separacao", "carregamento"]);
+      if (necessita) await supabase.from("notas_fiscais").update({ cnpj_destinatario: c }).eq("cnpj_destinatario", c).eq("recebida", true).in("status", ["disponivel", "separacao", "carregamento"]);
     },
-    onSuccess: () => { toast.success("Cliente adicionado"); setCnpj(""); setNome(""); setApelido(""); refresh(); },
+    onSuccess: () => { toast.success("Cliente adicionado"); setCnpj(""); setNome(""); setApelido(""); setOrient(""); setNecessita(true); refresh(); },
     onError: (e: any) => toast.error(e.message),
   });
-  const toggle = async (r: any, ativo: boolean) => { const { error } = await supabase.from("clientes_agendamento").update({ ativo }).eq("id", r.id); if (error) toast.error(error.message); refresh(); };
+  const toggle = async (r: any, v: boolean) => {
+    const { error } = await supabase.from("clientes_agendamento").update({ necessita_agendamento: v }).eq("id", r.id);
+    if (error) { toast.error(error.message); return; }
+    // ao passar a exigir agendamento, as notas desse cliente ainda no depósito entram em Agendamentos
+    if (v) await supabase.from("notas_fiscais").update({ cnpj_destinatario: r.cnpj }).eq("cnpj_destinatario", r.cnpj).eq("recebida", true).in("status", ["disponivel", "separacao", "carregamento"]);
+    refresh();
+  };
+  const setField = async (r: any, campo: "apelido" | "observacoes", valor: string) => { if (valor === (r[campo] ?? "")) return; const { error } = await supabase.from("clientes_agendamento").update(campo === "apelido" ? { apelido: valor.trim() } : { observacoes: valor.trim() }).eq("id", r.id); if (error) toast.error(error.message); else refresh(); };
   const del = async (r: any) => { const { error } = await supabase.from("clientes_agendamento").delete().eq("id", r.id); if (error) toast.error(error.message); refresh(); };
   const fmtC = (c: string) => c.length === 14 ? c.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5") : c;
 
   return (
     <div>
       <DepositoTabs />
-      <PageHeader title="Clientes com Agendamento Obrigatório" subtitle="Identificação pelo CNPJ do destinatário no XML. Notas recebidas desses clientes vão automaticamente para Agendamentos." />
+      <PageHeader title="Clientes" subtitle="Identificação pelo CNPJ do destinatário no XML. O apelido muda só o nome exibido; somente clientes marcados com agendamento entram em Agendamentos." />
       {isAdmin ? (
         <div className="mb-3 flex flex-wrap gap-2 items-end bg-card border rounded-md p-3">
           <div><div className="text-[11px] mb-1">Cliente dos XMLs importados</div>
@@ -62,19 +69,22 @@ function ClientesAgPage() {
               <option value="">Escolher…</option>{sugestoes.map((s) => <option key={s.cnpj} value={s.cnpj}>{s.nome} — {fmtC(s.cnpj)}</option>)}
             </select></div>
           <div><div className="text-[11px] mb-1">CNPJ*</div><Input className="h-9 w-48" value={cnpj} onChange={(e) => setCnpj(e.target.value)} /></div>
-          <div className="flex-1 min-w-[200px]"><div className="text-[11px] mb-1">Nome (ex.: Sendas)</div><Input className="h-9" value={nome} onChange={(e) => setNome(e.target.value)} /></div>
+          <div className="flex-1 min-w-[200px]"><div className="text-[11px] mb-1">Razão social</div><Input className="h-9" value={nome} onChange={(e) => setNome(e.target.value)} /></div>
           <div><div className="text-[11px] mb-1">Apelido</div><Input aria-label="Apelido" className="h-9 w-48" value={apelido} onChange={e => setApelido(e.target.value)} /></div>
+          <div><div className="text-[11px] mb-1">Necessita de agendamento?</div><select aria-label="Necessita de agendamento?" className="h-9 border rounded px-2 bg-background" value={necessita ? "sim" : "nao"} onChange={e => setNecessita(e.target.value === "sim")}><option value="sim">Sim</option><option value="nao">Não</option></select></div>
+          {necessita && <div className="min-w-[200px]"><div className="text-[11px] mb-1">Orientações de agendamento</div><Input aria-label="Orientações de agendamento" className="h-9" value={orient} onChange={e => setOrient(e.target.value)} /></div>}
           <Button className="h-9" disabled={add.isPending || !cnpj} onClick={() => add.mutate()}><Plus className="h-4 w-4 mr-1" />Adicionar</Button>
         </div>
       ) : <p className="mb-3 text-sm text-muted-foreground">Somente administradores podem alterar esta lista.</p>}
       <div className="bg-card border rounded-md overflow-auto">
         <table className="table-erp">
-          <thead><tr><th>Cliente</th><th>Apelido</th><th>CNPJ</th><th>Ativo</th><th></th></tr></thead>
+          <thead><tr><th>Razão social</th><th>Apelido / nome de exibição</th><th>CNPJ</th><th>Necessita de agendamento?</th><th>Orientações de agendamento</th><th></th></tr></thead>
           <tbody>
-            {rows.map((r: any) => <tr key={r.id}><td className="font-semibold">{r.nome || "—"}</td><td><Input aria-label={`Apelido de ${r.nome}`} disabled={!isAdmin} defaultValue={r.apelido ?? ""} key={r.apelido} onBlur={async e => { if (e.target.value === (r.apelido ?? "")) return; const { error } = await supabase.from("clientes_agendamento").update({ apelido: e.target.value.trim() }).eq("id", r.id); if (error) toast.error(error.message); else refresh(); }} /></td><td className="font-mono">{fmtC(r.cnpj)}</td>
-              <td><Switch checked={r.ativo} disabled={!isAdmin} onCheckedChange={(v) => toggle(r, v)} /></td>
+            {rows.map((r: any) => <tr key={r.id}><td className="font-semibold">{r.nome || "—"}</td><td><Input aria-label={`Apelido de ${r.nome}`} disabled={!isAdmin} defaultValue={r.apelido ?? ""} key={r.apelido} onBlur={e => setField(r, "apelido", e.target.value)} /></td><td className="font-mono">{fmtC(r.cnpj)}</td>
+              <td><label className="flex items-center gap-2"><Switch aria-label={`Agendamento de ${r.nome}`} checked={r.necessita_agendamento} disabled={!isAdmin} onCheckedChange={(v) => toggle(r, v)} />{r.necessita_agendamento ? "Sim" : "Não"}</label></td>
+              <td><Input aria-label={`Orientações de ${r.nome}`} disabled={!isAdmin || !r.necessita_agendamento} defaultValue={r.observacoes ?? ""} key={r.observacoes ?? ""} onBlur={e => setField(r, "observacoes", e.target.value)} /></td>
               <td>{isAdmin && <button onClick={() => del(r)} className="text-destructive"><Trash2 className="h-4 w-4" /></button>}</td></tr>)}
-            {rows.length === 0 && <tr><td colSpan={5} className="text-center text-muted-foreground py-8">Nenhum cliente cadastrado</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={6} className="text-center text-muted-foreground py-8">Nenhum cliente cadastrado</td></tr>}
           </tbody>
         </table>
       </div>

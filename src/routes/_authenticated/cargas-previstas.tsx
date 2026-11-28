@@ -35,6 +35,9 @@ import { FilterTh } from "@/components/ColumnFilter";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
 import { esc, openReport, tableHtml } from "@/lib/print-report";
 import { Printer, Columns3 } from "lucide-react";
+import { inboundSuppliers, supplierCards } from "@/lib/inbound-supplier-cards";
+import { useClientAliases } from "@/hooks/useClientAliases";
+import { NotaLink } from "@/components/Consulta";
 import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData } from "@/lib/inbound-print-columns";
 
 export const Route = createFileRoute("/_authenticated/cargas-previstas")({
@@ -69,7 +72,7 @@ function CargasEntradaPage() {
     queryKey: ["cargas-entrada"],
     queryFn: async () => {
       const { data, error } = await supabase.from("cargas_entrada")
-        .select("*, notas_fiscais(peso, volumes, valor, recebida)").order("created_at", { ascending: false });
+        .select("*, notas_fiscais(peso, volumes, valor, recebida, fornecedor)").order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -79,7 +82,12 @@ function CargasEntradaPage() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [printing, setPrinting] = useState(false);
   const [printColumns, setPrintColumns] = useState<string[]>(DEFAULT_INBOUND_PRINT_COLUMNS);
-  const base = cargas.filter(c => (statusF === "__all__" || c.status === statusF) && (stateF === "todas" || c.situacao === stateF));
+  const alias = useClientAliases();
+  const [visao, setVisao] = useState<"fornecedor" | "todas">("fornecedor");
+  const [fornCard, setFornCard] = useState<string | null>(null);
+  const stateBase = cargas.filter(c => (statusF === "__all__" || c.status === statusF) && (stateF === "todas" || c.situacao === stateF));
+  const base = fornCard ? stateBase.filter((c: any) => inboundSuppliers(c).includes(fornCard)) : stateBase;
+  const cards = supplierCards(stateBase);
   const get: Record<string, (c: any) => string> = {
     transp: (c) => c.numero_transporte ?? "", transportadora: (c) => c.transportadora ?? "", forn: (c) => c.fornecedor ?? "",
     mot: (c) => [c.motorista, c.placa].filter(Boolean).join(" • "), carreg: (c) => fmtDate(c.data_carregamento && c.data_carregamento + "T12:00") ?? "",
@@ -96,16 +104,16 @@ function CargasEntradaPage() {
     if (!list.length || !printColumns.length) return;
     setPrinting(true);
     try {
-      const { data: ns, error } = await supabase.from("notas_fiscais").select("id,carga_entrada_id,numero,fornecedor,cliente,cidade,uf,peso,volumes,valor").in("carga_entrada_id", list.map((c: any) => c.id)).order("numero");
+      const { data: ns, error } = await supabase.from("notas_fiscais").select("id,carga_entrada_id,numero,fornecedor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor").in("carga_entrada_id", list.map((c: any) => c.id)).order("numero");
       if (error) throw error;
       let body = ""; const all = new Map<string, any>();
       for (const c of list) {
-        const notas = [...new Map((ns ?? []).filter((n) => n.carga_entrada_id === c.id).map((n) => [n.id, n])).values()];
+        const notas = [...new Map((ns ?? []).filter((n) => n.carga_entrada_id === c.id).map((n) => [n.id, { ...n, cliente: alias(n.cliente, n.cnpj_destinatario) }])).values()];
         notas.forEach((n) => all.set(n.id, n));
         const t = sum(notas);
         const printed = inboundPrintData(printColumns, c, notas);
         body += `<h2>Carga ${esc(c.numero_transporte || "—")} — ${esc(ENTRADA_STATUS_LABEL[c.status] ?? c.status)}${c.situacao !== "ativa" ? ` (${esc(LOAD_STATE_LABEL[c.situacao])})` : ""}</h2>`
-          + tableHtml(printed.headers, printed.rows, printed.right)
+          + tableHtml(printed.headers, printed.rows, printed.right, printed.widths)
           + `<p><b>Subtotal: ${t.notas} NF | ${fmtNum(t.peso, 3)} kg | ${fmtNum(t.volumes)} volumes | ${fmtBRL(t.valor)}</b></p>`;
       }
       const g = sum([...all.values()]);
@@ -156,6 +164,23 @@ function CargasEntradaPage() {
           <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id)) || !printColumns.length || printing} onClick={imprimirCargas}><Printer className="h-4 w-4 mr-1" />IMPRIMIR CARGAS{sel.size ? ` (${sel.size})` : ""}</Button>
           {canWrite && <Button size="sm" className="h-9" onClick={() => setForm({ ...EMPTY })}><Plus className="h-4 w-4 mr-1" />Nova carga de entrada</Button>}
         </>} />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button size="sm" variant={visao === "fornecedor" ? "default" : "outline"} onClick={() => { setVisao("fornecedor"); setFornCard(null); }}>Por fornecedor</Button>
+        <Button size="sm" variant={visao === "todas" ? "default" : "outline"} onClick={() => setVisao("todas")}>Todas as cargas</Button>
+        {fornCard && visao === "todas" && <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">Fornecedor: <b>{fornCard}</b><button aria-label="Remover filtro de fornecedor" onClick={() => setFornCard(null)}>✕</button></span>}
+      </div>
+      {visao === "fornecedor" ? <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {cards.map((k) => <button key={k.fornecedor} type="button" onClick={() => { setFornCard(k.fornecedor); setVisao("todas"); }}
+          className={`text-left bg-card border rounded-lg p-3 flex flex-col gap-2 shadow-sm hover:shadow-md transition-shadow ${k.transito ? "border-primary border-2" : ""}`}>
+          <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{k.fornecedor}</div>
+          <div className="grid grid-cols-3 gap-1 text-center">
+            <div className="rounded border py-2"><div className="text-2xl font-bold text-primary">{k.transito}</div><div className="text-[10px] uppercase text-muted-foreground">Em trânsito</div></div>
+            <div className="rounded border py-2"><div className="text-2xl font-bold">{k.recebidas}</div><div className="text-[10px] uppercase text-muted-foreground">Recebidas</div></div>
+            <div className="rounded border py-2"><div className="text-2xl font-bold">{k.total}</div><div className="text-[10px] uppercase text-muted-foreground">Total</div></div>
+          </div>
+        </button>)}
+        {!cards.length && <p className="text-sm text-muted-foreground col-span-full">Nenhuma carga de entrada neste filtro.</p>}
+      </div> :
       <div className="bg-card border rounded-md overflow-auto">
         <table className="table-erp">
           <thead><tr>
@@ -181,7 +206,7 @@ function CargasEntradaPage() {
             {rows.length === 0 && <tr><td colSpan={15} className="text-center text-muted-foreground py-8">Nenhuma carga nesta situação</td></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent className="max-w-2xl">
@@ -242,6 +267,7 @@ function CargaForm({ form, setForm }: { form: any; setForm: (f: any) => void }) 
 }
 
 function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (c: any) => void }) {
+  const alias = useClientAliases();
   const occurrenceMap = useOcorrencias();
   const { canWrite } = useAuth();
   const qc = useQueryClient();
@@ -358,7 +384,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <thead><tr><th>Nº NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade/UF</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>Recebida</th><th></th></tr></thead>
               <tbody>
                 {notas.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id) ? "occurrence-row" : ""}>
-                  <td className="font-mono">{n.numero}<OcorrenciaBadge nota={n} /></td><td>{n.fornecedor}</td><td>{n.cliente}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
+                  <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td>{n.fornecedor}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
                   <td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td>
                   <td>{n.recebida ? "Sim" : "Não"}</td>
                   <td>{acoes(n)}</td>
@@ -378,7 +404,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                   aberto && <tr key={g.k + "-x"}><td></td><td colSpan={8} className="p-0">
                     <table className="table-erp"><thead><tr><th>Nº NF</th><th>Chave de acesso</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th></th></tr></thead>
                       <tbody>{g.ns.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id)?"occurrence-row":""}>
-                        <td className="font-mono">{n.numero}<OcorrenciaBadge nota={n} /></td><td className="font-mono text-[10px]">{n.chave_nfe || "—"}</td><td>{n.fornecedor}</td><td>{n.cliente}</td>
+                        <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td className="font-mono text-[10px]">{n.chave_nfe || "—"}</td><td>{n.fornecedor}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
                         <td>{n.cidade}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td><td>{acoes(n)}</td>
                       </tr>)}</tbody></table>
                   </td></tr>,

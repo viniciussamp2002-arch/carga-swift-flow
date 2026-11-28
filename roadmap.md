@@ -92,3 +92,15 @@
 ## Atualização 28/11/2026 — montar carga pelo menu Ações
 - [x] Depósito: menu Ações ganha "Montar carga" (criar carga nova ou adicionar a uma carga em separação/carregamento, com contagem de notas na opção) e "Retirar da carga" (devolve notas selecionadas ao Depósito com motivo).
   - Validado como administrador com NF 13184: adicionada à Carga #17 (carga_id e status separacao confirmados no banco), depois retirada (carga_id nulo e status disponivel confirmados); menu bloqueia as duas ações quando a seleção não permite. 25 testes de load-lifecycle passaram, build OK. Nada publicado.
+
+## Implementação consolidada 28/11/2026 (documento completo)
+- [ ] 01 Impressão uniforme de várias cargas de entrada
+- [ ] 02/11 Montagem de carga: conferente, placa, sequência, agrupamento do mapa, registro pós-viagem, Colocar em Rota, frete interno
+- [ ] 03 Cards por fornecedor em Cargas de Entrada + Todas as cargas
+- [ ] 05/12 Clientes unificado (apelido independente de agendamento) e apelidos nas telas
+- [ ] 06 Agrupamento por cliente em linha única no Depósito
+- [ ] 07/13.4 Consulta universal da NF (painel) + CT-e/NFS-e
+- [ ] 08 Agendamentos: colunas, checkboxes, observação, protocolo, agrupamento por data
+- [ ] 09 Devoluções: origem pesquisável, itens do XML, classificações, etiquetas por pallet, modalidades de baixa, coleta numerada com anexo, abas
+- [ ] 10 Link da carga com resumo
+- [ ] 13 Financeiro: regra simplificada, Cadastros → Cidades com Excel, cards por fornecedor, três etapas de cobrança, pagamentos parciais, relatórios

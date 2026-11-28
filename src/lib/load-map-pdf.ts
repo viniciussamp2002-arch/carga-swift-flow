@@ -2,7 +2,7 @@ import { COMPANY } from "./company";
 import { fmtNum } from "./format";
 import { mapLinesPerPage, type MapLines, type MapRow } from "./load-map";
 
-export type MapHeader = { carga: string; motorista: string; placa: string; data: string };
+export type MapHeader = { carga: string; motorista: string; placa: string; data: string; conferente?: string };
 
 /** A4 landscape loading map modelled on Transmerida's paper form. No freight values are printed. */
 export async function loadMapPdf(h: MapHeader, rows: MapRow[], lines: MapLines) {
@@ -30,7 +30,7 @@ export async function loadMapPdf(h: MapHeader, rows: MapRow[], lines: MapLines) 
     y += rh; doc.setFont("helvetica", "normal"); doc.setFontSize(Math.min(8, rh * 1.9));
     for (let i = 0; i < per; i++) {
       const r = rows[p * per + i]; x = m;
-      const cells = [String(p * per + i + 1).padStart(2, "0"), r?.destino ?? "", r?.fornecedor ?? "", r ? fmtNum(r.peso, 2) : "", r ? fmtNum(r.volumes) : "", "", ""];
+      const cells = [String(p * per + i + 1).padStart(2, "0"), r?.destino ?? "", r?.fornecedor ?? "", r ? fmtNum(r.peso, 2) : "", r ? fmtNum(r.volumes) : "", r?.valor_unit != null ? fmtNum(r.valor_unit, 2) : "", r?.valor_unit != null ? fmtNum(r.valor_unit * r.volumes, 2) : ""];
       cols.forEach((c, j) => {
         doc.rect(x, y, c.w, rh);
         const s = doc.splitTextToSize(cells[j]!, c.w - 2)[0] ?? "";
@@ -58,7 +58,7 @@ export async function loadMapPdf(h: MapHeader, rows: MapRow[], lines: MapLines) 
     doc.setLineWidth(0.4); doc.line(m + bodyW / 3, y, m + bodyW / 3, y + th); doc.line(m + 2 * bodyW / 3, y, m + 2 * bodyW / 3, y + th);
     doc.setLineWidth(0.8); doc.roundedRect(m + bodyW + 2, y + 2, 30, th - 4, 4, 4);
     doc.setLineWidth(0.4); doc.line(m + bodyW + 22, y + 5, m + bodyW + 26, y + th / 2); doc.line(m + bodyW + 26, y + th / 2, m + bodyW + 22, y + th - 5);
-    const ix = m + bodyW + 40, iw = W - m - ix, lw = 28; const info: [string, string][] = [["CARGA Nº", h.carga], ["CONFERENTE", ""], ["MOTORISTA", h.motorista], ["PLACA", h.placa], ["DATA", h.data], ["HOR. INICIAL", ""], ["HOR. FINAL", ""]];
+    const ix = m + bodyW + 40, iw = W - m - ix, lw = 28; const info: [string, string][] = [["CARGA Nº", h.carga], ["CONFERENTE", h.conferente ?? ""], ["MOTORISTA", h.motorista], ["PLACA", h.placa], ["DATA", h.data], ["HOR. INICIAL", ""], ["HOR. FINAL", ""]];
     const ih = th / info.length; doc.setFontSize(7);
     info.forEach(([k, v], j) => { gray(); doc.rect(ix, y + j * ih, lw, ih, "FD"); doc.setFont("helvetica", "bold"); doc.text(k, ix + 1.5, y + j * ih + ih / 2 + 1); doc.rect(ix + lw, y + j * ih, iw - lw, ih); doc.setFont("helvetica", "normal"); doc.text(v, ix + lw + 1.5, y + j * ih + ih / 2 + 1); });
     doc.setFontSize(6); doc.text(COMPANY.apresentacao, W - m, H - 3, { align: "right" });

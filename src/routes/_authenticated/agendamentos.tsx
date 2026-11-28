@@ -1,5 +1,9 @@
 import { pageHead } from "@/lib/page-head";
-import { schedulingClientName } from "@/lib/client-display";
+import { useClientAliases } from "@/hooks/useClientAliases";
+import { NotaLinks } from "@/components/Consulta";
+import { groupSchedules, triState } from "@/lib/schedule-groups";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Paperclip, Eye as EyeIcon } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { AgendaBell } from "@/components/AgendaBell";
@@ -52,15 +56,13 @@ function AgendamentosPage() {
     },
   });
 
-  const { data: clientes = [] } = useQuery({ queryKey: ["clientes-ag"], queryFn: async () => {
-    const r = await supabase.from("clientes_agendamento").select("cnpj,nome,apelido"); if (r.error) throw r.error; return r.data;
-  } });
-  const clienteNome = (n: any) => schedulingClientName(n.cliente, n.cnpj_destinatario, clientes);
+  const alias = useClientAliases();
+  const clienteNome = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const filtered = useMemo(() => {
     const t = busca.trim().toLowerCase();
     return rows.filter((r: any) => (visao === "historico" ? isDelivered(r.nota.status) : !isDelivered(r.nota.status)) && (filtro === "todos" || r.status === filtro) &&
       (!t || [r.nota.numero, clienteNome(r.nota), r.nota.cliente, r.nota.fornecedor, r.nota.cidade, r.protocolo].some((v) => String(v ?? "").toLowerCase().includes(t))));
-  }, [rows, filtro, busca, visao, clientes]);
+  }, [rows, filtro, busca, visao, alias]);
   const entrega = (r: any) => {
     const e = (r.nota.entregas ?? []).filter((x: any) => x.resultado === "entregue").sort((a: any, b: any) => b.data_evento.localeCompare(a.data_evento))[0];
     return e?.data_evento ?? null;
@@ -72,12 +74,13 @@ function AgendamentosPage() {
     prot: (r) => r.protocolo ?? "", st: (r) => AG_STATUS_LABEL[r.status] ?? "", ent: (r) => REC_CLIENTE_LABEL[r.status_recebimento] ?? "",
   };
   colGet.peso = (r) => fmtNum(r.nota.peso, 3); colGet.sit = (r) => operationalSituation(r, r.nota.status, hoje); colGet.rec = (r) => r.nota.data_chegada ? fmtDate(r.nota.data_chegada + "T12:00") : "";
+  colGet.obs = (r) => r.observacoes ?? ""; colGet.solic = (r) => r.solicitado ? "Sim" : "Não"; colGet.agend = (r) => r.agendado ? "Sim" : "Não"; colGet.entr = (r) => r.entrada_realizada ? "Sim" : "Não"; colGet.prot = (r) => r.protocolo_path ? "Anexado" : "Sem protocolo";
   colGet.stn = (r) => NOTA_STATUS_LABEL[r.nota.status] ?? ""; colGet.dent = (r) => fmtDateTime(entrega(r)) ?? "";
   const visible = useMemo(() => {
     const base = applyColumnFilters(filtered, colF, colGet);
     return sort ? sortRows(base, sort, colGet, { peso: (r: any) => Number(r.nota.peso ?? 0), data: (r: any) => Date.parse(r.data_agendada ?? "9999-12-31"), rec: (r: any) => Date.parse(r.nota.data_chegada ?? "9999-12-31") })
       : [...base].sort((a: any, b: any) => (a.data_agendada ?? "9999").localeCompare(b.data_agendada ?? "9999"));
-  }, [filtered, colF, sort, clientes]);
+  }, [filtered, colF, sort, alias]);
   const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(filtered, colF, colGet, k)} filters={colF} setFilters={setColF} sort={sort} setSort={setSort} />;
   const base = rows.filter((r: any) => (visao === "historico") === isDelivered(r.nota.status));
   const contagem = (s: string) => s === "todos" ? base.length : base.filter((r: any) => r.status === s).length;
@@ -113,6 +116,24 @@ function AgendamentosPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const saveMany = async (list: any[], patch: Record<string, any>, label: string) => {
+    const before = list.map((r) => ({ r, prev: Object.fromEntries(Object.keys(patch).map((k) => [k, r[k] ?? null])) }));
+    const apply = async (items: { id: string; nota: any; values: Record<string, any> }[], tag: string) => {
+      for (const it of items) {
+        const { error } = await supabase.from("agendamentos").update(it.values as any).eq("id", it.id);
+        if (error) throw error;
+        await supabase.from("historico").insert({ entidade: "agendamento", entidade_id: it.nota.id, acao: "edicao", user_id: user?.id, descricao: `NF ${it.nota.numero} — ${tag}` });
+      }
+      qc.invalidateQueries({ queryKey: ["agendamentos"] }); qc.invalidateQueries({ queryKey: ["notas"] });
+    };
+    try {
+      const desc = (v: Record<string, any>) => Object.entries(v).filter(([k]) => k !== "protocolo_path").map(([, x]) => x === true ? "marcado" : x === false ? "desmarcado" : `"${x ?? ""}"`).join(", ");
+      await apply(list.map((r) => ({ id: r.id, nota: r.nota, values: patch })), `${label}: ${desc(patch)}`);
+      hist.push({ label: `${label} — NF ${list.map((r) => r.nota.numero).join(", ")}`,
+        undo: () => apply(before.map((b) => ({ id: b.r.id, nota: b.r.nota, values: b.prev })), `${label} (desfeito)`),
+        redo: () => apply(list.map((r) => ({ id: r.id, nota: r.nota, values: patch })), `${label} (refeito)`) });
+    } catch (e: any) { toast.error(e.message); }
+  };
   const solicitar = (r: any) => upd.mutate({ r, campo: "status", valor: "solicitado", label: "Status" });
 
   function exportar() {
@@ -162,35 +183,73 @@ function AgendamentosPage() {
       <div className="bg-card border rounded-md max-h-[calc(100vh-280px)] overflow-auto">
         <table className="table-erp">
           <thead><tr>
-            {th("nf", "Nº NF")}{th("forn", "Fornecedor")}{th("cli", "Cliente")}{th("cid", "Cidade/UF")}{th("peso", "Peso", "text-right")}
-            {th("sit", "Situação")}{th("rec", "Recebimento")}
-            {th("data", "Data agendada")}{th("prot", "Protocolo")}{th("st", "Status agend.")}{th("ent", "Entrada cliente")}
-            {th("stn", "Status entrega")}{th("dent", "Data entrega")}<th>Histórico</th>
+            {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("data", "Data de Agendamento")}
+            {th("solic", "Solicitado")}{th("agend", "Agendado")}{th("entr", "Entrada Realizada")}{th("obs", "Observação")}{th("prot", "Protocolo")}<th>Histórico</th>
           </tr></thead>
           <tbody>
-            {visible.map((r: any) => { const n = r.nota; return (
-              <tr key={r.id}>
-                <td className="font-mono font-semibold">{n.numeros_agrupados?.length ? n.numeros_agrupados.join(" + ") : n.numero}</td>
-                <td>{n.fornecedor}</td>
-                <td title={n.cliente}>{clienteNome(n)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
-                <td className="text-right">{fmtNum(n.peso, 3)}</td>
-                <td className="whitespace-nowrap">{operationalSituation(r, n.status, hoje)}</td>
-                <td>{fmtDate(n.data_chegada && n.data_chegada + "T12:00")}</td>
-                <td>{txt(r, "data_agendada", "Data agendada", "date", "w-36")}</td>
-                <td>{txt(r, "protocolo", "Protocolo")}</td>
-                <td>{sel(r, "status", "Status", AG_STATUS_LABEL)}</td>
-                <td>{sel(r, "status_recebimento", "Entrada cliente", REC_CLIENTE_LABEL)}</td>
-                <td>{NOTA_STATUS_LABEL[n.status]}</td>
-                <td>{fmtDateTime(entrega(r))}</td>
-                <td><HistoricoNota notaId={n.id} /></td>
-              </tr>); })}
-            {visible.length === 0 && <tr><td colSpan={14} className="text-center text-muted-foreground py-8">
-              Nenhum agendamento. Notas de clientes cadastrados em Cadastros › Clientes com Agendamento aparecem aqui ao serem recebidas.</td></tr>}
+            {groupSchedules(visible).map((g) => g.header
+              ? <tr key={g.key} className="bg-muted/60"><td colSpan={11} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
+              : <GroupRow key={g.key} rows={g.rows} canWrite={canWrite} nome={clienteNome(g.rows[0].nota)} saveMany={saveMany} />)}
+            {visible.length === 0 && <tr><td colSpan={11} className="text-center text-muted-foreground py-8">
+              Nenhum agendamento. Notas de clientes marcados com agendamento em Cadastros › Clientes aparecem aqui ao serem recebidas.</td></tr>}
           </tbody>
         </table>
       </div>
     </div>
   );
+}
+
+function GroupRow({ rows, canWrite, nome, saveMany }: { rows: any[]; canWrite: boolean; nome: string; saveMany: (rows: any[], patch: Record<string, any>, label: string) => Promise<void> }) {
+  const n = rows[0].nota;
+  const notas = rows.map((r) => ({ id: r.nota.id, numero: r.nota.numeros_agrupados?.length ? r.nota.numeros_agrupados.join(" + ") : r.nota.numero }));
+  const obs = [...new Set(rows.map((r) => r.observacoes ?? ""))];
+  const box = (campo: "solicitado" | "agendado" | "entrada_realizada", label: string) => {
+    const st = triState(rows.map((r) => !!r[campo]));
+    const which = rows.filter((r) => !!r[campo]).map((r) => r.nota.numero).join(", ");
+    return <td className="text-center" title={st === "indeterminate" ? `Marcadas: ${which}. Clique para aplicar a todas: ${notas.map((x) => x.numero).join(", ")}` : `Aplica-se a: ${notas.map((x) => x.numero).join(", ")}`}>
+      <Checkbox aria-label={`${label} NF ${notas.map((x) => x.numero).join(", ")}`} disabled={!canWrite} checked={st} onCheckedChange={(v) => saveMany(rows, { [campo]: v === true }, label)} />
+      {st === "indeterminate" && <div className="text-[10px] text-muted-foreground">parcial</div>}
+    </td>;
+  };
+  const [busy, setBusy] = useState(false);
+  async function upload(file: File) {
+    if (!/\.(pdf|jpe?g)$/i.test(file.name)) { toast.error("Envie PDF, JPG ou JPEG"); return; }
+    setBusy(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const path = `agendamentos/${u.user?.id}/${Date.now()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
+      const up = await supabase.storage.from("ocorrencias").upload(path, file, { contentType: file.type || undefined });
+      if (up.error) throw up.error;
+      await saveMany(rows, { protocolo_path: path, protocolo_nome: file.name }, "Protocolo anexado");
+    } catch (e: any) { toast.error(e.message ?? "Falha ao anexar"); } finally { setBusy(false); }
+  }
+  async function view(download: boolean) {
+    const r = await supabase.storage.from("ocorrencias").createSignedUrl(rows[0].protocolo_path, 600, download ? { download: rows[0].protocolo_nome ?? true } : undefined);
+    if (r.error || !r.data) { toast.error("Não foi possível abrir o protocolo"); return; }
+    window.open(r.data.signedUrl, "_blank");
+  }
+  const protocolos = [...new Set(rows.map((r) => r.protocolo_path ?? ""))];
+  const date = [...new Set(rows.map((r) => r.data_agendada ?? ""))];
+  return <tr>
+    <td title={n.cliente} className="font-semibold">{nome}</td>
+    <td>{n.fornecedor}</td>
+    <td>{n.cidade}{n.uf && `/${n.uf}`}</td>
+    <td className="font-mono"><NotaLinks notas={notas} /></td>
+    <td>{canWrite ? <input type="date" aria-label={`Data de agendamento NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={date.length === 1 ? date[0] : ""} key={date.join("|")} className="h-8 w-36 border rounded px-1 bg-background"
+      onBlur={(e) => { if (date.length === 1 && e.target.value === date[0]) return; saveMany(rows, { data_agendada: e.target.value || null }, "Data agendada"); }} /> : (date[0] ? fmtDate(date[0] + "T12:00") : "—")}</td>
+    {box("solicitado", "Solicitado")}{box("agendado", "Agendado")}{box("entrada_realizada", "Entrada realizada")}
+    <td>{canWrite ? <input aria-label={`Observação NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={obs.length === 1 ? obs[0] : ""} placeholder={obs.length > 1 ? "Observações diferentes" : "Responsável, orientações…"} key={obs.join("|")} className="h-8 w-56 border rounded px-1 bg-background"
+      onBlur={(e) => { if (obs.length === 1 && e.target.value === obs[0]) return; if (obs.length > 1 && !e.target.value) return; saveMany(rows, { observacoes: e.target.value }, "Observação"); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /> : (obs.join(" / ") || "—")}</td>
+    <td className="whitespace-nowrap">
+      {protocolos.length === 1 && protocolos[0] ? <span className="inline-flex gap-1 items-center"><Paperclip className="h-3.5 w-3.5 text-success" aria-label="Protocolo anexado" />
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => view(false)}><EyeIcon className="h-3 w-3 mr-1" />Ver</Button>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => view(true)}>Baixar</Button></span>
+        : protocolos.length > 1 ? <span className="text-xs text-muted-foreground">Protocolos diferentes</span> : null}
+      {canWrite && <label className="ml-1 inline-flex items-center text-xs underline cursor-pointer">{busy ? "Enviando…" : protocolos[0] ? "Substituir" : "Anexar"}
+        <input type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} /></label>}
+    </td>
+    <td><HistoricoNota notaId={n.id} /></td>
+  </tr>;
 }
 
 function HistoricoNota({ notaId }: { notaId: string }) {

@@ -23,26 +23,28 @@ type PrintColumn = {
   key: string;
   label: string;
   numeric?: boolean;
+  /** relative width; every printed load uses the same proportions */
+  weight: number;
   value: (load: PrintLoad, note: PrintNote) => string | number;
 };
 const date = (value?: string | null) => fmtDate(value ? `${value}T12:00` : null);
 
 export const INBOUND_PRINT_COLUMNS: PrintColumn[] = [
-  { key: "transporte", label: "Transporte", value: (c) => c.numero_transporte || "—" },
-  { key: "transportadora", label: "Transportadora", value: (c) => c.transportadora || "—" },
-  { key: "carregamento", label: "Data do carregamento", value: (c) => date(c.data_carregamento) },
-  { key: "motorista", label: "Motorista", value: (c) => c.motorista || "—" },
-  { key: "placa", label: "Placa", value: (c) => c.placa || "—" },
-  { key: "previsao", label: "Previsão de chegada", value: (c) => date(c.previsao_chegada) },
-  { key: "chegada", label: "Chegada", value: (c) => fmtDateTime(c.data_chegada) },
-  { key: "nf", label: "NF", value: (_, n) => n.numero || "—" },
-  { key: "fornecedor", label: "Fornecedor", value: (_, n) => n.fornecedor || "—" },
-  { key: "cliente", label: "Cliente", value: (_, n) => n.cliente || "—" },
-  { key: "cidade", label: "Cidade", value: (_, n) => n.cidade || "—" },
-  { key: "uf", label: "UF", value: (_, n) => n.uf || "—" },
-  { key: "peso", label: "Peso (kg)", numeric: true, value: (_, n) => fmtNum(n.peso, 3) },
-  { key: "volumes", label: "Volumes", numeric: true, value: (_, n) => fmtNum(n.volumes) },
-  { key: "valor", label: "Valor NF", numeric: true, value: (_, n) => fmtBRL(n.valor) },
+  { key: "transporte", label: "Transporte", weight: 7, value: (c) => c.numero_transporte || "—" },
+  { key: "transportadora", label: "Transportadora", weight: 11, value: (c) => c.transportadora || "—" },
+  { key: "carregamento", label: "Data do carregamento", weight: 7, value: (c) => date(c.data_carregamento) },
+  { key: "motorista", label: "Motorista", weight: 10, value: (c) => c.motorista || "—" },
+  { key: "placa", label: "Placa", weight: 6, value: (c) => c.placa || "—" },
+  { key: "previsao", label: "Previsão de chegada", weight: 7, value: (c) => date(c.previsao_chegada) },
+  { key: "chegada", label: "Chegada", weight: 9, value: (c) => fmtDateTime(c.data_chegada) },
+  { key: "nf", label: "NF", weight: 6, value: (_, n) => n.numero || "—" },
+  { key: "fornecedor", label: "Fornecedor", weight: 13, value: (_, n) => n.fornecedor || "—" },
+  { key: "cliente", label: "Cliente", weight: 16, value: (_, n) => n.cliente || "—" },
+  { key: "cidade", label: "Cidade", weight: 10, value: (_, n) => n.cidade || "—" },
+  { key: "uf", label: "UF", weight: 3, value: (_, n) => n.uf || "—" },
+  { key: "peso", label: "Peso (kg)", weight: 7, numeric: true, value: (_, n) => fmtNum(n.peso, 3) },
+  { key: "volumes", label: "Volumes", weight: 5, numeric: true, value: (_, n) => fmtNum(n.volumes) },
+  { key: "valor", label: "Valor NF", weight: 8, numeric: true, value: (_, n) => fmtBRL(n.valor) },
 ];
 
 export const DEFAULT_INBOUND_PRINT_COLUMNS = ["transporte", "transportadora", "carregamento", "nf", "fornecedor", "cliente", "cidade", "uf", "peso", "volumes", "valor"];
@@ -53,5 +55,11 @@ export function inboundPrintData(selected: string[], load: PrintLoad, notes: Pri
     headers: columns.map((c) => c.label),
     rows: notes.map((n) => columns.map((c) => c.value(load, n))),
     right: columns.flatMap((c, i) => c.numeric ? [i] : []),
+    widths: columnWidths(columns.map((c) => c.weight)),
   };
+}
+/** Percent widths from relative weights; identical input always yields identical widths. */
+export function columnWidths(weights: number[]) {
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  return weights.map((w) => (w / total) * 100);
 }

@@ -16,45 +16,78 @@ export type Database = {
     Tables: {
       agendamentos: {
         Row: {
+          agendado: boolean
+          agendado_em: string | null
+          agendado_por: string | null
           created_at: string
           data_agendada: string | null
           data_entrada: string | null
           data_solicitacao: string | null
+          entrada_em: string | null
+          entrada_por: string | null
+          entrada_realizada: boolean
           horario: string | null
           id: string
           nota_id: string
           observacoes: string | null
           protocolo: string | null
+          protocolo_nome: string | null
+          protocolo_path: string | null
+          solicitado: boolean
+          solicitado_em: string | null
+          solicitado_por: string | null
           solicitante: string | null
           status: Database["public"]["Enums"]["agendamento_status"]
           status_recebimento: Database["public"]["Enums"]["recebimento_cliente_status"]
           updated_at: string
         }
         Insert: {
+          agendado?: boolean
+          agendado_em?: string | null
+          agendado_por?: string | null
           created_at?: string
           data_agendada?: string | null
           data_entrada?: string | null
           data_solicitacao?: string | null
+          entrada_em?: string | null
+          entrada_por?: string | null
+          entrada_realizada?: boolean
           horario?: string | null
           id?: string
           nota_id: string
           observacoes?: string | null
           protocolo?: string | null
+          protocolo_nome?: string | null
+          protocolo_path?: string | null
+          solicitado?: boolean
+          solicitado_em?: string | null
+          solicitado_por?: string | null
           solicitante?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           status_recebimento?: Database["public"]["Enums"]["recebimento_cliente_status"]
           updated_at?: string
         }
         Update: {
+          agendado?: boolean
+          agendado_em?: string | null
+          agendado_por?: string | null
           created_at?: string
           data_agendada?: string | null
           data_entrada?: string | null
           data_solicitacao?: string | null
+          entrada_em?: string | null
+          entrada_por?: string | null
+          entrada_realizada?: boolean
           horario?: string | null
           id?: string
           nota_id?: string
           observacoes?: string | null
           protocolo?: string | null
+          protocolo_nome?: string | null
+          protocolo_path?: string | null
+          solicitado?: boolean
+          solicitado_em?: string | null
+          solicitado_por?: string | null
           solicitante?: string | null
           status?: Database["public"]["Enums"]["agendamento_status"]
           status_recebimento?: Database["public"]["Enums"]["recebimento_cliente_status"]
@@ -205,15 +238,21 @@ export type Database = {
       }
       cargas: {
         Row: {
+          conferente: string | null
           created_at: string
           created_by: string | null
           data_finalizacao: string | null
           data_prevista_saida: string | null
           data_saida: string | null
           id: string
+          mapa_anexos: string[]
+          mapa_layout: Json
+          mapa_modo: string
+          mapa_registro: Json
           motorista_id: string | null
           numero: number
           observacoes: string | null
+          placa: string | null
           situacao: string
           situacao_em: string | null
           situacao_motivo: string | null
@@ -223,15 +262,21 @@ export type Database = {
           veiculo_id: string | null
         }
         Insert: {
+          conferente?: string | null
           created_at?: string
           created_by?: string | null
           data_finalizacao?: string | null
           data_prevista_saida?: string | null
           data_saida?: string | null
           id?: string
+          mapa_anexos?: string[]
+          mapa_layout?: Json
+          mapa_modo?: string
+          mapa_registro?: Json
           motorista_id?: string | null
           numero?: number
           observacoes?: string | null
+          placa?: string | null
           situacao?: string
           situacao_em?: string | null
           situacao_motivo?: string | null
@@ -241,15 +286,21 @@ export type Database = {
           veiculo_id?: string | null
         }
         Update: {
+          conferente?: string | null
           created_at?: string
           created_by?: string | null
           data_finalizacao?: string | null
           data_prevista_saida?: string | null
           data_saida?: string | null
           id?: string
+          mapa_anexos?: string[]
+          mapa_layout?: Json
+          mapa_modo?: string
+          mapa_registro?: Json
           motorista_id?: string | null
           numero?: number
           observacoes?: string | null
+          placa?: string | null
           situacao?: string
           situacao_em?: string | null
           situacao_motivo?: string | null
@@ -406,6 +457,7 @@ export type Database = {
           cnpj: string
           created_at: string
           id: string
+          necessita_agendamento: boolean
           nome: string
           observacoes: string | null
         }
@@ -415,6 +467,7 @@ export type Database = {
           cnpj: string
           created_at?: string
           id?: string
+          necessita_agendamento?: boolean
           nome?: string
           observacoes?: string | null
         }
@@ -424,10 +477,169 @@ export type Database = {
           cnpj?: string
           created_at?: string
           id?: string
+          necessita_agendamento?: boolean
           nome?: string
           observacoes?: string | null
         }
         Relationships: []
+      }
+      cobranca_itens: {
+        Row: {
+          ativo: boolean
+          cobranca_id: string
+          financeiro_id: string
+          nota_id: string
+          valor: number
+        }
+        Insert: {
+          ativo?: boolean
+          cobranca_id: string
+          financeiro_id: string
+          nota_id: string
+          valor: number
+        }
+        Update: {
+          ativo?: boolean
+          cobranca_id?: string
+          financeiro_id?: string
+          nota_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobranca_itens_cobranca_id_fkey"
+            columns: ["cobranca_id"]
+            isOneToOne: false
+            referencedRelation: "cobrancas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cobranca_itens_financeiro_id_fkey"
+            columns: ["financeiro_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cobranca_itens_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cobranca_pagamentos: {
+        Row: {
+          cobranca_id: string
+          comprovante_path: string | null
+          created_at: string
+          data_pagamento: string
+          estornado: boolean
+          estornado_em: string | null
+          estornado_por: string | null
+          estorno_motivo: string | null
+          id: string
+          observacao: string
+          registrado_por: string | null
+          registrado_por_nome: string | null
+          valor: number
+        }
+        Insert: {
+          cobranca_id: string
+          comprovante_path?: string | null
+          created_at?: string
+          data_pagamento: string
+          estornado?: boolean
+          estornado_em?: string | null
+          estornado_por?: string | null
+          estorno_motivo?: string | null
+          id?: string
+          observacao?: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+          valor: number
+        }
+        Update: {
+          cobranca_id?: string
+          comprovante_path?: string | null
+          created_at?: string
+          data_pagamento?: string
+          estornado?: boolean
+          estornado_em?: string | null
+          estornado_por?: string | null
+          estorno_motivo?: string | null
+          id?: string
+          observacao?: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobranca_pagamentos_cobranca_id_fkey"
+            columns: ["cobranca_id"]
+            isOneToOne: false
+            referencedRelation: "cobrancas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cobrancas: {
+        Row: {
+          cancelada_motivo: string | null
+          created_at: string
+          created_by: string | null
+          created_by_nome: string | null
+          enviada_em: string
+          fornecedor_id: string | null
+          fornecedor_nome: string
+          id: string
+          numero: number
+          observacao: string
+          paga_em: string | null
+          situacao: string
+          valor_total: number
+        }
+        Insert: {
+          cancelada_motivo?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_nome?: string | null
+          enviada_em: string
+          fornecedor_id?: string | null
+          fornecedor_nome: string
+          id?: string
+          numero?: never
+          observacao?: string
+          paga_em?: string | null
+          situacao?: string
+          valor_total: number
+        }
+        Update: {
+          cancelada_motivo?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_nome?: string | null
+          enviada_em?: string
+          fornecedor_id?: string | null
+          fornecedor_nome?: string
+          id?: string
+          numero?: never
+          observacao?: string
+          paga_em?: string | null
+          situacao?: string
+          valor_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobrancas_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedores"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       comprovantes: {
         Row: {
@@ -606,6 +818,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      devolucao_coletas: {
+        Row: {
+          anexos: string[]
+          created_at: string
+          created_by: string | null
+          dados: Json
+          id: string
+          itens: Json
+          modalidade: string
+          numero: number
+        }
+        Insert: {
+          anexos?: string[]
+          created_at?: string
+          created_by?: string | null
+          dados?: Json
+          id?: string
+          itens?: Json
+          modalidade: string
+          numero?: never
+        }
+        Update: {
+          anexos?: string[]
+          created_at?: string
+          created_by?: string | null
+          dados?: Json
+          id?: string
+          itens?: Json
+          modalidade?: string
+          numero?: never
+        }
+        Relationships: []
       }
       devolucao_itens: {
         Row: {
@@ -1052,6 +1297,38 @@ export type Database = {
             foreignKeyName: "documento_vinculos_nota_id_fkey"
             columns: ["nota_id"]
             isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documentos_cobranca_nota: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          nota_id: string
+          numero: string
+          tipo: string
+        }
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          nota_id: string
+          numero: string
+          tipo: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          nota_id?: string
+          numero?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documentos_cobranca_nota_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: true
             referencedRelation: "notas_fiscais"
             referencedColumns: ["id"]
           },
@@ -2214,6 +2491,10 @@ export type Database = {
         Args: { _acao: string; _id: string; _motivo: string; _tipo: string }
         Returns: Json
       }
+      anexar_comprovante_coleta: {
+        Args: { _id: string; _path: string }
+        Returns: undefined
+      }
       aprovar_comprovante: {
         Args: { _data_entrega: string; _id: string; _nota: string }
         Returns: string
@@ -2230,6 +2511,10 @@ export type Database = {
         Returns: string
       }
       calcular_descarga: { Args: { _linhas: Json }; Returns: Json }
+      cancelar_cobranca: {
+        Args: { _id: string; _motivo: string }
+        Returns: undefined
+      }
       confirmar_chegada: {
         Args: {
           _carga: string
@@ -2253,6 +2538,14 @@ export type Database = {
           _veiculo: string
         }
         Returns: Json
+      }
+      enviar_cobranca: {
+        Args: { _data: string; _financeiros: string[]; _obs: string }
+        Returns: string
+      }
+      estornar_pagamento_cobranca: {
+        Args: { _motivo: string; _pagamento: string }
+        Returns: undefined
       }
       faturar_pedidos: {
         Args: {
@@ -2308,6 +2601,16 @@ export type Database = {
         Args: { _chave: string; _itens: Json; _nota: string }
         Returns: undefined
       }
+      registrar_pagamento_cobranca: {
+        Args: {
+          _cobranca: string
+          _data: string
+          _obs: string
+          _path: string
+          _valor: number
+        }
+        Returns: string
+      }
       rejeitar_comprovante: {
         Args: { _id: string; _motivo: string }
         Returns: undefined
@@ -2322,6 +2625,10 @@ export type Database = {
       }
       reverter_aprovacao: {
         Args: { _id: string; _motivo: string }
+        Returns: undefined
+      }
+      salvar_mapa_carga: {
+        Args: { _dados: Json; _id: string }
         Returns: undefined
       }
       simular_frete: {

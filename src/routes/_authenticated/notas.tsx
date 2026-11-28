@@ -23,7 +23,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { NOTA_STATUS_LABEL, NOTA_STATUS_COLOR, fmtKg, fmtNum, fmtDate, fmtBRL } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
 import { occurrenceState } from "@/lib/occurrence-rules";
-import { recipientGroupKey } from "@/lib/nfe-rules";
+import { clientGroupKey } from "@/lib/client-display";
+import { useClientAliases } from "@/hooks/useClientAliases";
+import { CargaLink, NotaLink, NotaLinks } from "@/components/Consulta";
 import { EMPTY_VALUE } from "@/lib/column-filters";
 import { canAddNotesToOutboundLoad, notesRemovableFromOutboundLoad } from "@/lib/load-lifecycle";
 import { FilterPopover } from "@/components/ColumnFilter";
@@ -59,13 +61,15 @@ interface ColDef {
   options?: boolean;
 }
 
+/** Display name for the client column: registered alias by CNPJ, original XML name otherwise (set by the page each render). */
+let displayClient = (n: any): string => n.cliente ?? "";
 const COLS: ColDef[] = [
   { key: "data_chegada", label: "Recebimento", width: 120, get: (n) => n.data_chegada ?? "", render: (n) => <span title={permanencia(n.data_chegada, hojeTeresina())}>{fmtDate(n.data_chegada ? n.data_chegada + "T12:00:00" : null)} <span className="text-[10px] text-muted-foreground">· {permanencia(n.data_chegada, hojeTeresina()).replace("Recebida hoje", "hoje").replace(/ dias? no depósito/, "d").replace("Sem data de recebimento", "")}</span></span>, edit: { field: "data_chegada", type: "date" } },
   { key: "transporte", label: "Transporte", width: 130, options: true, get: (n) => n.entrada?.numero_transporte ?? "", render: (n) => n.entrada?.numero_transporte || "—" },
   { key: "transportadora", label: "Transportadora", width: 180, options: true, get: (n) => n.entrada?.transportadora ?? "" },
   { key: "numero", label: "Nº NF", width: 110, get: (n) => (n.numeros_agrupados?.length ? n.numeros_agrupados.join(", ") : n.numero) },
   { key: "fornecedor", label: "Fornecedor", width: 180, get: (n) => n.fornecedor ?? "", options: true },
-  { key: "cliente", label: "Cliente", width: 200, get: (n) => n.cliente ?? "", edit: { field: "cliente", type: "text" } },
+  { key: "cliente", label: "Cliente", width: 200, get: (n) => displayClient(n), render: (n) => <span title={n.cliente}>{displayClient(n)}</span>, edit: { field: "cliente", type: "text" } },
   { key: "cidade", label: "Cidade", width: 140, get: (n) => n.cidade ?? "", options: true, edit: { field: "cidade", type: "text" } },
   { key: "uf", label: "UF", width: 50, get: (n) => n.uf ?? "", edit: { field: "uf", type: "text" } },
   { key: "peso", label: "Peso (kg)", width: 110, align: "right", get: (n) => Number(n.peso ?? 0), render: (n) => fmtNum(n.peso, 3), edit: { field: "peso", type: "number" } },
@@ -79,7 +83,7 @@ const COLS: ColDef[] = [
         {n.previsao_entrega ? `${fmtDate(n.previsao_entrega + "T12:00:00")} · ` : ""}{c.texto === "No prazo" ? `${c.dias}d` : c.texto}
         {diverge && <AlertTriangle aria-label="Previsão depois do agendamento confirmado" className="inline h-3 w-3 ml-1 text-destructive" />}</span>; } },
   { key: "status", label: "Status", width: 110, get: (n) => NOTA_STATUS_LABEL[n.status] ?? n.status, options: true, render: (n) => <StatusBadge className={NOTA_STATUS_COLOR[n.status]}>{NOTA_STATUS_LABEL[n.status]}</StatusBadge> },
-  { key: "carga", label: "Carga", width: 100, options: true, get: (n) => n.cargas?.numero ? `#${n.cargas.numero}` : "", render: (n) => n.cargas?.numero ? `#${n.cargas.numero}` : "—" },
+  { key: "carga", label: "Carga", width: 100, options: true, get: (n) => n.cargas?.numero ? `#${n.cargas.numero}` : "", render: (n) => n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—" },
   { key: "agendamento", label: "Agendamento", width: 150, options: true,
     get: (n) => { const a = Array.isArray(n.agendamentos) ? n.agendamentos[0] : n.agendamentos;
       return a ? `${AG_STATUS_LABEL[a.status]}${a.data_agendada ? " " + a.data_agendada.split("-").reverse().join("/") : ""}` : n.agendamento ? "Sim" : "Não"; },
@@ -98,6 +102,8 @@ const DEFAULT_VIEW: View = { order: COLS.map((c) => c.key), hidden: [], widths: 
 
 function NotasPage() {
   const { canWrite, user } = useAuth();
+  const alias = useClientAliases();
+  displayClient = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const { q } = Route.useSearch() ?? {};
   const qc = useQueryClient();
   const [modoXml, setModoXml] = useState<"individual" | "agrupada">("individual");
@@ -222,7 +228,7 @@ function NotasPage() {
   });
 
   useEffect(() => { setPage(0); }, [filters, busca, sortKey, sortDir, prazoFiltro]);
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const pages = Math.max(1, Math.ceil((modoXml === "agrupada" ? new Set(filtered.map((n: any) => clientGroupKey(n))).size : filtered.length) / PAGE));
   const pageRows = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
   const sum = (rows: any[]) => rows.reduce(
@@ -463,7 +469,8 @@ function NotasPage() {
             {n.numeros_agrupados.map((num: string) => <div key={num}>{num}</div>)}</PopoverContent>
         </Popover>
       );
-    } else content = col.render ? col.render(n) : (String(col.get(n)) || "—");
+    } else if (col.key === "numero") content = <NotaLink id={n.id} numero={n.numero} />;
+    else content = col.render ? col.render(n) : (String(col.get(n)) || "—");
     if (col.key === "numero") content = <>{content}{n.observacoes ? <span title={n.observacoes} aria-label="Tem observação" className="ml-1 inline-block h-2 w-2 rounded-full bg-primary align-middle" /> : null}</>;
     return (
       <td
@@ -475,6 +482,17 @@ function NotasPage() {
         onDoubleClick={() => editable && setEditing({ id: n.id, key: col.key })}
       >{content}</td>
     );
+  }
+
+  function GroupCell({ ns, col, totals }: { ns: any[]; col: ColDef; totals: { peso: number; volumes: number; valor: number } }) {
+    if (col.key === "numero") return <><NotaLinks notas={ns.map((n) => ({ id: n.id, numero: n.numero }))} /><OcorrenciaGrupoBadge notas={ns} /></>;
+    if (col.key === "peso") return fmtNum(totals.peso, 3);
+    if (col.key === "volumes") return fmtNum(totals.volumes);
+    if (col.key === "valor") return fmtBRL(totals.valor);
+    if (col.key === "carga") { const cs = [...new Map(ns.filter((n) => n.carga_id).map((n) => [n.carga_id, n])).values()]; return cs.length ? <span className="inline-flex flex-wrap gap-1">{cs.map((n) => <CargaLink key={n.carga_id} id={n.carga_id} numero={n.cargas?.numero} />)}</span> : "—"; }
+    const values = [...new Set(ns.map((n) => String(col.get(n) ?? "")))];
+    if (values.length === 1) return col.render ? col.render(ns[0]) : (values[0] || "—");
+    return <span title={values.filter(Boolean).join(" • ")} className="italic text-muted-foreground">Diversos ({values.length})</span>;
   }
 
   function ColHeader({ col }: { col: ColDef }) {
@@ -502,11 +520,11 @@ function NotasPage() {
 
   const hasFilters = busca || Object.values(filters).some((v) => v.length > 0);
   const displayGroups = new Map<string, any[]>();
-  for (const n of pageRows) {
-    const key = modoXml === "agrupada" && n.grupo_importacao ? `${n.grupo_importacao}:${recipientGroupKey(n)}` : `nota:${n.id}`;
-    displayGroups.set(key, [...(displayGroups.get(key) ?? []), n]);
-  }
-
+  if (modoXml === "agrupada") {
+    const all = new Map<string, any[]>();
+    for (const n of filtered) { const key = `cli:${clientGroupKey(n)}`; all.set(key, [...(all.get(key) ?? []), n]); }
+    [...all.entries()].slice(page * PAGE, page * PAGE + PAGE).forEach(([k, v]) => displayGroups.set(k, v));
+  } else for (const n of pageRows) displayGroups.set(`nota:${n.id}`, [n]);
   return (
     <div>
       <DepositoTabs />
@@ -681,14 +699,10 @@ function NotasPage() {
                   </tr>
                 ));
                 if (!grouped) return individualRows;
-                return [<tr key={key} className={ns.some(n=>occurrenceMap.has(n.id))?"occurrence-row":""}>
-                  <td><input type="checkbox" aria-label={`Selecionar grupo ${ns[0].cliente}`} disabled={!canWrite} checked={ns.every(n => selected.has(n.id))} onChange={e => { const next = new Set(selected); ns.forEach(n => e.target.checked ? next.add(n.id) : next.delete(n.id)); setSelected(next); }} /></td>
-                  <td colSpan={cols.length}>
-                    <Button variant="ghost" size="sm" onClick={() => { const next = new Set(expandedGroups); expanded ? next.delete(key) : next.add(key); setExpandedGroups(next); }}>
-                      <ChevronDown className={`h-4 w-4 mr-2 ${expanded ? "" : "-rotate-90"}`} />{ns[0].cliente} · {ns.length} NFs · {fmtKg(totals.peso)} · {fmtNum(totals.volumes)} volumes · {fmtBRL(totals.valor)}
-                    </Button><OcorrenciaGrupoBadge notas={ns} />
-                  </td>
-                </tr>, ...(expanded ? individualRows : [])];
+                return [<tr key={key} aria-selected={ns.every(n => selected.has(n.id))} className={ns.some(n=>occurrenceMap.has(n.id))?"occurrence-row":ns.every(n => selected.has(n.id)) ? "!bg-primary/10" : ""}>
+                  <td><input type="checkbox" aria-label={`Selecionar grupo ${displayClient(ns[0])}`} disabled={!canWrite} checked={ns.every(n => selected.has(n.id))} onChange={e => { const next = new Set(selected); ns.forEach(n => e.target.checked ? next.add(n.id) : next.delete(n.id)); setSelected(next); }} /></td>
+                  {cols.map((c) => <td key={c.key} className={`${c.align === "right" ? "text-right" : ""} ${c.key === "numero" ? "font-mono" : ""}`} style={{ maxWidth: c.key === "numero" ? undefined : view.widths[c.key] ?? c.width }}>{GroupCell({ ns, col: c, totals })}</td>)}
+                </tr>];
               })}
               {filtered.length === 0 && (
                 <tr><td colSpan={cols.length + 1} className="text-center text-muted-foreground py-8">Nenhuma nota encontrada</td></tr>

@@ -1,5 +1,5 @@
 export type MapNote = { numero: string; cidade: string | null; uf?: string | null; fornecedor: string | null; peso: number | string | null; volumes: number | string | null };
-export type MapRow = { destino: string; fornecedor: string; peso: number; volumes: number };
+export type MapRow = { destino: string; fornecedor: string; peso: number; volumes: number; valor_unit?: number | null };
 export type MapLines = "10" | "15" | "20" | "auto";
 
 /** Groups a load's notes by destination city, one map line per city, keeping weight/volume totals exact. */
