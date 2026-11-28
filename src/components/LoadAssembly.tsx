@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Map as MapIcon, Route as RouteIcon, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +11,7 @@ import type { MapLines } from "@/lib/load-map";
 import { downloadBlob } from "@/lib/occurrence-pdf";
 import { CARGA_STATUS_LABEL, fmtBRL, fmtNum } from "@/lib/format";
 import { NotaLink } from "@/components/Consulta";
+import { ResumoFinanceiroCarga } from "@/components/FreightConsultation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -186,40 +187,7 @@ export function ColocarEmRotaButton({ carga, notas }: { carga: any; notas: any[]
   </>;
 }
 
-/** Internal freight revenue and trip expenses for finance users; pending rules are shown as pending, never as zero. */
+/** Shared internal freight and expense summary; no separate financial calculation is kept here. */
 export function FinanceiroCarga({ carga, notas }: { carga: any; notas: any[] }) {
-  const { canFinance } = useAuth();
-  const { data = [] } = useQuery({
-    queryKey: ["carga-financeiro", carga.id, notas.length], enabled: canFinance && notas.length > 0,
-    queryFn: async () => (await supabase.from("financeiro").select("nota_fiscal_id,valor_frete,calculos_frete(total)").in("nota_fiscal_id", notas.map((n) => n.id))).data ?? [],
-  });
-  if (!canFinance) return null;
-  const byNote = new Map(data.map((f: any) => [f.nota_fiscal_id, f]));
-  const val = (id: string) => { const f: any = byNote.get(id); return f && f.calculos_frete?.total != null ? Number(f.valor_frete) : null; };
-  const sup = new Map<string, { total: number; pend: number }>();
-  for (const n of notas) { const k = n.fornecedor || "—"; const s = sup.get(k) ?? { total: 0, pend: 0 }; const v = val(n.id); if (v == null) s.pend++; else s.total += v; sup.set(k, s); }
-  const pend = notas.filter((n) => val(n.id) == null).length;
-  const total = notas.reduce((s, n) => s + (val(n.id) ?? 0), 0);
-  const reg = carga.mapa_registro ?? {};
-  const layout = buildLayout((carga.mapa_modo as MapMode) ?? "individual", notas, Array.isArray(carga.mapa_layout) ? carga.mapa_layout : []);
-  const descarga = unloadingTotal(layoutRows(layout, notas));
-  return <section className="bg-card border rounded-md p-3 mb-4">
-    <h2 className="font-semibold mb-2">Financeiro interno da carga</h2>
-    <div className="grid sm:grid-cols-2 gap-4 text-sm">
-      <div><h3 className="font-semibold text-success mb-1">Receitas de frete</h3>
-        <table className="table-erp w-full"><thead><tr><th>Fornecedor</th><th className="text-right">Frete</th></tr></thead><tbody>
-          {[...sup].map(([k, s]) => <tr key={k}><td>{k}</td><td className="text-right">{fmtBRL(s.total)}{s.pend ? <span className="text-warning-foreground text-xs"> + {s.pend} NF com cálculo pendente</span> : ""}</td></tr>)}
-        </tbody><tfoot><tr className="font-semibold"><td>Total da carga</td><td className="text-right">{fmtBRL(total)}{pend ? <span className="text-warning-foreground text-xs block">Incompleto: {pend} NF com cálculo pendente</span> : ""}</td></tr></tfoot></table>
-        <details className="mt-1"><summary className="text-xs cursor-pointer">Frete por nota</summary>
-          <ul className="text-xs">{notas.map((n) => <li key={n.id}>NF {n.numero}: {val(n.id) == null ? "Cálculo pendente" : fmtBRL(val(n.id))}</li>)}</ul></details>
-      </div>
-      <div><h3 className="font-semibold text-destructive mb-1">Despesas operacionais</h3>
-        <table className="table-erp w-full"><tbody>
-          <tr><td>Descarga</td><td className="text-right">{fmtBRL(descarga)}</td></tr>
-          <tr><td>Diárias</td><td className="text-right">{reg.diarias != null ? fmtBRL(reg.diarias) : "Não registrado"}</td></tr>
-          <tr><td>Combustível</td><td className="text-right">{reg.valor_combustivel != null ? fmtBRL(reg.valor_combustivel) : "Não registrado"}</td></tr>
-        </tbody><tfoot><tr className="font-semibold"><td>Total de despesas</td><td className="text-right">{fmtBRL(descarga + Number(reg.diarias || 0) + Number(reg.valor_combustivel || 0))}</td></tr></tfoot></table>
-      </div>
-    </div>
-  </section>;
+  return <div className="bg-card border rounded-md p-3 mb-4"><ResumoFinanceiroCarga carga={carga} notas={notas} /></div>;
 }

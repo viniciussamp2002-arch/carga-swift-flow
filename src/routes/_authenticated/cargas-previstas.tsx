@@ -18,7 +18,7 @@ import { lerXmls } from "@/lib/nfe-import";
 import { recipientGroupKey } from "@/lib/nfe-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { Plus, Upload, CheckCircle2, Trash2, ChevronRight, ChevronDown, AlertTriangle } from "lucide-react";
+import { Plus, Upload, CheckCircle2, Trash2, ChevronRight, ChevronDown, AlertTriangle, Calculator } from "lucide-react";
 import { OcorrenciaBadge, OcorrenciaGrupoBadge, RegistrarOcorrencia } from "@/components/Ocorrencias";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,6 +38,7 @@ import { Printer, Columns3 } from "lucide-react";
 import { inboundSuppliers, supplierCards } from "@/lib/inbound-supplier-cards";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { NotaLink } from "@/components/Consulta";
+import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData } from "@/lib/inbound-print-columns";
 
 export const Route = createFileRoute("/_authenticated/cargas-previstas")({
@@ -58,7 +59,7 @@ const EMPTY = { numero_transporte: "", transportadora: "", fornecedor: "", motor
 const sum = (ns: any[]) => ns.reduce((a, n) => ({ notas: a.notas + 1, peso: a.peso + Number(n.peso ?? 0), volumes: a.volumes + Number(n.volumes ?? 0), valor: a.valor + Number(n.valor ?? 0) }), { notas: 0, peso: 0, volumes: 0, valor: 0 });
 
 function CargasEntradaPage() {
-  const { canWrite } = useAuth();
+  const { canWrite, canFinance } = useAuth();
   const search = useSearch({ from: "/_authenticated/cargas-previstas" });
   const [form, setForm] = useState<any>(null);
   const navigate = useNavigate({ from: "/cargas-previstas" });
@@ -81,6 +82,7 @@ function CargasEntradaPage() {
   const [sort, setSort] = useState<ColSort>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [printing, setPrinting] = useState(false);
+  const [freteOpen, setFreteOpen] = useState(false);
   const [printColumns, setPrintColumns] = useState<string[]>(DEFAULT_INBOUND_PRINT_COLUMNS);
   const alias = useClientAliases();
   const [visao, setVisao] = useState<"fornecedor" | "todas">("fornecedor");
@@ -161,6 +163,7 @@ function CargasEntradaPage() {
               <DropdownMenuItem onSelect={() => setPrintColumns(DEFAULT_INBOUND_PRINT_COLUMNS)}>Restaurar padrão</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {canFinance && <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id))} onClick={() => setFreteOpen(true)}><Calculator className="h-4 w-4 mr-1" />CONSULTAR FRETE{sel.size ? ` (${sel.size})` : ""}</Button>}
           <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id)) || !printColumns.length || printing} onClick={imprimirCargas}><Printer className="h-4 w-4 mr-1" />IMPRIMIR CARGAS{sel.size ? ` (${sel.size})` : ""}</Button>
           {canWrite && <Button size="sm" className="h-9" onClick={() => setForm({ ...EMPTY })}><Plus className="h-4 w-4 mr-1" />Nova carga de entrada</Button>}
         </>} />
@@ -219,6 +222,7 @@ function CargasEntradaPage() {
         </DialogContent>
       </Dialog>
 
+      <ConsultaFreteDialog open={freteOpen} onOpenChange={setFreteOpen} loadIds={rows.filter((c: any) => sel.has(c.id)).map((c: any) => c.id)} title={`Consulta de Frete — ${sel.size} Carga${sel.size === 1 ? " de Entrada" : "s de Entrada"}`} />
       {openId && <DetalheCarga id={openId} onClose={() => setOpenId(null)} onEdit={(c) => { setOpenId(null); setForm(c); }} />}
     </div>
   );
@@ -269,7 +273,7 @@ function CargaForm({ form, setForm }: { form: any; setForm: (f: any) => void }) 
 function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (c: any) => void }) {
   const alias = useClientAliases();
   const occurrenceMap = useOcorrencias();
-  const { canWrite } = useAuth();
+  const { canWrite, canFinance } = useAuth();
   const qc = useQueryClient();
   const xmlRef = useRef<HTMLInputElement>(null);
   const importMode = useRef<"individual" | "agrupada">("individual");
@@ -278,6 +282,8 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const [confirmar, setConfirmar] = useState(false);
   const [modo, setModo] = useState<"individual" | "agrupada">("individual");
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const [selNotas, setSelNotas] = useState<Set<string>>(new Set());
+  const [freteNotas, setFreteNotas] = useState<any[] | null>(null);
   const [ocNota, setOcNota] = useState<any>(null);
   const { data } = useQuery({
     queryKey: ["carga-entrada", id],
@@ -378,32 +384,41 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
             <LoadLifecycleActions id={id} kind="entrada" state={data.situacao} onDone={refresh} />
             {!fechada && notas.some((n) => !n.recebida) && <Button size="sm" className="ml-auto" onClick={() => setConfirmar(true)}><CheckCircle2 className="h-4 w-4 mr-1" />Confirmar Chegada</Button>}
           </div>}
-          <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8">Visualização <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={modo} onValueChange={value => { if(value === "individual" || value === "agrupada") setModo(value); }}><DropdownMenuRadioItem value="individual">Visualização Individual</DropdownMenuRadioItem><DropdownMenuRadioItem value="agrupada">Visualização Agrupada por Cliente</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
+          <div className="flex flex-wrap gap-2">
+            {canFinance && <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8"><Calculator className="h-4 w-4 mr-1" />Consultar Frete <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent>
+              <DropdownMenuItem disabled={!notas.length} onSelect={() => setFreteNotas(notas)}>Carga de entrada completa</DropdownMenuItem>
+              <DropdownMenuItem disabled={!selNotas.size} onSelect={() => setFreteNotas(notas.filter(n => selNotas.has(n.id)))}>Somente notas selecionadas ({selNotas.size})</DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu>}
+            <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8">Visualização <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={modo} onValueChange={value => { if(value === "individual" || value === "agrupada") setModo(value); }}><DropdownMenuRadioItem value="individual">Visualização Individual</DropdownMenuRadioItem><DropdownMenuRadioItem value="agrupada">Visualização Agrupada por Cliente</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
+          </div>
           <div className="border rounded-md overflow-auto">
             {modo === "individual" ? <table className="table-erp">
-              <thead><tr><th>Nº NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade/UF</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>Recebida</th><th></th></tr></thead>
+              <thead><tr>{canFinance && <th className="w-8"><Checkbox aria-label="Selecionar todas as notas da carga para consultar frete" checked={notas.length > 0 && notas.every(n => selNotas.has(n.id))} onCheckedChange={value => setSelNotas(value === true ? new Set(notas.map(n => n.id)) : new Set())} /></th>}<th>Nº NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade/UF</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>Recebida</th><th></th></tr></thead>
               <tbody>
                 {notas.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id) ? "occurrence-row" : ""}>
+                  {canFinance && <td><Checkbox aria-label={`Selecionar NF ${n.numero} para consultar frete`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
                   <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td>{n.fornecedor}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
                   <td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td>
                   <td>{n.recebida ? "Sim" : "Não"}</td>
                   <td>{acoes(n)}</td>
                 </tr>)}
-                {notas.length === 0 && <tr><td colSpan={9} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
+                {notas.length === 0 && <tr><td colSpan={canFinance ? 10 : 9} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
               </tbody>
             </table> : <table className="table-erp">
-              <thead><tr><th></th><th>Cliente / destinatário</th><th>CNPJ</th><th>Cidade/UF</th><th className="text-right">Notas</th><th>Nº das NFs</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th></tr></thead>
+              <thead><tr><th></th>{canFinance && <th></th>}<th>Cliente / destinatário</th><th>CNPJ</th><th>Cidade/UF</th><th className="text-right">Notas</th><th>Nº das NFs</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th></tr></thead>
               <tbody>
                 {grupos.map((g) => { const aberto = abertos.has(g.k); const f = g.ns[0]; return [
                   <tr key={g.k} className={`cursor-pointer ${g.ns.some(n=>occurrenceMap.has(n.id))?"occurrence-row":""}`} onClick={() => { const s = new Set(abertos); aberto ? s.delete(g.k) : s.add(g.k); setAbertos(s); }}>
                     <td>{aberto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</td>
+                    {canFinance && <td onClick={event => event.stopPropagation()}><Checkbox aria-label={`Selecionar grupo ${f.cliente} para consultar frete`} checked={g.ns.every(n => selNotas.has(n.id))} onCheckedChange={value => { const next = new Set(selNotas); g.ns.forEach(n => value === true ? next.add(n.id) : next.delete(n.id)); setSelNotas(next); }} /></td>}
                     <td className="font-semibold">{f.cliente}<OcorrenciaGrupoBadge notas={g.ns} /></td><td className="font-mono">{f.cnpj_destinatario || "—"}</td><td>{f.cidade}{f.uf && `/${f.uf}`}</td>
                     <td className="text-right">{g.t.notas}</td><td className="font-mono text-xs">{g.ns.map((n) => n.numero).join(", ")}</td>
                     <td className="text-right">{fmtNum(g.t.peso, 3)}</td><td className="text-right">{fmtNum(g.t.volumes)}</td><td className="text-right">{fmtBRL(g.t.valor)}</td>
                   </tr>,
-                  aberto && <tr key={g.k + "-x"}><td></td><td colSpan={8} className="p-0">
-                    <table className="table-erp"><thead><tr><th>Nº NF</th><th>Chave de acesso</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th></th></tr></thead>
+                  aberto && <tr key={g.k + "-x"}><td></td>{canFinance && <td></td>}<td colSpan={8} className="p-0">
+                    <table className="table-erp"><thead><tr>{canFinance && <th></th>}<th>Nº NF</th><th>Chave de acesso</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th></th></tr></thead>
                       <tbody>{g.ns.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id)?"occurrence-row":""}>
+                        {canFinance && <td><Checkbox aria-label={`Selecionar NF ${n.numero} para consultar frete`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
                         <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td className="font-mono text-[10px]">{n.chave_nfe || "—"}</td><td>{n.fornecedor}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
                         <td>{n.cidade}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td><td>{acoes(n)}</td>
                       </tr>)}</tbody></table>
@@ -419,6 +434,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
           <TabsContent value="historico"><ReceivingHistory loadId={id} notes={notas} /></TabsContent>
           </Tabs>
         </>}
+        {freteNotas && <ConsultaFreteDialog open onOpenChange={open => { if (!open) setFreteNotas(null); }} notes={freteNotas} title={`Consulta de Frete — Carga de Entrada ${data?.numero_transporte ?? ""}`} />}
         {ocNota && <RegistrarOcorrencia nota={ocNota} transporte={data?.numero_transporte} cargaEntradaId={id} onClose={() => setOcNota(null)} />}
         {confirmar && data && <ConfirmarChegada carga={data} onClose={() => setConfirmar(false)} onDone={refresh} />}
         {removeId && <Dialog open onOpenChange={o => !o && setRemoveId(null)}><DialogContent><DialogHeader><DialogTitle>Excluir nota {notas.find(n => n.id === removeId)?.numero}</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. A nota será apagada somente se não houver movimentação ou vínculos. Esta ação não pode ser desfeita.</p><DialogFooter><Button variant="outline" onClick={() => setRemoveId(null)}>Voltar</Button><Button variant="destructive" onClick={() => remover(removeId)}>Excluir nota</Button></DialogFooter></DialogContent></Dialog>}

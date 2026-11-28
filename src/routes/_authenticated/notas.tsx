@@ -26,6 +26,7 @@ import { occurrenceState } from "@/lib/occurrence-rules";
 import { clientGroupKey } from "@/lib/client-display";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { CargaLink, NotaLink, NotaLinks } from "@/components/Consulta";
+import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { EMPTY_VALUE } from "@/lib/column-filters";
 import { canAddNotesToOutboundLoad, notesRemovableFromOutboundLoad } from "@/lib/load-lifecycle";
 import { FilterPopover } from "@/components/ColumnFilter";
@@ -34,7 +35,7 @@ import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
 import { RotaEntregaDialog } from "@/components/RotaEntregaDialog";
 import { toast } from "sonner";
 import { classificarPrazo, hojeTeresina, permanencia, PRAZO_CLASS, PRAZO_LABEL, type Prazo } from "@/lib/deadline-rules";
-import { AlertTriangle, CalendarClock, ListChecks, Truck, PackageX } from "lucide-react";
+import { AlertTriangle, CalendarClock, ListChecks, Truck, PackageX, Calculator } from "lucide-react";
 import { Upload, Plus, PackagePlus, X, ArrowUp, ArrowDown, Filter, FileDown, ChevronDown, Trash2, CalendarCog, Search, EyeOff, Columns3, Printer, CheckCircle2 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -101,7 +102,7 @@ interface View { order: string[]; hidden: string[]; widths: Record<string, numbe
 const DEFAULT_VIEW: View = { order: COLS.map((c) => c.key), hidden: [], widths: {} };
 
 function NotasPage() {
-  const { canWrite, user } = useAuth();
+  const { canWrite, canFinance, user } = useAuth();
   const alias = useClientAliases();
   displayClient = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const { q } = Route.useSearch() ?? {};
@@ -113,6 +114,7 @@ function NotasPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [baixaNota, setBaixaNota] = useState<any>(null);
   const [rotaOpen, setRotaOpen] = useState(false);
+  const [freteOpen, setFreteOpen] = useState(false);
   const [openManual, setOpenManual] = useState(false);
   const [openCarga, setOpenCarga] = useState(false);
   const [openRetirar, setOpenRetirar] = useState(false);
@@ -584,16 +586,20 @@ function NotasPage() {
           <Search className="h-4 w-4 text-muted-foreground" />
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar em todas as colunas..." className="bg-transparent outline-none text-sm flex-1" />
         </div>
-        {canWrite && <DropdownMenu>
+        {(canWrite || canFinance) && <DropdownMenu>
           <DropdownMenuTrigger asChild><Button size="sm" className="h-9"><ListChecks className="h-4 w-4 mr-1" />AÇÕES{selected.size > 0 ? ` (${selected.size})` : ""}<ChevronDown className="h-3.5 w-3.5 ml-1" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuLabel className="text-[11px]">{selected.size} nota(s) selecionada(s)</DropdownMenuLabel>
-            <DropdownMenuItem disabled={selected.size === 0} onClick={() => { setPrevData(""); setPrevObs(""); setOpenPrev(true); }}><CalendarClock className="h-4 w-4 mr-2" />Definir previsão de entrega</DropdownMenuItem>
-            <DropdownMenuItem disabled={selectedNotes.length !== 1 || selectedNotes[0]?.status === "entregue" || !!selectedNotes[0]?.carga_id} onClick={() => setBaixaNota(selectedNotes[0])}><CheckCircle2 className="h-4 w-4 mr-2" />Dar baixa de entrega</DropdownMenuItem>
-            <DropdownMenuItem disabled={selected.size === 0} onClick={() => setRotaOpen(true)}><Truck className="h-4 w-4 mr-2" />Adicionar à rota de entrega</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={!podeMontarCarga} title={podeMontarCarga ? "Criar uma nova carga ou adicionar a uma carga em aberto" : "Selecione apenas notas disponíveis e sem carga"} onClick={() => setOpenCarga(true)}><PackagePlus className="h-4 w-4 mr-2" />Montar carga</DropdownMenuItem>
-            <DropdownMenuItem disabled={notasEmCargaAberta.length === 0} title={notasEmCargaAberta.length ? "Devolver as notas selecionadas ao Depósito" : "Selecione notas de uma carga em separação ou carregamento"} onClick={() => setOpenRetirar(true)}><PackageX className="h-4 w-4 mr-2" />Retirar da carga</DropdownMenuItem>
+            {canFinance && <DropdownMenuItem disabled={selected.size === 0} onClick={() => setFreteOpen(true)}><Calculator className="h-4 w-4 mr-2" />Consultar Frete</DropdownMenuItem>}
+            {canWrite && <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={selected.size === 0} onClick={() => { setPrevData(""); setPrevObs(""); setOpenPrev(true); }}><CalendarClock className="h-4 w-4 mr-2" />Definir previsão de entrega</DropdownMenuItem>
+              <DropdownMenuItem disabled={selectedNotes.length !== 1 || selectedNotes[0]?.status === "entregue" || !!selectedNotes[0]?.carga_id} onClick={() => setBaixaNota(selectedNotes[0])}><CheckCircle2 className="h-4 w-4 mr-2" />Dar baixa de entrega</DropdownMenuItem>
+              <DropdownMenuItem disabled={selected.size === 0} onClick={() => setRotaOpen(true)}><Truck className="h-4 w-4 mr-2" />Adicionar à rota de entrega</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!podeMontarCarga} title={podeMontarCarga ? "Criar uma nova carga ou adicionar a uma carga em aberto" : "Selecione apenas notas disponíveis e sem carga"} onClick={() => setOpenCarga(true)}><PackagePlus className="h-4 w-4 mr-2" />Montar carga</DropdownMenuItem>
+              <DropdownMenuItem disabled={notasEmCargaAberta.length === 0} title={notasEmCargaAberta.length ? "Devolver as notas selecionadas ao Depósito" : "Selecione notas de uma carga em separação ou carregamento"} onClick={() => setOpenRetirar(true)}><PackageX className="h-4 w-4 mr-2" />Retirar da carga</DropdownMenuItem>
+            </>}
           </DropdownMenuContent>
         </DropdownMenu>}
         <select aria-label="Ordenar" className="h-9 rounded-md border bg-card px-2 text-sm" value={`${sortKey}:${sortDir}`}
@@ -646,8 +652,9 @@ function NotasPage() {
         </DialogContent>
       </Dialog>
       {rotaOpen && <RotaEntregaDialog notas={selectedNotes} onClose={(ok) => { setRotaOpen(false); if (ok) setSelected(new Set()); }} />}
+      <ConsultaFreteDialog open={freteOpen} onOpenChange={setFreteOpen} notes={selectedNotes} title="Consulta de Frete — Notas do Depósito" />
       {baixaNota && user && <BaixaDiretaDialog nota={baixaNota} open userId={user.id} onClose={() => { setBaixaNota(null); setSelected(new Set()); }} />}
-      {canWrite && selected.size > 0 && (
+      {(canWrite || canFinance) && selected.size > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
           <span className="font-semibold">{selected.size} selecionada(s)</span>
           <span>Peso <b>{fmtKg(totSel.peso)}</b></span>
@@ -655,12 +662,15 @@ function NotasPage() {
           <span>Valor <b>{fmtBRL(totSel.valor)}</b></span>
           <span className="truncate max-w-[320px]" title={cidadesSel.join(", ")}>Cidades <b>{cidadesSel.length}</b>: {cidadesSel.slice(0, 4).join(", ")}{cidadesSel.length > 4 ? "…" : ""}</span>
           <div className="ml-auto flex gap-2">
-            <Button size="sm" className="h-8" disabled={!podeMontarCarga}
-              title="Somente notas disponíveis e sem carga" onClick={() => setOpenCarga(true)}>
-              <PackagePlus className="h-3.5 w-3.5 mr-1" /> Adicionar à carga
-            </Button>
-            <Button size="sm" variant="outline" className="h-8" onClick={() => { setBulkDate(""); setOpenBulkDate(true); }}><CalendarCog className="h-3.5 w-3.5 mr-1" /> Editar data</Button>
-            <Button size="sm" variant="destructive" className="h-8" onClick={() => setOpenBulkDelete(true)}><Trash2 className="h-3.5 w-3.5 mr-1" /> Excluir</Button>
+            {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" /> Consultar frete</Button>}
+            {canWrite && <>
+              <Button size="sm" className="h-8" disabled={!podeMontarCarga}
+                title="Somente notas disponíveis e sem carga" onClick={() => setOpenCarga(true)}>
+                <PackagePlus className="h-3.5 w-3.5 mr-1" /> Adicionar à carga
+              </Button>
+              <Button size="sm" variant="outline" className="h-8" onClick={() => { setBulkDate(""); setOpenBulkDate(true); }}><CalendarCog className="h-3.5 w-3.5 mr-1" /> Editar data</Button>
+              <Button size="sm" variant="destructive" className="h-8" onClick={() => setOpenBulkDelete(true)}><Trash2 className="h-3.5 w-3.5 mr-1" /> Excluir</Button>
+            </>}
             <Button size="sm" variant="ghost" className="h-8" onClick={() => setSelected(new Set())}><X className="h-3.5 w-3.5 mr-1" /> Limpar</Button>
           </div>
         </div>
@@ -672,7 +682,7 @@ function NotasPage() {
             <thead>
               <tr>
                 <th style={{ width: 36 }}>
-                  {canWrite && filtered.length > 0 && (
+                  {(canWrite || canFinance) && filtered.length > 0 && (
                     <input type="checkbox"
                       checked={filtered.every((n: any) => selected.has(n.id))}
                       ref={(el) => {
@@ -694,13 +704,13 @@ function NotasPage() {
                 const totals = sum(ns);
                 const individualRows = ns.map((n: any) => (
                   <tr key={n.id} aria-selected={selected.has(n.id)} className={occurrenceMap.has(n.id) ? "occurrence-row" : selected.has(n.id) ? "!bg-primary/10" : ""}>
-                    <td><input type="checkbox" checked={selected.has(n.id)} disabled={!canWrite} onChange={() => toggle(n.id)} /></td>
+                    <td><input type="checkbox" checked={selected.has(n.id)} disabled={!canWrite && !canFinance} onChange={() => toggle(n.id)} /></td>
                     {cols.map((c) => Cell({ n, col: c }))}
                   </tr>
                 ));
                 if (!grouped) return individualRows;
                 return [<tr key={key} aria-selected={ns.every(n => selected.has(n.id))} className={ns.some(n=>occurrenceMap.has(n.id))?"occurrence-row":ns.every(n => selected.has(n.id)) ? "!bg-primary/10" : ""}>
-                  <td><input type="checkbox" aria-label={`Selecionar grupo ${displayClient(ns[0])}`} disabled={!canWrite} checked={ns.every(n => selected.has(n.id))} onChange={e => { const next = new Set(selected); ns.forEach(n => e.target.checked ? next.add(n.id) : next.delete(n.id)); setSelected(next); }} /></td>
+                  <td><input type="checkbox" aria-label={`Selecionar grupo ${displayClient(ns[0])}`} disabled={!canWrite && !canFinance} checked={ns.every(n => selected.has(n.id))} onChange={e => { const next = new Set(selected); ns.forEach(n => e.target.checked ? next.add(n.id) : next.delete(n.id)); setSelected(next); }} /></td>
                   {cols.map((c) => <td key={c.key} className={`${c.align === "right" ? "text-right" : ""} ${c.key === "numero" ? "font-mono" : ""}`} style={{ maxWidth: c.key === "numero" ? undefined : view.widths[c.key] ?? c.width }}>{GroupCell({ ns, col: c, totals })}</td>)}
                 </tr>];
               })}

@@ -2599,6 +2599,14 @@ export type Database = {
         }
         Returns: string
       }
+      portal_cargas: {
+        Args: never
+        Returns: {
+          id: string
+          numero: number
+          status: Database["public"]["Enums"]["carga_status"]
+        }[]
+      }
       prestar_contas_devolucao: { Args: { _id: string }; Returns: undefined }
       recalcular_frete: {
         Args: { _motivo: string; _nota: string }

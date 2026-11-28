@@ -40,11 +40,11 @@ function DriverPage() {
     queryFn: async () => (await supabase.from("motoristas").select("id,nome").eq("user_id", user?.id ?? "").maybeSingle()).data,
     enabled: !!user,
   });
-  const { data: loads = [] } = useQuery({ queryKey: ["driver-loads", me?.id], enabled: !!me, refetchInterval: 30000, queryFn: async () => { const r = await supabase.from("cargas").select("id,numero,status").order("numero"); if (r.error) throw r.error; return r.data; } });
+  const { data: loads = [] } = useQuery({ queryKey: ["driver-loads", me?.id], enabled: !!me, refetchInterval: 30000, queryFn: async () => { const r = await supabase.rpc("portal_cargas"); if (r.error) throw r.error; return r.data ?? []; } });
   const { data: notas = [] } = useQuery({
     queryKey: ["driver-notas", me?.id],
     enabled: !!me,
-    queryFn: async () => (await supabase.from("notas_fiscais").select("id,numero,cliente,cnpj_destinatario,cidade,uf,status,carga_id,cargas:carga_id(numero)").order("cidade")).data ?? [],
+    queryFn: async () => (await supabase.from("notas_fiscais").select("id,numero,cliente,cnpj_destinatario,cidade,uf,status,carga_id").order("cidade")).data ?? [],
   });
   const cnpjs = [...new Set(notas.map((n: any) => n.cnpj_destinatario).filter(Boolean))] as string[];
   const { data: apelidos = [] } = useQuery({ queryKey: ["driver-aliases", cnpjs.join(",")], enabled: cnpjs.length > 0, queryFn: async () => (await supabase.rpc("apelidos_clientes", { _cnpjs: cnpjs })).data ?? [] });

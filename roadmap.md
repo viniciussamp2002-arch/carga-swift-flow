@@ -105,3 +105,16 @@
 - [x] 13 Financeiro: regra simplificada no fornecedor, Cadastros › Cidades com Excel, cards por fornecedor, três etapas, pagamento parcial/estorno, relatórios Excel/PDF
 - [ ] Conferência das telas novas pela conta do escritório — a conta disponível para teste automático é de motorista; testes de regra (173) e compilação passaram
 - [ ] Cadastrar regras de frete reais por fornecedor e importar a planilha de cidades — depende dos dados do escritório
+
+## Alteração 14 — consulta interna de fretes
+- [x] Revisar cálculo previsto desde o XML, situação pendente e permissões existentes sem antecipar cobrança
+- [x] Painel da NF: seção expansível Informações de Frete, memória de cálculo e CT-e/NFS-e preservados
+- [x] Painel da carga de saída: resumo por fornecedor, entregues/não entregues, pendentes, despesas e resultado previsto
+- [x] Relatório Financeiro Interno A4 da carga, independente do mapa operacional
+- [x] Depósito: Ações → Consultar Frete para seleção de notas, com resumo e impressão
+- [x] Cargas de Entrada: consultar frete de cargas selecionadas e notas pertencentes, sem colunas permanentes
+- [x] Validar totais sem duplicidade, segurança, ausência de valores para motorista/mapa, testes e fluxos principais
+  - Cálculo automático no INSERT da NF e bloqueio de recálculo faturado confirmados no banco; consulta usa somente o cálculo atual e não cria cobrança. As 279 NFs estavam sem tabela ativa e aparecem como Cálculo Pendente, sem converter pendência em zero.
+  - Escritório validou no navegador: duas NFs no Depósito, NF 1273329 com produtos/CT-e e memória pendente, Carga #19 por fornecedor/despesas/resultado, relatórios internos, carga de entrada completa e uma NF selecionada. Sem erros de execução ou alterações operacionais.
+  - Motorista real manteve Carga #17 no portal e não visualizou finanças; SELECT direto em cargas, financeiro e calculos_frete retornou zero registros. Nova função portal_cargas projeta somente id/número/status das próprias cargas abertas.
+  - 180 testes passaram, incluindo deduplicação por NF, fornecedor/CNPJ, entregue como parcela do total, remoção de NF, pendência e despesas sem duplicar descarga. Impressora física e contratos reais não testados; sem publicação.

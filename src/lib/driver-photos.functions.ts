@@ -6,11 +6,12 @@ export const driverPhoto = createServerFn({ method: "POST" })
   .inputValidator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     const r = await context.supabase.from("comprovantes").select("id,user_id,storage_path,carga_id").eq("id", data.id).maybeSingle();
-    if (r.error || !r.data || r.data.user_id !== context.userId || !r.data.carga_id) throw new Error("Documento indisponível para este motorista");
-    const load = await context.supabase.from("cargas").select("id,situacao,status,data_finalizacao,motoristas(user_id)").eq("id", r.data.carga_id).maybeSingle();
-    if (load.error || !load.data || load.data.motoristas?.user_id !== context.userId || load.data.situacao !== "ativa" || load.data.status === "finalizada" || load.data.data_finalizacao) throw new Error("Carga finalizada ou não atribuída ao motorista");
+    const proof = r.data;
+    if (r.error || !proof || proof.user_id !== context.userId || !proof.carga_id) throw new Error("Documento indisponível para este motorista");
+    const load = await context.supabase.rpc("portal_cargas");
+    if (load.error || !(load.data ?? []).some(item => item.id === proof.carga_id)) throw new Error("Carga finalizada ou não atribuída ao motorista");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const f = await supabaseAdmin.storage.from("comprovantes").download(r.data.storage_path);
+    const f = await supabaseAdmin.storage.from("comprovantes").download(proof.storage_path);
     if (f.error || !f.data) throw new Error("Foto indisponível");
     const bytes = new Uint8Array(await f.data.arrayBuffer());
     let binary = "";

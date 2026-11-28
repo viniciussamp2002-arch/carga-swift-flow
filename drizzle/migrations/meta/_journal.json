@@ -344,6 +344,13 @@
       "when": 1795891301019,
       "tag": "0048_client_alias_lookup_for_drivers",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795909943310,
+      "tag": "0049_restrict_driver_load_financial_fields",
+      "breakpoints": true
     }
   ]
 }

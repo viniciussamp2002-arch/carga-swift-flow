@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CanhotoButtons } from "@/components/Canhoto";
+import { InformacoesFrete, ResumoFinanceiroCarga } from "@/components/FreightConsultation";
 import { OC_STATUS_LABEL, OC_TIPO_LABEL } from "@/lib/occurrence-rules";
 import { fiscalItems } from "@/lib/returns-rules";
 import { suggestBillingDocument, BILLING_DOC_LABEL } from "@/lib/billing-doc";
@@ -73,10 +74,6 @@ function NotaResumo({ id }: { id: string }) {
       return { docs: docs.data ?? [], hist: hist.data ?? [], cob: cob.data };
     },
   });
-  const { data: frete } = useQuery({
-    queryKey: ["consulta-nota-frete", id], enabled: canFinance,
-    queryFn: async () => (await supabase.from("financeiro").select("valor_frete,estado_frete,previsao,calculos_frete(total)").eq("nota_fiscal_id", id).maybeSingle()).data as any,
-  });
   if (isPending) return <p className="text-sm p-4">Carregando…</p>;
   if (!n) return <p className="text-sm p-4">Nota não encontrada.</p>;
   const nome = alias(n.cliente, n.cnpj_destinatario);
@@ -130,7 +127,7 @@ function NotaResumo({ id }: { id: string }) {
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum canhoto ou comprovante.</p>}
     </Sec>
     <DocumentoCobranca nota={n} atual={extra?.cob} editable={canWrite || canFinance} />
-    {canFinance && <Sec title="Frete (interno)"><KV k="Frete" v={frete?.calculos_frete?.total == null ? "Cálculo pendente" : fmtBRL(frete.valor_frete)} /></Sec>}
+    <InformacoesFrete notaId={n.id} />
     <Sec title="Histórico">
       {(extra?.hist ?? []).length ? <ul className="space-y-1 text-xs">{extra!.hist.map((h: any) => <li key={h.id}><span className="text-muted-foreground">{fmtDateTime(h.created_at)}</span> — {h.descricao}</li>)}</ul> : <p className="text-sm text-muted-foreground">Sem movimentações registradas.</p>}
     </Sec>
@@ -171,16 +168,12 @@ function CargaResumo({ id }: { id: string }) {
     queryFn: async () => {
       const [c, notas, docs] = await Promise.all([
         supabase.from("cargas").select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa,modelo)").eq("id", id).maybeSingle(),
-        supabase.from("notas_fiscais").select("id,numero,cliente,cnpj_destinatario,cidade,uf,peso,volumes,status,ocorrencias(id,status)").eq("carga_id", id).order("numero"),
+        supabase.from("notas_fiscais").select("id,numero,fornecedor,cnpj_emissor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor,status,ocorrencias(id,status)").eq("carga_id", id).order("numero"),
         supabase.from("comprovantes").select("nota_id,status").eq("carga_id", id).eq("status", "pendente"),
       ]);
       if (c.error) throw c.error;
       return { carga: c.data as any, notas: (notas.data ?? []) as any[], pendentes: new Set((docs.data ?? []).map((d: any) => d.nota_id)) };
     },
-  });
-  const { data: fretes = [] } = useQuery({
-    queryKey: ["consulta-carga-frete", id], enabled: canFinance && !!data?.notas.length,
-    queryFn: async () => (await supabase.from("financeiro").select("nota_fiscal_id,valor_frete,calculos_frete(total)").in("nota_fiscal_id", data!.notas.map((n) => n.id))).data ?? [],
   });
   if (isPending) return <p className="text-sm p-4">Carregando…</p>;
   if (!data?.carga) return <p className="text-sm p-4">Carga não encontrada.</p>;
@@ -189,7 +182,6 @@ function CargaResumo({ id }: { id: string }) {
   const ocorr = notas.reduce((s, n) => s + (n.ocorrencias?.length ?? 0), 0);
   const peso = notas.reduce((s, n) => s + Number(n.peso || 0), 0);
   const vol = notas.reduce((s, n) => s + Number(n.volumes || 0), 0);
-  const pend = fretes.some((f: any) => f.calculos_frete?.total == null) || fretes.length < notas.length;
   return <div>
     <SheetHeader><SheetTitle>Carga #{carga.numero}</SheetTitle></SheetHeader>
     <div className="grid sm:grid-cols-2 gap-1 mt-3">
@@ -208,7 +200,7 @@ function CargaResumo({ id }: { id: string }) {
     </div>
     <div className="mt-3"><div className="text-xs mb-1">Progresso das entregas: {entregues}/{notas.length}</div>
       <div className="h-2 bg-muted rounded"><div className="h-2 bg-success rounded" style={{ width: `${notas.length ? (entregues / notas.length) * 100 : 0}%` }} /></div></div>
-    {canFinance && <Sec title="Frete total (interno)"><KV k="Frete" v={pend ? "Cálculo pendente em parte das notas" : fmtBRL(fretes.reduce((s: number, f: any) => s + Number(f.valor_frete || 0), 0))} /></Sec>}
+    {canFinance && <ResumoFinanceiroCarga carga={carga} notas={notas} />}
     <Sec title="Notas fiscais">
       <table className="table-erp w-full"><thead><tr><th>NF</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol</th><th>Status</th></tr></thead><tbody>
         {notas.map((n) => <tr key={n.id}><td><NotaLink id={n.id} numero={n.numero} /></td><td>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}/{n.uf}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td>{NOTA_STATUS_LABEL[n.status]}{pendentes.has(n.id) ? " · aguardando análise" : ""}</td></tr>)}
