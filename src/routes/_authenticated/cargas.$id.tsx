@@ -13,13 +13,18 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadLifecycleActions, LoadStateInfo } from "@/components/LoadLifecycle";
 import { ReceivingHistory } from "@/components/ReceivingDocuments";
-import { EditarCargaButton, MapaCarregamentoButton, RemoverNotaCargaButton } from "@/components/OutboundLoadActions";
+import { EditarCargaButton, RemoverNotaCargaButton } from "@/components/OutboundLoadActions";
+import { ColocarEmRotaButton, FinanceiroCarga, MapaEditor, RegistroMapa } from "@/components/LoadAssembly";
+import { NotaLink } from "@/components/Consulta";
+import { useClientAliases } from "@/hooks/useClientAliases";
+import { PackagePlus } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/cargas/$id")({
   head: () => pageHead("Detalhes da Carga", "Notas, motorista e veículo da carga de saída."), component: CargaDetail });
 
 function CargaDetail() {
   const { id } = Route.useParams();
+  const alias = useClientAliases();
   const { data: carga } = useQuery({
     queryKey: ["carga", id],
     queryFn: async () => {
@@ -47,17 +52,18 @@ function CargaDetail() {
       <PageHeader
         title={`Carga #${carga.numero}`}
         subtitle={`Criada em ${fmtDateTime(carga.created_at)} • ${CARGA_STATUS_LABEL[carga.status]}`}
-        actions={<div className="flex gap-2"><MapaCarregamentoButton carga={carga} notas={notas} /><EditarCargaButton carga={carga} /><LoadLifecycleActions id={id} kind="saida" state={carga.situacao} status={carga.status} /></div>}
+        actions={<div className="flex flex-wrap gap-2"><ColocarEmRotaButton carga={carga} notas={notas} />{carga.situacao === "ativa" && ["separacao", "carregamento"].includes(carga.status) && <Link to="/notas"><Button size="sm" variant="outline" className="h-7 text-xs"><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar notas</Button></Link>}<EditarCargaButton carga={carga} /><LoadLifecycleActions id={id} kind="saida" state={carga.situacao} status={carga.status} /></div>}
       />
       <LoadStateInfo load={carga} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <Info label="Motorista" value={carga.motoristas?.nome ?? "—"} sub={carga.motoristas?.telefone} />
-        <Info label="Veículo" value={carga.veiculos?.placa ?? "—"} sub={`${carga.veiculos?.marca ?? ""} ${carga.veiculos?.modelo ?? ""}`} />
+        <Info label="Veículo / placa" value={carga.placa || carga.veiculos?.placa || "—"} sub={`${carga.veiculos?.marca ?? ""} ${carga.veiculos?.modelo ?? ""}${carga.conferente ? ` • Conferente: ${carga.conferente}` : ""}`} />
         <Info label="Data prevista" value={fmtDate(carga.data_prevista_saida)} />
         <Info label="Totais" value={`${notas.length} notas`} sub={`${fmtKg(totPeso)} • ${fmtNum(totVol)} vol`} />
       </div>
 
-      <div className="bg-card border rounded-md overflow-hidden">
+      <MapaEditor key={`${carga.id}-${carga.updated_at}`} carga={carga} notas={notas} />
+      <div className="bg-card border rounded-md overflow-hidden mb-4">
         <div className="px-3 py-2 border-b text-sm font-semibold">Notas vinculadas</div>
         <table className="table-erp">
           <thead>
@@ -69,8 +75,8 @@ function CargaDetail() {
           <tbody>
             {notas.map((n: any) => (
               <tr key={n.id}>
-                <td className="font-mono">{n.numero}<OcorrenciaBadge nota={n} allowCreate={carga.situacao === "ativa"} etapa="transporte" /></td>
-                <td>{n.cliente}</td>
+                <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} allowCreate={carga.situacao === "ativa"} etapa="transporte" /></td>
+                <td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
                 <td>{n.cidade}/{n.uf}</td>
                 <td className="text-right">{fmtKg(n.peso)}</td>
                 <td className="text-right">{n.volumes}</td>
@@ -86,6 +92,8 @@ function CargaDetail() {
           </tbody>
         </table>
       </div>
+      <RegistroMapa carga={carga} notas={notas} />
+      <FinanceiroCarga carga={carga} notas={notas} />
       <div className="mt-4"><ReceivingHistory loadId={id} notes={notas} /></div>
     </div>
   );

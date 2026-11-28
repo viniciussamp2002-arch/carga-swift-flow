@@ -1,38 +1,271 @@
-import { financeSummary } from "@/lib/finance-summary";
 import { pageHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as XLSX from "xlsx";
+import { toast } from "sonner";
+import { ArrowLeft, FileDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FreightEditor } from "@/components/FreightEditor";
-import { pendingFreightLabel, FREIGHT_STATES } from "@/lib/freight";
-import { fmtBRL, fmtNum } from "@/lib/format";
-import { useAuth } from "@/hooks/useAuth";
-import { toast } from "sonner";
-import * as XLSX from "xlsx";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FreightParameters } from "@/components/FreightParameters";
-import type { Database } from "@/integrations/supabase/types";
+import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
+import { NotaLink, NotaLinks } from "@/components/Consulta";
+import { useAuth } from "@/hooks/useAuth";
+import { useClientAliases } from "@/hooks/useClientAliases";
+import { cobrancaSaldo, financeStage, inPeriod, monthRange, supplierFinanceCards, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "@/lib/billing";
+import { BILLING_DOC_LABEL, suggestBillingDocument } from "@/lib/billing-doc";
+import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
+import { tabularPdf, downloadBlob } from "@/lib/occurrence-pdf";
 
 export const Route = createFileRoute("/_authenticated/financeiro")({
-  head: () => pageHead("Financeiro", "Tabelas de cobrança por contrato e apurações"),
+  head: () => pageHead("Financeiro", "Cobranças de frete por fornecedor: pendentes de envio, enviadas e pagas."),
   component: Finance,
 });
 
-function Finance(){
- const {canFinance}=useAuth();const qc=useQueryClient();const [group,setGroup]=useState("fornecedor");const [start,setStart]=useState("");const [end,setEnd]=useState("");const [supplier,setSupplier]=useState("all");const [search,setSearch]=useState("");const [state,setState]=useState("all");const [selected,setSelected]=useState<string[]>([]);const [memory,setMemory]=useState<any>(null);const [distances,setDistances]=useState(false);const [tables,setTables]=useState(false);const [contractSupplier,setContractSupplier]=useState("");const [reason,setReason]=useState("");const [adjust,setAdjust]=useState("");const [busy,setBusy]=useState(false);const [parameters,setParameters]=useState<Database["public"]["Tables"]["notas_fiscais"]["Row"]|null>(null);
- const {data=[],error}=useQuery({queryKey:["finance-freight"],enabled:canFinance,queryFn:async()=>{const output: any[]=[]; for(let from=0;;from+=1000){const r=await supabase.from("financeiro").select("*,notas_fiscais(*,entrada:carga_entrada_id(numero_transporte,transportadora)),fornecedores(nome),calculos_frete(*)").order("data_entrega",{ascending:false}).range(from,from+999);if(r.error)throw r.error;output.push(...r.data);if(r.data.length<1000)return output.filter((f:any)=>f.notas_fiscais?.status==="entregue");}}});
- const {data:suppliers=[]}=useQuery({queryKey:["finance-suppliers"],enabled:canFinance,queryFn:async()=>{const r=await supabase.from("fornecedores").select("id,nome").order("nome");if(r.error)throw r.error;return r.data;}});
- if(!canFinance)return <p>Acesso ao financeiro não autorizado.</p>;
- const rows=data.filter(f=>(supplier==="all"||f.fornecedor_id===supplier)&&(state==="all"||f.estado_frete===state)&&`${f.notas_fiscais?.numero} ${f.notas_fiscais?.cliente} ${f.notas_fiscais?.cidade} ${f.notas_fiscais?.entrada?.numero_transporte}`.toLowerCase().includes(search.toLowerCase())&&(!start||(f.notas_fiscais?.data_emissao??"")>=start)&&(!end||(f.notas_fiscais?.data_emissao??"")<=end));
- const summary=financeSummary(rows.map(f=>({id:f.nota_fiscal_id,grupo:group==="carga"?f.notas_fiscais?.entrada?.numero_transporte??"Sem carga":group==="cidade"?`${f.notas_fiscais?.cidade ?? "Sem cidade"}/${f.notas_fiscais?.uf ?? ""}`:group==="periodo"?(f.notas_fiscais?.data_emissao??"").slice(0,7)||"Sem data":f.fornecedores?.nome??f.notas_fiscais?.fornecedor??"Sem fornecedor",valor:f.calculos_frete?.total==null?null:f.valor_frete,previsao:f.previsao})));
- const close=async(estado:string)=>{if(!selected.length||reason.trim().length<3){toast.error("Selecione notas e informe justificativa");return;}setBusy(true);const r=await supabase.rpc("fechar_frete",{_ids:selected,_estado:estado,_motivo:reason,_ajuste:adjust?Number(adjust):undefined});setBusy(false);if(r.error)toast.error(r.error.message);else{qc.invalidateQueries();setSelected([]);toast.success("Situação financeira atualizada");}};
- return <div><PageHeader title="Financeiro / Fretes" actions={<><Button variant="outline" onClick={()=>setDistances(true)}>Cidades e Quilometragem</Button><Button variant="outline" onClick={()=>setTables(true)}>Tabelas de Frete</Button><Button variant="outline" onClick={()=>{const output=rows.map(f=>({Fornecedor:f.fornecedores?.nome??f.notas_fiscais?.fornecedor,NF:f.notas_fiscais?.numero,Cliente:f.notas_fiscais?.cliente,Cidade:f.notas_fiscais?.cidade,UF:f.notas_fiscais?.uf,Peso:f.notas_fiscais?.peso,Distancia:f.distancia,Frete:f.calculos_frete?.total==null?null:f.valor_frete,Situacao:FREIGHT_STATES[f.estado_frete]}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(output),"Fretes");XLSX.writeFile(wb,"transmerida-fretes.xlsx");}}>Exportar Excel</Button></>}/><div className="flex flex-wrap gap-2 mb-4"><Select value={supplier} onValueChange={setSupplier}><SelectTrigger className="w-64"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todos os fornecedores</SelectItem>{suppliers.map(s=><SelectItem key={s.id} value={s.id}>{s.nome}</SelectItem>)}</SelectContent></Select><Select value={state} onValueChange={setState}><SelectTrigger className="w-64"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas as situações</SelectItem>{Object.entries(FREIGHT_STATES).map(([k,v])=><SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select><Input className="w-64" placeholder="Buscar NF, cliente ou cidade" value={search} onChange={e=>setSearch(e.target.value)}/><Input aria-label="Emissão de" className="w-40" type="date" value={start} onChange={e=>setStart(e.target.value)}/><Input aria-label="Emissão até" className="w-40" type="date" value={end} onChange={e=>setEnd(e.target.value)}/></div><div className="overflow-auto"><table className="table-erp min-w-max"><thead><tr><th><Checkbox aria-label="Selecionar todas" checked={rows.length>0&&rows.every(f=>selected.includes(f.id))} onCheckedChange={v=>setSelected(v===true?rows.map(f=>f.id):[])}/></th><th>Fornecedor</th><th>Carga de entrada</th><th>NF</th><th>Emissão</th><th>Entrega</th><th>Cliente</th><th>Cidade / UF</th><th>Peso</th><th>Valor NF</th><th>Distância</th><th>Base</th><th>Ad valorem</th><th>Adicionais</th><th>Tributos</th><th>Frete final</th><th>Situação</th><th/></tr></thead><tbody>{rows.map(f=><tr key={f.id}><td><Checkbox aria-label={`Selecionar NF ${f.notas_fiscais?.numero}`} checked={selected.includes(f.id)} onCheckedChange={v=>setSelected(v===true?[...selected,f.id]:selected.filter(id=>id!==f.id))}/></td><td>{f.fornecedores?.nome??f.notas_fiscais?.fornecedor}</td><td>{f.notas_fiscais?.entrada?.numero_transporte ?? "—"}</td><td>{f.notas_fiscais?.numero}</td><td>{f.notas_fiscais?.data_emissao}</td><td>{f.data_entrega}</td><td>{f.notas_fiscais?.cliente}</td><td>{f.notas_fiscais?.cidade} / {f.notas_fiscais?.uf}</td><td>{fmtNum(f.notas_fiscais?.peso??0,3)}</td><td>{fmtBRL(f.notas_fiscais?.valor??0)}</td><td>{f.distancia??"Pendente"}</td><td>{fmtBRL(f.valor_base)}</td><td>{fmtBRL(f.valor_ad_valorem)}</td><td>{fmtBRL(f.valor_taxa_extra)}</td><td>{fmtBRL(f.valor_tributos)}</td><td>{f.calculos_frete?.total==null?"Pendente":fmtBRL(f.valor_frete)}</td><td>{pendingFreightLabel(f.estado_frete)}{f.previsao && <div className="text-xs">Previsto — entrega não aprovada</div>}</td><td><div className="flex gap-1"><Button size="sm" variant="outline" disabled={["conferido","pronto_faturamento","faturado"].includes(f.estado_frete)} onClick={()=>setParameters(f.notas_fiscais)}>Parâmetros</Button><Button size="sm" variant="outline" onClick={()=>setMemory(f.calculos_frete?.memoria??{fornecedor:f.notas_fiscais?.fornecedor,total:null,erro:"Cálculo pendente"})}>Memória</Button><Button size="sm" variant="outline" disabled={busy||["conferido","pronto_faturamento","faturado"].includes(f.estado_frete)} onClick={async()=>{const motivo=window.prompt("Motivo do recálculo");if(!motivo)return;setBusy(true);const r=await supabase.rpc("recalcular_frete",{_nota:f.nota_fiscal_id,_motivo:motivo});setBusy(false);if(r.error)toast.error(r.error.message);else qc.invalidateQueries();}}>Recalcular</Button></div></td></tr>)}{!rows.length&&<tr><td colSpan={18}>{error?"Não foi possível carregar fretes":"Nenhuma nota neste filtro"}</td></tr>}</tbody><tfoot><tr><td colSpan={8}>{rows.length} notas • {selected.length} selecionadas</td><td>{fmtNum(rows.reduce((s,f)=>s+(f.notas_fiscais?.peso??0),0),3)}</td><td colSpan={6}/><td>{fmtBRL(rows.reduce((s,f)=>s+(f.calculos_frete?.total!=null?f.valor_frete:0),0))}</td><td colSpan={2}/></tr></tfoot></table></div><section className="mt-4 border-t pt-4"><div className="flex gap-2 items-center mb-2"><Label>Totais por</Label><select aria-label="Agrupar totais financeiros" className="h-9 border rounded-md bg-background" value={group} onChange={e=>setGroup(e.target.value)}><option value="fornecedor">Fornecedor</option><option value="carga">Carga de entrada</option><option value="cidade">Cidade / UF</option><option value="periodo">Mês de emissão</option></select></div><table className="table-erp"><thead><tr><th>Grupo</th><th>Notas</th><th>Previsto (não faturável)</th><th>Entregas aprovadas</th></tr></thead><tbody>{summary.map(g=><tr key={g.grupo}><td>{g.grupo}</td><td>{g.notas}</td><td>{fmtBRL(g.previsto)}</td><td>{fmtBRL(g.aprovado)}</td></tr>)}</tbody></table></section><div className="flex flex-wrap gap-2 items-end mt-4"><div><Label>Justificativa</Label><Input value={reason} onChange={e=>setReason(e.target.value)}/></div><div><Label>Ajuste por NF (R$)</Label><Input type="number" step="0.01" value={adjust} onChange={e=>setAdjust(e.target.value)}/></div><Button disabled={busy||!selected.length} onClick={()=>close("conferido")}>Conferir</Button><Button disabled={busy||!selected.length} onClick={()=>close("pronto_faturamento")}>Preparar faturamento</Button><Button variant="outline" disabled={busy||!selected.length} onClick={()=>close("faturado")}>Registrar faturado</Button></div><Dialog open={!!memory} onOpenChange={()=>setMemory(null)}><DialogContent className="max-h-[85vh] overflow-auto"><DialogHeader><DialogTitle>Memória de cálculo</DialogTitle></DialogHeader>{memory&&<><p>{memory.fornecedor} • {memory.tabela} • versão {memory.versao}</p><p>{memory.origem} → {memory.destino}</p><p>{memory.peso} kg • {memory.distancia??"Distância pendente"} km • tarifa {memory.tarifa??"—"}</p><p>Frete base: {fmtBRL(memory.base??0)}</p>{memory.passos?.map((p:any,i:number)=><p key={i}>{p.nome||p.tipo}: {fmtBRL(p.base)} → {fmtBRL(p.valor)}</p>)}<p className="font-bold">Total: {memory.total==null?"Pendente":fmtBRL(memory.total)}</p></>}</DialogContent></Dialog>{parameters&&<FreightParameters note={parameters} close={()=>setParameters(null)}/>} {tables&&<Dialog open onOpenChange={()=>setTables(false)}><DialogContent className="max-w-5xl max-h-[90vh] overflow-auto"><DialogHeader><DialogTitle>Tabelas de Frete por Fornecedor</DialogTitle></DialogHeader><Select value={contractSupplier} onValueChange={setContractSupplier}><SelectTrigger aria-label="Fornecedor da tabela"><SelectValue placeholder="Selecione fornecedor"/></SelectTrigger><SelectContent>{suppliers.map(s=><SelectItem key={s.id} value={s.id}>{s.nome}</SelectItem>)}</SelectContent></Select>{contractSupplier&&<FreightEditor key={contractSupplier} fornecedorId={contractSupplier}/>}</DialogContent></Dialog>} {distances&&<DistanceDialog close={()=>setDistances(false)}/>}</div>;
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Fortaleza" });
+const d = (v: string | null | undefined) => (v ? fmtDate(v.slice(0, 10) + "T12:00") : "—");
+
+function useFinanceData(enabled: boolean) {
+  return useQuery({
+    queryKey: ["finance-billing"], enabled,
+    queryFn: async () => {
+      const fin: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id), fornecedores(nome), calculos_frete(total,memoria)").range(from, from + 999);
+        if (r.error) throw r.error; fin.push(...r.data); if (r.data.length < 1000) break;
+      }
+      const [c, i, p, docs] = await Promise.all([
+        supabase.from("cobrancas").select("*").order("numero", { ascending: false }),
+        supabase.from("cobranca_itens").select("*"),
+        supabase.from("cobranca_pagamentos").select("*").order("created_at"),
+        supabase.from("documentos_cobranca_nota").select("nota_id,tipo,numero"),
+      ]);
+      for (const x of [c, i, p, docs]) if (x.error) throw x.error;
+      return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []) as any[], pagamentos: (p.data ?? []) as any[], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])) };
+    },
+  });
 }
-function DistanceDialog({close}:{close:()=>void}){const qc=useQueryClient();const [distanceSearch,setDistanceSearch]=useState("");const [form,setForm]=useState<any>({cidade:"",uf:"",ibge:"",km:"",fonte:""});const {data=[]}=useQuery({queryKey:["distancias"],queryFn:async()=>{const r=await supabase.from("distancias").select("*").order("cidade");if(r.error)throw r.error;return r.data;}});return <Dialog open onOpenChange={close}><DialogContent className="max-h-[90vh] overflow-auto"><DialogHeader><DialogTitle>Cidades e Quilometragem — Teresina / PI</DialogTitle></DialogHeader><div className="grid grid-cols-2 gap-2">{[["Cidade","cidade"],["UF","uf"],["Código IBGE","ibge"],["Distância rodoviária (km)","km"],["Fonte da distância","fonte"]].map(([l,k])=><div key={k}><Label>{l}</Label><Input aria-label={l} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></div>)}</div><Button disabled={!form.cidade||!form.uf||form.km===""||!form.fonte} onClick={async()=>{const r=await supabase.from("distancias").upsert({...(form.id ? {id:form.id} : {}),cidade:form.cidade.trim(),uf:form.uf.toUpperCase().trim(),ibge:form.ibge||null,km:Number(form.km),fonte:form.fonte,atualizado_em:new Date().toISOString()},{onConflict:"cidade,uf"});if(r.error)toast.error(r.error.message);else{qc.invalidateQueries();toast.success("Distância salva");}}}>Salvar distância</Button><Input aria-label="Pesquisar cidades" placeholder="Pesquisar cidade ou UF" value={distanceSearch} onChange={e=>setDistanceSearch(e.target.value)}/><table className="table-erp min-w-max"><thead><tr><th>Município</th><th>km</th><th>Fonte</th><th>Atualização / responsável</th><th/></tr></thead><tbody>{data.filter(d=>`${d.cidade} ${d.uf}`.toLowerCase().includes(distanceSearch.toLowerCase())).map(d=><tr key={d.id}><td>{d.cidade} / {d.uf}</td><td>{d.km}</td><td>{d.fonte}</td><td>{d.atualizado_em} / {d.atualizado_por ?? "Anterior ao controle"}</td><td><Button size="sm" variant="outline" onClick={()=>setForm({...d,ibge:d.ibge??""})}>Editar</Button></td></tr>)}</tbody></table></DialogContent></Dialog>;}
+
+function Finance() {
+  const { canFinance } = useAuth();
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const [supplier, setSupplier] = useState<string | null>(null);
+  const [reports, setReports] = useState(false);
+  const { data, error, isPending } = useFinanceData(canFinance);
+  const rows: (FinRow & { raw: any })[] = useMemo(() => (data?.fin ?? []).map((f) => ({ raw: f, id: f.id, fornecedor_id: f.fornecedor_id, previsao: f.previsao, valor_frete: Number(f.valor_frete), calculado: f.calculos_frete?.total != null, entregue: f.notas_fiscais?.status === "entregue", fornecedor_nome: f.fornecedores?.nome ?? f.notas_fiscais?.fornecedor ?? "Sem fornecedor", data_entrega: f.data_entrega })), [data]);
+  if (!canFinance) return <p>Acesso ao financeiro não autorizado.</p>;
+  if (isPending) return <p className="text-sm">Carregando…</p>;
+  if (error || !data) return <p className="text-sm text-destructive">Não foi possível carregar o financeiro.</p>;
+  const { from, to } = monthRange(month);
+  const cards = supplierFinanceCards(rows, data.items, data.cobrancas, data.pagamentos, from, to);
+  if (reports) return <Reports rows={rows} data={data} back={() => setReports(false)} />;
+  if (supplier) { const card = cards.find((c) => c.key === supplier); return <SupplierArea supplierKeyValue={supplier} nome={card?.nome ?? "Fornecedor"} rows={rows} data={data} back={() => setSupplier(null)} />; }
+  return <div>
+    <PageHeader title="Financeiro" subtitle="Entrega confirmada → Pendentes de envio → Enviadas para cobrança → Pagas"
+      actions={<><div className="flex items-center gap-1"><Label className="text-xs">Pagamentos do mês</Label><Input aria-label="Mês dos pagamentos" type="month" className="h-9 w-40" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+        <Button variant="outline" onClick={() => setReports(true)}>Relatórios</Button></>} />
+    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {cards.map((c) => <button key={c.key} type="button" onClick={() => setSupplier(c.key)} className="text-left bg-card border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow flex flex-col gap-2">
+        <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{c.nome}</div>
+        <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Pendentes de envio</div><div className="flex justify-between"><span>{c.pendNotas} NF</span><b>{fmtBRL(c.pendValor)}</b></div>
+          {c.pendCalculo > 0 && <div className="text-[11px] text-warning-foreground">{c.pendCalculo} NF com cálculo pendente (não somadas)</div>}</div>
+        <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Enviadas para cobrança</div><div className="flex justify-between"><span>{c.envNotas} NF</span><b>{fmtBRL(c.envSaldo)}</b></div></div>
+        <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Pagas em {month.split("-").reverse().join("/")}</div><div className="flex justify-between"><span>{c.pagNotas} NF</span><b className="text-success">{fmtBRL(c.pagValor)}</b></div></div>
+      </button>)}
+      {!cards.length && <p className="text-sm text-muted-foreground col-span-full">Nenhuma nota entregue ou cobrança registrada ainda.</p>}
+    </div>
+  </div>;
+}
+
+type Data = NonNullable<ReturnType<typeof useFinanceData>["data"]>;
+
+function DocCell({ nota, doc }: { nota: any; doc: any }) {
+  const qc = useQueryClient();
+  const [v, setV] = useState(doc?.numero ?? "");
+  const tipo = doc?.tipo ?? suggestBillingDocument(nota.cidade, nota.uf);
+  async function save() {
+    if (v.trim() === (doc?.numero ?? "")) return;
+    if (!v.trim()) { toast.error("Informe o número"); return; }
+    const r = await supabase.from("documentos_cobranca_nota").upsert({ nota_id: nota.id, tipo, numero: v.trim() });
+    if (r.error) toast.error(r.error.message); else { toast.success(`${BILLING_DOC_LABEL[tipo]} registrado`); qc.invalidateQueries({ queryKey: ["finance-billing"] }); qc.invalidateQueries({ queryKey: ["consulta-nota-extra", nota.id] }); }
+  }
+  return <div className="flex items-center gap-1"><span className="text-[10px] text-muted-foreground">{tipo === "cte" ? "CT-e" : "NFS-e"}</span><Input aria-label={`CT-e / NFS-e NF ${nota.numero}`} className="h-7 w-28" value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>;
+}
+
+function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKeyValue: string; nome: string; rows: (FinRow & { raw: any })[]; data: Data; back: () => void }) {
+  const qc = useQueryClient();
+  const alias = useClientAliases();
+  const canhotos = useCanhotosAprovados();
+  const [tab, setTab] = useState<"pendente" | "enviada" | "paga">("pendente");
+  const [sel, setSel] = useState<string[]>([]);
+  const [f, setF] = useState({ de: "", ate: "", busca: "" });
+  const [send, setSend] = useState(false);
+  const [sendDate, setSendDate] = useState(today());
+  const [sendObs, setSendObs] = useState("");
+  const [pay, setPay] = useState<any>(null);
+  const [undo, setUndo] = useState<any>(null);
+  const [reverse, setReverse] = useState<any>(null);
+  const [params, setParams] = useState<any>(null);
+  const [memory, setMemory] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [pf, setPf] = useState({ de: "", ate: "", nf: "", doc: "", id: "" });
+  const cobById = new Map(data.cobrancas.map((c: any) => [c.id, c]));
+  const itemByFin = new Map((data.items as Item[]).filter((i) => i.ativo).map((i) => [i.financeiro_id, i]));
+  const mine = rows.filter((r) => supplierKey(r) === supplierKeyValue);
+  const pend = mine.filter((r) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined) === "pendente"; })
+    .filter((r) => inPeriod(r.data_entrega, f.de, f.ate) || (!f.de && !f.ate))
+    .filter((r) => !f.busca || `${r.raw.notas_fiscais?.numero} ${alias(r.raw.notas_fiscais?.cliente, r.raw.notas_fiscais?.cnpj_destinatario)} ${r.raw.notas_fiscais?.cidade}`.toLowerCase().includes(f.busca.toLowerCase()));
+  const cobs = (data.cobrancas as Cobranca[]).filter((c) => supplierKey(c) === supplierKeyValue);
+  const notesOf = (cid: string) => (data.items as Item[]).filter((i) => i.cobranca_id === cid && i.ativo).map((i) => { const fr = data.fin.find((x) => x.id === i.financeiro_id); return { id: i.nota_id, numero: fr?.notas_fiscais?.numero ?? "?" }; });
+  const docsOf = (cid: string) => (data.items as Item[]).filter((i) => i.cobranca_id === cid && i.ativo).map((i) => data.docs.get(i.nota_id)?.numero).filter(Boolean) as string[];
+  const selRows = pend.filter((r) => sel.includes(r.id));
+  const selTotal = selRows.reduce((s, r) => s + r.valor_frete, 0);
+  const selPending = selRows.some((r) => !r.calculado);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["finance-billing"] });
+  async function rpc(fn: () => PromiseLike<{ error: any }>, ok: string) { setBusy(true); const r = await fn(); setBusy(false); if (r.error) { toast.error(r.error.message); return false; } toast.success(ok); refresh(); return true; }
+  async function openFile(path: string) { const s = await supabase.storage.from("ocorrencias").createSignedUrl(path, 600); if (s.data) window.open(s.data.signedUrl, "_blank"); else toast.error("Não foi possível abrir o comprovante"); }
+  const paid = cobs.filter((c) => c.situacao === "paga").filter((c) => inPeriod(c.paga_em, pf.de, pf.ate) || (!pf.de && !pf.ate))
+    .filter((c) => !pf.id || String(c.numero) === pf.id.replace(/\D/g, ""))
+    .filter((c) => !pf.nf || notesOf(c.id).some((n) => String(n.numero).includes(pf.nf)))
+    .filter((c) => !pf.doc || docsOf(c.id).some((x) => x.includes(pf.doc)));
+  const TabBtn = ({ k, label, n }: { k: typeof tab; label: string; n: number }) => <Button size="sm" variant={tab === k ? "default" : "outline"} onClick={() => setTab(k)}>{label} ({n})</Button>;
+  return <div>
+    <button className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-2" onClick={back}><ArrowLeft className="h-3 w-3" />Todos os fornecedores</button>
+    <PageHeader title={nome} subtitle="Cobranças de frete do fornecedor" />
+    <div className="flex flex-wrap gap-2 mb-3">
+      <TabBtn k="pendente" label="1. Pendentes de envio" n={mine.filter((r) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined) === "pendente"; }).length} />
+      <TabBtn k="enviada" label="2. Enviadas para cobrança" n={cobs.filter((c) => c.situacao === "enviada").length} />
+      <TabBtn k="paga" label="3. Pagas" n={cobs.filter((c) => c.situacao === "paga").length} />
+    </div>
+    {tab === "pendente" && <>
+      <div className="flex flex-wrap gap-2 items-end mb-2">
+        <div><Label className="text-[11px]">Entrega de</Label><Input aria-label="Entrega de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
+        <div><Label className="text-[11px]">Entrega até</Label><Input aria-label="Entrega até" type="date" className="h-9" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} /></div>
+        <Input aria-label="Buscar NF, cliente ou cidade" className="h-9 w-64" placeholder="Buscar NF, cliente ou cidade" value={f.busca} onChange={(e) => setF({ ...f, busca: e.target.value })} />
+        <div className="ml-auto text-sm">{sel.length} selecionada(s) · <b>{fmtBRL(selTotal)}</b>{selPending && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
+        <Button disabled={!sel.length || selPending || busy} onClick={() => setSend(true)}>Marcar como enviada</Button>
+      </div>
+      <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
+        <thead><tr><th><Checkbox aria-label="Selecionar todas" checked={pend.length > 0 && pend.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? pend.map((r) => r.id) : [])} /></th><th>NF</th><th>Cliente</th><th>Cidade / UF</th><th>Entrega</th><th className="text-right">Peso</th><th className="text-right">Valor NF</th><th>Canhoto</th><th>CT-e / NFS-e</th><th className="text-right">Frete</th><th /></tr></thead>
+        <tbody>{pend.map((r) => { const n = r.raw.notas_fiscais; return <tr key={r.id}>
+          <td><Checkbox aria-label={`Selecionar NF ${n?.numero}`} checked={sel.includes(r.id)} onCheckedChange={(v) => setSel((s) => v === true ? [...s, r.id] : s.filter((x) => x !== r.id))} /></td>
+          <td className="font-mono"><NotaLink id={n?.id} numero={n?.numero} /></td><td title={n?.cliente}>{alias(n?.cliente, n?.cnpj_destinatario)}</td><td>{n?.cidade}/{n?.uf}</td><td>{d(r.data_entrega)}</td>
+          <td className="text-right">{fmtNum(n?.peso, 3)}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
+          <td><CanhotoButtons canhoto={canhotos.get(n?.id)} numero={n?.numero} /></td>
+          <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>
+          <td className="text-right">{r.calculado ? <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>
+          <td><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setParams(n)}>Parâmetros</Button></td>
+        </tr>; })}
+          {!pend.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
+      </table></div>
+    </>}
+    {tab === "enviada" && <div className="space-y-2">{cobs.filter((c) => c.situacao === "enviada").map((c) => { const s = cobrancaSaldo(c, data.pagamentos as Pagamento[]); const pays = (data.pagamentos as any[]).filter((p) => p.cobranca_id === c.id); return <div key={c.id} className="bg-card border rounded-md p-3 text-sm">
+      <div className="flex flex-wrap gap-x-6 gap-y-1 items-center"><b>Cobrança #{c.numero}</b><span>Enviada em {d(c.enviada_em)}</span><span>Original: <b>{fmtBRL(c.valor_total)}</b></span><span>Recebido: <b className="text-success">{fmtBRL(s.recebido)}</b></span><span>Saldo: <b className="text-destructive">{fmtBRL(s.saldo)}</b></span>
+        <span className="ml-auto flex gap-1"><Button size="sm" onClick={() => setPay({ c, data: today(), valor: String(s.saldo), obs: "", file: null })}>Dar baixa no pagamento</Button>{!pays.some((p) => !p.estornado) && <Button size="sm" variant="outline" onClick={() => setUndo({ c, motivo: "" })}>Desfazer envio</Button>}</span></div>
+      <div className="mt-1">Notas: <NotaLinks notas={notesOf(c.id)} />{docsOf(c.id).length > 0 && <span className="text-muted-foreground"> · CT-e/NFS-e: {docsOf(c.id).join(", ")}</span>}</div>
+      {(c as any).observacao && <div className="text-xs text-muted-foreground">Obs.: {(c as any).observacao}</div>}
+      {pays.length > 0 && <ul className="mt-1 text-xs">{pays.map((p) => <li key={p.id} className={p.estornado ? "line-through text-muted-foreground" : ""}>{d(p.data_pagamento)} · {fmtBRL(p.valor)} · {p.registrado_por_nome ?? ""}{p.observacao ? ` · ${p.observacao}` : ""}{p.comprovante_path && <button className="ml-1 underline" onClick={() => openFile(p.comprovante_path)}>comprovante</button>}{p.estornado ? ` (estornado: ${p.estorno_motivo})` : <button className="ml-2 underline text-destructive" onClick={() => setReverse({ p, motivo: "" })}>estornar</button>}</li>)}</ul>}
+    </div>; })}{!cobs.some((c) => c.situacao === "enviada") && <p className="text-sm text-muted-foreground">Nenhuma cobrança aguardando pagamento.</p>}</div>}
+    {tab === "paga" && <>
+      <div className="flex flex-wrap gap-2 items-end mb-2">
+        <div><Label className="text-[11px]">Mês</Label><Input aria-label="Mês do pagamento" type="month" className="h-9 w-40" onChange={(e) => { if (!e.target.value) { setPf({ ...pf, de: "", ate: "" }); return; } const r = monthRange(e.target.value); setPf({ ...pf, de: r.from, ate: r.to }); }} /></div>
+        <div><Label className="text-[11px]">Ano</Label><Input aria-label="Ano do pagamento" type="number" className="h-9 w-24" placeholder="2026" onChange={(e) => { const y = e.target.value; setPf({ ...pf, de: y.length === 4 ? `${y}-01-01` : "", ate: y.length === 4 ? `${y}-12-31` : "" }); }} /></div>
+        <div><Label className="text-[11px]">Pago de</Label><Input aria-label="Pago de" type="date" className="h-9" value={pf.de} onChange={(e) => setPf({ ...pf, de: e.target.value })} /></div>
+        <div><Label className="text-[11px]">Pago até</Label><Input aria-label="Pago até" type="date" className="h-9" value={pf.ate} onChange={(e) => setPf({ ...pf, ate: e.target.value })} /></div>
+        <Input aria-label="Filtrar por NF" className="h-9 w-28" placeholder="Nº NF" value={pf.nf} onChange={(e) => setPf({ ...pf, nf: e.target.value })} />
+        <Input aria-label="Filtrar por CT-e / NFS-e" className="h-9 w-32" placeholder="CT-e / NFS-e" value={pf.doc} onChange={(e) => setPf({ ...pf, doc: e.target.value })} />
+        <Input aria-label="Filtrar por cobrança" className="h-9 w-28" placeholder="Cobrança #" value={pf.id} onChange={(e) => setPf({ ...pf, id: e.target.value })} />
+      </div>
+      <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max"><thead><tr><th>Cobrança</th><th>Notas</th><th>Envio</th><th>Pagamento</th><th className="text-right">Cobrado</th><th className="text-right">Recebido</th><th>Comprovantes / histórico</th></tr></thead><tbody>
+        {paid.map((c) => { const pays = (data.pagamentos as any[]).filter((p) => p.cobranca_id === c.id); return <tr key={c.id}><td>#{c.numero}</td><td className="font-mono"><NotaLinks notas={notesOf(c.id)} /></td><td>{d(c.enviada_em)}</td><td>{d(c.paga_em)}</td><td className="text-right">{fmtBRL(c.valor_total)}</td><td className="text-right">{fmtBRL(cobrancaSaldo(c, data.pagamentos as Pagamento[]).recebido)}</td>
+          <td className="text-xs">{pays.map((p) => <div key={p.id} className={p.estornado ? "line-through text-muted-foreground" : ""}>{d(p.data_pagamento)} · {fmtBRL(p.valor)}{p.comprovante_path && <button className="ml-1 underline" onClick={() => openFile(p.comprovante_path)}>comprovante</button>}{!p.estornado && <button className="ml-2 underline text-destructive" onClick={() => setReverse({ p, motivo: "" })}>corrigir (estornar)</button>}</div>)}</td></tr>; })}
+        {!paid.length && <tr><td colSpan={7} className="text-center text-muted-foreground py-6">Nenhuma cobrança paga neste filtro.</td></tr>}
+      </tbody></table></div>
+    </>}
+    <Dialog open={send} onOpenChange={(o) => !busy && setSend(o)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Marcar cobrança como enviada</DialogTitle></DialogHeader>
+      <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(selTotal)}</b></p>
+      <div><Label>Data de envio</Label><Input aria-label="Data de envio" type="date" value={sendDate} onChange={(e) => setSendDate(e.target.value)} /></div>
+      <div><Label>Observação</Label><Textarea aria-label="Observação da cobrança" value={sendObs} onChange={(e) => setSendObs(e.target.value)} /></div>
+      <DialogFooter><Button disabled={busy || !sendDate} onClick={async () => { if (await rpc(() => supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); } }}>Confirmar envio</Button></DialogFooter>
+    </DialogContent></Dialog>
+    <Dialog open={!!pay} onOpenChange={(o) => !o && !busy && setPay(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Baixa de pagamento — cobrança #{pay?.c.numero}</DialogTitle></DialogHeader>
+      {pay && <div className="space-y-2">
+        <div><Label>Data do pagamento</Label><Input aria-label="Data do pagamento" type="date" value={pay.data} onChange={(e) => setPay({ ...pay, data: e.target.value })} /></div>
+        <div><Label>Valor recebido (R$)</Label><Input aria-label="Valor recebido" type="number" step="0.01" min="0" value={pay.valor} onChange={(e) => setPay({ ...pay, valor: e.target.value })} /></div>
+        <div><Label>Observação</Label><Input aria-label="Observação do pagamento" value={pay.obs} onChange={(e) => setPay({ ...pay, obs: e.target.value })} /></div>
+        <div><Label>Comprovante (opcional)</Label><Input aria-label="Comprovante do pagamento" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setPay({ ...pay, file: e.target.files?.[0] ?? null })} /></div>
+      </div>}
+      <DialogFooter><Button disabled={busy} onClick={async () => {
+        let path: string | null = null;
+        if (pay.file) { const { data: u } = await supabase.auth.getUser(); path = `cobrancas/${u.user?.id}/${pay.c.id}/${Date.now()}-${pay.file.name.replace(/[^\w.\-]/g, "_")}`; const up = await supabase.storage.from("ocorrencias").upload(path, pay.file); if (up.error) { toast.error(up.error.message); return; } }
+        if (await rpc(() => supabase.rpc("registrar_pagamento_cobranca", { _cobranca: pay.c.id, _data: pay.data, _valor: Number(pay.valor), _obs: pay.obs, _path: path ?? "" }), "Pagamento registrado")) setPay(null);
+      }}>Registrar pagamento</Button></DialogFooter>
+    </DialogContent></Dialog>
+    <Dialog open={!!undo} onOpenChange={(o) => !o && !busy && setUndo(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Desfazer envio da cobrança #{undo?.c.numero}?</DialogTitle></DialogHeader>
+      <p className="text-sm">As notas voltam para Pendentes de envio. O registro da cobrança fica no histórico.</p>
+      <Textarea aria-label="Motivo para desfazer" placeholder="Motivo" value={undo?.motivo ?? ""} onChange={(e) => setUndo({ ...undo, motivo: e.target.value })} />
+      <DialogFooter><Button variant="destructive" disabled={busy || (undo?.motivo ?? "").trim().length < 3} onClick={async () => { if (await rpc(() => supabase.rpc("cancelar_cobranca", { _id: undo.c.id, _motivo: undo.motivo }), "Envio desfeito")) setUndo(null); }}>Desfazer envio</Button></DialogFooter>
+    </DialogContent></Dialog>
+    <Dialog open={!!reverse} onOpenChange={(o) => !o && !busy && setReverse(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Estornar baixa de {fmtBRL(reverse?.p.valor)}?</DialogTitle></DialogHeader>
+      <p className="text-sm">A baixa fica registrada como estornada e o saldo volta a ficar pendente.</p>
+      <Textarea aria-label="Motivo do estorno" placeholder="Motivo" value={reverse?.motivo ?? ""} onChange={(e) => setReverse({ ...reverse, motivo: e.target.value })} />
+      <DialogFooter><Button variant="destructive" disabled={busy || (reverse?.motivo ?? "").trim().length < 3} onClick={async () => { if (await rpc(() => supabase.rpc("estornar_pagamento_cobranca", { _pagamento: reverse.p.id, _motivo: reverse.motivo }), "Baixa estornada")) setReverse(null); }}>Estornar</Button></DialogFooter>
+    </DialogContent></Dialog>
+    <Dialog open={!!memory} onOpenChange={() => setMemory(null)}><DialogContent className="max-h-[85vh] overflow-auto"><DialogHeader><DialogTitle>Composição do frete</DialogTitle></DialogHeader>
+      {memory && <div className="text-sm space-y-1"><p>{memory.tabela} · versão {memory.versao}</p><p>{memory.origem} → {memory.destino} · {memory.distancia ?? "—"} km · {fmtNum(memory.peso, 3)} kg · NF {fmtBRL(memory.valor_nf)}</p>
+        <p>Frete base: {fmtBRL(memory.base ?? 0)}</p>{memory.passos?.map((p: any, i: number) => <p key={i}>{p.nome || p.tipo}: base {fmtBRL(p.base)} → {fmtBRL(p.valor)}</p>)}<p className="font-bold">Total: {memory.total == null ? "Pendente" : fmtBRL(memory.total)}</p></div>}
+    </DialogContent></Dialog>
+    {params && <FreightParameters note={params} close={() => { setParams(null); refresh(); }} />}
+  </div>;
+}
+
+function Reports({ rows, data, back }: { rows: (FinRow & { raw: any })[]; data: Data; back: () => void }) {
+  const [f, setF] = useState({ fornecedor: "all", base: "entrega" as "entrega" | "envio" | "pagamento", de: "", ate: "", situacao: "all" });
+  const cobById = new Map(data.cobrancas.map((c: any) => [c.id, c]));
+  const itemByFin = new Map((data.items as Item[]).filter((i) => i.ativo).map((i) => [i.financeiro_id, i]));
+  const suppliers = [...new Map(rows.map((r) => [supplierKey(r), r.fornecedor_nome])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const lines = rows.flatMap((r) => {
+    const it = itemByFin.get(r.id); const c: any = it ? cobById.get(it.cobranca_id) : undefined;
+    const st = financeStage(r, it, c); if (!st) return [];
+    if (f.fornecedor !== "all" && supplierKey(r) !== f.fornecedor) return [];
+    if (f.situacao !== "all" && f.situacao !== st && !(f.situacao === "parcial" && st === "enviada" && c && cobrancaSaldo(c, data.pagamentos as Pagamento[]).recebido > 0)) return [];
+    const pays = c ? (data.pagamentos as any[]).filter((p) => p.cobranca_id === c.id && !p.estornado) : [];
+    const lastPay = pays.map((p) => p.data_pagamento).sort().at(-1) ?? null;
+    const dateRef = f.base === "entrega" ? r.data_entrega : f.base === "envio" ? c?.enviada_em : lastPay;
+    if ((f.de || f.ate) && !inPeriod(dateRef, f.de, f.ate)) return [];
+    const share = c && Number(c.valor_total) > 0 ? r.valor_frete / Number(c.valor_total) : 0;
+    const recebido = c ? cobrancaSaldo(c, data.pagamentos as Pagamento[]).recebido * share : 0;
+    return [{ r, st, c, recebido, lastPay }];
+  });
+  const sum = (fn: (l: typeof lines[number]) => number) => lines.reduce((s, l) => s + fn(l), 0);
+  const tot = { notas: lines.length, pend: sum((l) => (l.st === "pendente" && l.r.calculado ? l.r.valor_frete : 0)), env: sum((l) => (l.st !== "pendente" ? l.r.valor_frete : 0)), rec: sum((l) => l.recebido) };
+  const ST: Record<string, string> = { pendente: "Pendente de envio", enviada: "Enviada", paga: "Paga" };
+  const table = lines.map((l) => { const n = l.r.raw.notas_fiscais; return [l.r.fornecedor_nome, n?.numero ?? "", n?.cliente ?? "", d(l.r.data_entrega), l.c ? `#${l.c.numero}` : "—", d(l.c?.enviada_em), d(l.lastPay), l.r.calculado ? fmtBRL(l.r.valor_frete) : "Cálculo pendente", fmtBRL(l.recebido), ST[l.st] ?? l.st, data.docs.get(n?.id)?.numero ?? ""]; });
+  const headers = ["Fornecedor", "NF", "Cliente", "Entrega", "Cobrança", "Envio", "Pagamento", "Frete", "Recebido", "Situação", "CT-e/NFS-e"];
+  const summary = `${tot.notas} notas · Pendente de envio ${fmtBRL(tot.pend)} · Enviado ${fmtBRL(tot.env)} · Recebido ${fmtBRL(tot.rec)} · Saldo a receber ${fmtBRL(tot.env - tot.rec)}`;
+  return <div>
+    <button className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-2" onClick={back}><ArrowLeft className="h-3 w-3" />Voltar</button>
+    <PageHeader title="Relatórios financeiros" actions={<>
+      <Button variant="outline" onClick={() => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...table]), "Financeiro"); XLSX.writeFile(wb, "transmerida-financeiro.xlsx"); }}><FileDown className="h-4 w-4 mr-1" />Excel</Button>
+      <Button variant="outline" onClick={async () => downloadBlob(await tabularPdf("Relatório financeiro", headers, table, summary), "transmerida-financeiro.pdf")}><FileDown className="h-4 w-4 mr-1" />PDF</Button></>} />
+    <div className="flex flex-wrap gap-2 items-end mb-3">
+      <div><Label className="text-[11px]">Fornecedor</Label><select aria-label="Fornecedor do relatório" className="h-9 border rounded px-2 bg-background" value={f.fornecedor} onChange={(e) => setF({ ...f, fornecedor: e.target.value })}><option value="all">Todos</option>{suppliers.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+      <div><Label className="text-[11px]">Período por</Label><select aria-label="Período por" className="h-9 border rounded px-2 bg-background" value={f.base} onChange={(e) => setF({ ...f, base: e.target.value as any })}><option value="entrega">Data de entrega</option><option value="envio">Data de envio da cobrança</option><option value="pagamento">Data de pagamento</option></select></div>
+      <div><Label className="text-[11px]">Mês</Label><Input aria-label="Mês do relatório" type="month" className="h-9 w-40" onChange={(e) => { if (!e.target.value) return setF({ ...f, de: "", ate: "" }); const r = monthRange(e.target.value); setF({ ...f, de: r.from, ate: r.to }); }} /></div>
+      <div><Label className="text-[11px]">Ano</Label><Input aria-label="Ano do relatório" type="number" className="h-9 w-24" onChange={(e) => { const y = e.target.value; setF({ ...f, de: y.length === 4 ? `${y}-01-01` : "", ate: y.length === 4 ? `${y}-12-31` : "" }); }} /></div>
+      <div><Label className="text-[11px]">De</Label><Input aria-label="Relatório de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
+      <div><Label className="text-[11px]">Até</Label><Input aria-label="Relatório até" type="date" className="h-9" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} /></div>
+      <div><Label className="text-[11px]">Situação</Label><select aria-label="Situação financeira" className="h-9 border rounded px-2 bg-background" value={f.situacao} onChange={(e) => setF({ ...f, situacao: e.target.value })}><option value="all">Todas</option><option value="pendente">Pendentes de envio</option><option value="enviada">Enviadas (aguardando)</option><option value="parcial">Com pagamento parcial</option><option value="paga">Pagas</option></select></div>
+    </div>
+    <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3 text-sm">
+      {[["Notas", fmtNum(tot.notas)], ["Pendente de envio", fmtBRL(tot.pend)], ["Valor enviado", fmtBRL(tot.env)], ["Valor recebido", fmtBRL(tot.rec)], ["Saldo a receber", fmtBRL(tot.env - tot.rec)]].map(([k, v]) => <div key={k} className="bg-card border rounded p-2"><div className="text-[10px] uppercase text-muted-foreground">{k}</div><div className="font-bold">{v}</div></div>)}
+    </div>
+    <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max"><thead><tr>{headers.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{table.map((row, i) => <tr key={i}>{row.map((c, j) => <td key={j}>{c}</td>)}</tr>)}{!table.length && <tr><td colSpan={headers.length} className="text-center text-muted-foreground py-6">Nada neste filtro.</td></tr>}</tbody></table></div>
+  </div>;
+}

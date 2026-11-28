@@ -1,4 +1,6 @@
 import { resultadoEntrega } from "@/lib/deadline-rules";
+import { NotaLink, CargaLink } from "@/components/Consulta";
+import { useClientAliases } from "@/hooks/useClientAliases";
 import { pageHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -17,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/notas-entregues")({
 });
 
 function NotasEntreguesPage() {
+  const aliasName = useClientAliases();
   const canhotos = useCanhotosAprovados();
   const [q, setQ] = useState("");
   const [aba, setAba] = useState<string>("");
@@ -74,11 +77,11 @@ function NotasEntreguesPage() {
               {lista.map((n) => (
                 <tr key={n.id}>
                   <td><CanhotoButtons canhoto={canhotos.get(n.id)} numero={n.numero} /></td>
-                  <td className="font-mono">{n.numero}<OcorrenciaBadge nota={n} /></td>
-                  <td>{n.cliente}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
+                  <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td>
+                  <td title={n.cliente}>{aliasName(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
                   {(() => { const e = ent(n); const direta = e?.modalidade === "baixa_direta"; return <>
                   <td title={direta && e.registrado_por_nome ? `Baixa por ${e.registrado_por_nome}${e.observacao ? " — " + e.observacao : ""}` : undefined}>{direta ? "Baixa direta (escritório)" : "Carga de saída"}</td>
-                  <td>{n.cargas?.numero ? `#${n.cargas.numero}` : "—"}</td>
+                  <td>{n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—"}</td>
                   <td>{direta ? e.motoristas?.nome ?? "—" : n.cargas?.motoristas?.nome ?? "—"}</td>
                   <td>{direta ? e.veiculos?.placa ?? "—" : "—"}</td></>; })()}
                   <td>{dataEntrega(n) ? fmtDate(dataEntrega(n)) : "—"}</td>

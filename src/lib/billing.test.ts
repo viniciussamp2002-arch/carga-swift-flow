@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { cobrancaSaldo, financeStage, monthRange, supplierFinanceCards, type FinRow } from "./billing";
+const f = (id: string, p: Partial<FinRow> = {}): FinRow => ({ id, fornecedor_id: "S", previsao: false, valor_frete: 100, calculado: true, entregue: true, fornecedor_nome: "Sup", data_entrega: "2026-11-10", ...p });
+describe("billing", () => {
+  it("only confirmed deliveries become pending; photo-only previews do not", () => {
+    expect(financeStage(f("1"), undefined, undefined)).toBe("pendente");
+    expect(financeStage(f("1", { previsao: true }), undefined, undefined)).toBeNull();
+    expect(financeStage(f("1", { entregue: false }), undefined, undefined)).toBeNull();
+  });
+  it("partial payment keeps the bill open with the remaining balance", () => {
+    const pays = [{ id: "p", cobranca_id: "c", data_pagamento: "2026-11-20", valor: 60, estornado: false }, { id: "x", cobranca_id: "c", data_pagamento: "2026-11-21", valor: 40, estornado: true }];
+    expect(cobrancaSaldo({ id: "c", valor_total: 100 }, pays)).toEqual({ recebido: 60, saldo: 40 });
+  });
+  it("cards separate pending, sent balance and received in period; pending calculations flagged, not summed", () => {
+    const rows = [f("1"), f("2", { calculado: false, valor_frete: 0 }), f("3")];
+    const items = [{ cobranca_id: "c", financeiro_id: "3", nota_id: "n3", valor: 100, ativo: true }];
+    const cobs = [{ id: "c", numero: 1, fornecedor_id: "S", fornecedor_nome: "Sup", enviada_em: "2026-11-15", valor_total: 100, situacao: "enviada", paga_em: null }];
+    const pays = [{ id: "p", cobranca_id: "c", data_pagamento: "2026-11-20", valor: 30, estornado: false }];
+    const [c] = supplierFinanceCards(rows, items, cobs, pays, "2026-11-01", "2026-11-30");
+    expect(c).toMatchObject({ pendNotas: 2, pendValor: 100, pendCalculo: 1, envNotas: 1, envSaldo: 70, pagValor: 30 });
+    expect(supplierFinanceCards(rows, items, cobs, pays, "2026-12-01", "2026-12-31")[0]!.pagValor).toBe(0);
+  });
+  it("month range", () => { expect(monthRange("2026-02")).toEqual({ from: "2026-02-01", to: "2026-02-28" }); });
+});

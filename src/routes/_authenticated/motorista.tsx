@@ -44,8 +44,11 @@ function DriverPage() {
   const { data: notas = [] } = useQuery({
     queryKey: ["driver-notas", me?.id],
     enabled: !!me,
-    queryFn: async () => (await supabase.from("notas_fiscais").select("id,numero,cliente,cidade,uf,status,carga_id,cargas:carga_id(numero)").order("cidade")).data ?? [],
+    queryFn: async () => (await supabase.from("notas_fiscais").select("id,numero,cliente,cnpj_destinatario,cidade,uf,status,carga_id,cargas:carga_id(numero)").order("cidade")).data ?? [],
   });
+  const cnpjs = [...new Set(notas.map((n: any) => n.cnpj_destinatario).filter(Boolean))] as string[];
+  const { data: apelidos = [] } = useQuery({ queryKey: ["driver-aliases", cnpjs.join(",")], enabled: cnpjs.length > 0, queryFn: async () => (await supabase.rpc("apelidos_clientes", { _cnpjs: cnpjs })).data ?? [] });
+  const nomeCliente = (n: any) => (apelidos as any[]).find((a) => a.cnpj === String(n.cnpj_destinatario ?? "").replace(/\D/g, ""))?.apelido || n.cliente;
   const { data: provas = [] } = useQuery({
     queryKey: ["driver-provas", user?.id],
     enabled: !!me,
@@ -135,7 +138,7 @@ function DriverPage() {
       </Section>
 
       <section className="space-y-3"><h2 className="text-lg font-bold">Notas da carga</h2>{noteRows.map(n => <article key={n.id} className={`border rounded-md p-3 space-y-3 ${tone[n.state]}`}>
-        <div className="text-lg font-bold break-words">NF {n.numero} · {n.cliente}</div><div className="text-sm">{n.cidade}/{n.uf}</div>
+        <div className="text-lg font-bold break-words">NF {n.numero} · {nomeCliente(n)}</div><div className="text-sm">{n.cidade}/{n.uf}</div>
         <div className="flex gap-2 font-bold items-start">{n.state === "aprovada" ? <CheckCircle2 className="shrink-0" /> : n.state === "analise" ? <Clock className="shrink-0" /> : <AlertTriangle className="shrink-0" />}<span>{DRIVER_MESSAGE[n.state]}</span></div>
         {n.state === "analise" && <p className="text-base">Aguarde a conferência do escritório.</p>}
         {(n.state === "pendente" || n.state === "correcao") && <Button className="w-full min-h-12 text-base" onClick={() => photograph(n.id)}><Camera className="mr-2" />{n.state === "correcao" ? "Enviar outra foto" : "Fotografar canhoto"}</Button>}

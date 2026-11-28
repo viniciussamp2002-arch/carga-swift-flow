@@ -1,4 +1,6 @@
 import { pageHead } from "@/lib/page-head";
+import { NotaLink } from "@/components/Consulta";
+import { useClientAliases } from "@/hooks/useClientAliases";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/_authenticated/ocorrencias")({
 });
 
 function OccurrencesPage() {
+  const aliasName = useClientAliases();
   const map = useOcorrencias();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("todos");
@@ -23,7 +26,7 @@ function OccurrencesPage() {
   const { data: notes = [], isPending, error } = useQuery({ queryKey: ["ocorrencias-notas"], queryFn: async () => {
     const all = [];
     for (let from = 0; ; from += 1000) {
-      const result = await supabase.from("notas_fiscais").select("id, numero, cliente, fornecedor, chave_nfe, carga_entrada_id, carga_id, cargas_entrada(numero_transporte), cargas(numero)").order("id").range(from, from + 999);
+      const result = await supabase.from("notas_fiscais").select("id, numero, cliente, cnpj_destinatario, fornecedor, chave_nfe, carga_entrada_id, carga_id, cargas_entrada(numero_transporte), cargas(numero)").order("id").range(from, from + 999);
       if (result.error) throw result.error;
       all.push(...(result.data ?? []));
       if (!result.data || result.data.length < 1000) break;
@@ -45,7 +48,7 @@ function OccurrencesPage() {
     </div>
     {error && <p role="alert" className="text-destructive">Não foi possível consultar as notas fiscais.</p>}
     <div className="border rounded-md overflow-auto"><table className="table-erp min-w-[1500px]"><thead><tr><th>NF / Histórico</th><th>Cliente</th><th>Carga</th><th>Etapa</th><th>Tipo</th><th>Descrição</th><th>Status</th><th>Responsável</th><th>Data e horário</th></tr></thead><tbody>
-      {rows.map(o => { const n = byId.get(o.nota_id); return <tr key={o.id}><td>{n?.numero}<OcorrenciaBadge nota={n ?? { id: o.nota_id }} etapa={o.etapa} /></td><td>{n?.cliente || "—"}</td><td>{n?.cargas_entrada?.numero_transporte || (n?.cargas ? `#${n.cargas.numero}` : "—")}</td><td>{OC_ETAPA_LABEL[o.etapa]}</td><td>{OC_TIPO_LABEL[o.tipo]}</td><td className="max-w-xs whitespace-pre-wrap break-words">{o.descricao}</td><td>{OC_STATUS_LABEL[o.status]}</td><td>{o.registrado_por_nome || "—"}</td><td>{fmtDateTime(o.data_ocorrencia)}</td></tr>; })}
+      {rows.map(o => { const n = byId.get(o.nota_id); return <tr key={o.id}><td><NotaLink id={o.nota_id} numero={n?.numero} /><OcorrenciaBadge nota={n ?? { id: o.nota_id }} etapa={o.etapa} /></td><td>{aliasName(n?.cliente, n?.cnpj_destinatario) || "—"}</td><td>{n?.cargas_entrada?.numero_transporte || (n?.cargas ? `#${n.cargas.numero}` : "—")}</td><td>{OC_ETAPA_LABEL[o.etapa]}</td><td>{OC_TIPO_LABEL[o.tipo]}</td><td className="max-w-xs whitespace-pre-wrap break-words">{o.descricao}</td><td>{OC_STATUS_LABEL[o.status]}</td><td>{o.registrado_por_nome || "—"}</td><td>{fmtDateTime(o.data_ocorrencia)}</td></tr>; })}
       {!rows.length && <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">{isPending ? "Carregando..." : "Nenhuma ocorrência encontrada"}</td></tr>}
     </tbody></table></div>
   </div>;

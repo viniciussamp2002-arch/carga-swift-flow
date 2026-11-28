@@ -1,4 +1,6 @@
 import { pageHead } from "@/lib/page-head";
+import { NotaLink, CargaLink } from "@/components/Consulta";
+import { useClientAliases } from "@/hooks/useClientAliases";
 import { OcorrenciaBadge } from "@/components/Ocorrencias";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -29,6 +31,7 @@ export const Route = createFileRoute("/_authenticated/entregas")({
 });
 
 function EntregasPage() {
+  const aliasName = useClientAliases();
   const { canWrite } = useAuth();
   const search = Route.useSearch();
   const [cargaFilter, setCargaFilter] = useState(search?.carga ?? "all");
@@ -75,9 +78,9 @@ function EntregasPage() {
           <tbody>
             {notas.map((n: any) => (
               <tr key={n.id}>
-                <td>#{n.cargas?.numero}</td>
-                <td className="font-mono">{n.numero}<OcorrenciaBadge nota={n} allowCreate etapa="tentativa_entrega" /></td>
-                <td>{n.cliente}</td>
+                <td><CargaLink id={n.carga_id} numero={n.cargas?.numero} /></td>
+                <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} allowCreate etapa="tentativa_entrega" /></td>
+                <td title={n.cliente}>{aliasName(n.cliente, n.cnpj_destinatario)}</td>
                 <td>{n.cidade}/{n.uf}</td>
                 <td className="text-right">{fmtKg(n.peso)}</td>
                 <td><StatusBadge className={NOTA_STATUS_COLOR[n.status]}>{NOTA_STATUS_LABEL[n.status]}</StatusBadge></td>
@@ -177,12 +180,13 @@ function EntregaDialog({ state, onClose }: any) {
 }
 
 function EntregasConcluidas() {
+  const aliasName = useClientAliases();
   const {isAdmin}=useAuth();
   const qc=useQueryClient();
   const canhotos = useCanhotosAprovados();
   const { data = [] } = useQuery({
     queryKey: ["entregas-concluidas"],
-    queryFn: async () => (await supabase.from("entregas").select("id,data_evento,nota_id,notas_fiscais:nota_id(numero,cliente,cidade,uf,fornecedor,status),cargas:carga_id(numero)")
+    queryFn: async () => (await supabase.from("entregas").select("id,data_evento,nota_id,notas_fiscais:nota_id(id,numero,cliente,cnpj_destinatario,cidade,uf,fornecedor,status),cargas:carga_id(numero)")
       .eq("resultado", "entregue").order("data_evento", { ascending: false }).limit(200)).data ?? [],
   });
   return (
@@ -195,8 +199,8 @@ function EntregasConcluidas() {
             {data.map((e: any) => (
               <tr key={e.id}>
                 <td><CanhotoButtons canhoto={canhotos.get(e.nota_id)} numero={e.notas_fiscais?.numero ?? ""} /></td>
-                <td className="font-mono">{e.notas_fiscais?.numero}</td><td>{e.notas_fiscais?.fornecedor}</td>
-                <td>{e.notas_fiscais?.cliente}</td><td>{e.notas_fiscais?.cidade}/{e.notas_fiscais?.uf}</td>
+                <td className="font-mono"><NotaLink id={e.notas_fiscais?.id ?? e.nota_id} numero={e.notas_fiscais?.numero} /></td><td>{e.notas_fiscais?.fornecedor}</td>
+                <td>{aliasName(e.notas_fiscais?.cliente, e.notas_fiscais?.cnpj_destinatario)}</td><td>{e.notas_fiscais?.cidade}/{e.notas_fiscais?.uf}</td>
                 <td>{e.cargas?.numero ? `#${e.cargas.numero}` : "—"}</td><td>{fmtDate(e.data_evento)}</td>
                 <td>{isAdmin&&canhotos.has(e.nota_id)&&<Button size="sm" variant="outline" onClick={async()=>{const motivo=window.prompt("Justificativa para reverter a aprovação");if(!motivo)return;const r=await supabase.rpc("reverter_aprovacao",{_id:canhotos.get(e.nota_id).id,_motivo:motivo});if(r.error)toast.error(r.error.message);else{toast.success("Aprovação revertida");qc.invalidateQueries();}}}>Reverter aprovação</Button>}</td>
               </tr>

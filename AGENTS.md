@@ -24,3 +24,7 @@
 - Office direct delivery uses the transactional baixa_direta_entrega RPC, which requires an uploaded canhoto and reuses proof approval triggers; no fictitious outbound load is created, keeping finance and Notas Entregues consistent.
 - Inbound printing projects load and fiscal-note fields through a shared browser-safe column registry so column selection changes only the report, never operational records.
 - Table column filters use the shared Excel-style `FilterPopover`/`FilterTh` (src/components/ColumnFilter.tsx) with `cascadeOptions`: options come only from rows passing the other active filters, so every screen filters the same way.
+- NF and outbound-load numbers open the single shared consultation panel (`NotaLink`/`CargaLink` → `ConsultaHost` in src/components/Consulta.tsx), keyed by record id, so every module shows the same summary.
+- Client display names come from `useClientAliases` (alias by normalized CNPJ); scheduling uses `necessita_agendamento`, independent of the alias.
+- Freight billing uses office RPCs (enviar_cobranca, registrar/estornar pagamento, cancelar_cobranca) with append-only payments; stages are derived, and billed notes block freight recalculation.
+- Outbound map sequence/grouping lives in `cargas.mapa_layout` (saved by salvar_mapa_carga) and never alters notes; printing never dispatches.

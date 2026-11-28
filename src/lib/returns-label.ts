@@ -3,13 +3,15 @@ import { COMPANY } from "./company";
 export type PalletLabel = { pallet: string; controle: string; nfDevolucao: string; nfOrigem: string; fornecedor: string; cliente: string; motorista: string; recebimento: string; local: string };
 
 /** Pallet label modelled on the Transmerida template: white page, huge DEVOLUÇÃO, NFs and pallet box, product list below. */
-export async function returnPalletPdf(h: PalletLabel, rows: string[][], format: "a4" | "a5" | "label", total = 1) {
+export async function returnPalletPdf(h: PalletLabel, allRows: string[][], format: "a4" | "a5" | "label", total = 1, perPallet?: { pallet: string; rows: string[][] }[]) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ orientation: "landscape", format: format === "label" ? [100, 150] : format });
-  const count = Math.max(1, Math.floor(total));
+  const count = perPallet?.length || Math.max(1, Math.floor(total));
   for (let n = 1; n <= count; n++) {
     if (n > 1) doc.addPage();
-    const pallet = count > 1 || !h.pallet ? `${String(n).padStart(2, "0")}/${String(count).padStart(2, "0")}` : h.pallet;
+    const page = perPallet?.[n - 1];
+    const rows = page?.rows ?? allRows;
+    const pallet = page?.pallet ?? (count > 1 || !h.pallet ? `${String(n).padStart(2, "0")}/${String(count).padStart(2, "0")}` : h.pallet);
     const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     const k = W / 297, m = 8 * k, ix = m + 8 * k, iw = W - 2 * ix;
     const fit = (s: string, size: number, max: number) => { let f = size; doc.setFontSize(f); while (f > 6 && doc.getTextWidth(s) > max) { f -= 0.5; doc.setFontSize(f); } };

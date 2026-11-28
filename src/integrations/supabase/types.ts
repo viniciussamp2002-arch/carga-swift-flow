@@ -2495,6 +2495,13 @@ export type Database = {
         Args: { _id: string; _path: string }
         Returns: undefined
       }
+      apelidos_clientes: {
+        Args: { _cnpjs: string[] }
+        Returns: {
+          apelido: string
+          cnpj: string
+        }[]
+      }
       aprovar_comprovante: {
         Args: { _data_entrega: string; _id: string; _nota: string }
         Returns: string

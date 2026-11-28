@@ -330,6 +330,20 @@
       "when": 1795889969377,
       "tag": "0046_consolidated_operations_finance",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795890757512,
+      "tag": "0047_freight_region_taxes_validation",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795891301019,
+      "tag": "0048_client_alias_lookup_for_drivers",
+      "breakpoints": true
     }
   ]
 }

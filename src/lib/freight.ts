@@ -1,5 +1,5 @@
 export interface FreightBand { inicio: number; fim: number; unidade: "kg" | "tonelada" | "fixo"; tarifa: number }
-export interface FreightOperation { nome: string; tipo: "percentual" | "fixo" | "minimo" | "icms" | "iss"; base: "nf" | "frete" | "acumulado" | "contratual"; valor: number; por_dentro?: boolean; cidade?: string; uf?: string; habilitado?: boolean; substitui_base?: boolean }
+export interface FreightOperation { regiao?: "capital" | "interior" | "interestadual"; nome: string; tipo: "percentual" | "fixo" | "minimo" | "icms" | "iss"; base: "nf" | "frete" | "acumulado" | "contratual"; valor: number; por_dentro?: boolean; cidade?: string; uf?: string; habilitado?: boolean; substitui_base?: boolean }
 export interface FreightRule { metodo: "kg" | "tonelada" | "percentual" | "fixo" | "faixas"; tarifa: number; minimo: number; base_percentual: "nf" | "contratual"; base_contratual: number; faixas: FreightBand[]; operacoes: FreightOperation[] }
 export const emptyFreightRule = (): FreightRule => ({ metodo: "kg", tarifa: 0, minimo: 0, base_percentual: "nf", base_contratual: 0, faixas: [], operacoes: [] });
 export function validateFreightRule(rule: FreightRule): string | null {

@@ -17,6 +17,7 @@ import { Route as AuthenticatedAgendamentosRouteImport } from './routes/_authent
 import { Route as AuthenticatedArquivosComplementaresRouteImport } from './routes/_authenticated/arquivos-complementares'
 import { Route as AuthenticatedCargasRouteImport } from './routes/_authenticated/cargas'
 import { Route as AuthenticatedCargasPrevistasRouteImport } from './routes/_authenticated/cargas-previstas'
+import { Route as AuthenticatedCidadesRouteImport } from './routes/_authenticated/cidades'
 import { Route as AuthenticatedClientesAgendamentoRouteImport } from './routes/_authenticated/clientes-agendamento'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEntregasRouteImport } from './routes/_authenticated/entregas'
@@ -80,6 +81,11 @@ const AuthenticatedCargasPrevistasRoute =
     path: '/cargas-previstas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCidadesRoute = AuthenticatedCidadesRouteImport.update({
+  id: '/cidades',
+  path: '/cidades',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedClientesAgendamentoRoute =
   AuthenticatedClientesAgendamentoRouteImport.update({
     id: '/clientes-agendamento',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/arquivos-complementares': typeof AuthenticatedArquivosComplementaresRoute
   '/cargas': typeof AuthenticatedCargasRouteWithChildren
   '/cargas-previstas': typeof AuthenticatedCargasPrevistasRoute
+  '/cidades': typeof AuthenticatedCidadesRoute
   '/clientes-agendamento': typeof AuthenticatedClientesAgendamentoRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/entregas': typeof AuthenticatedEntregasRoute
@@ -226,6 +233,7 @@ export interface FileRoutesByTo {
   '/arquivos-complementares': typeof AuthenticatedArquivosComplementaresRoute
   '/cargas': typeof AuthenticatedCargasRouteWithChildren
   '/cargas-previstas': typeof AuthenticatedCargasPrevistasRoute
+  '/cidades': typeof AuthenticatedCidadesRoute
   '/clientes-agendamento': typeof AuthenticatedClientesAgendamentoRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/entregas': typeof AuthenticatedEntregasRoute
@@ -257,6 +265,7 @@ export interface FileRoutesById {
   '/_authenticated/arquivos-complementares': typeof AuthenticatedArquivosComplementaresRoute
   '/_authenticated/cargas': typeof AuthenticatedCargasRouteWithChildren
   '/_authenticated/cargas-previstas': typeof AuthenticatedCargasPrevistasRoute
+  '/_authenticated/cidades': typeof AuthenticatedCidadesRoute
   '/_authenticated/clientes-agendamento': typeof AuthenticatedClientesAgendamentoRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/entregas': typeof AuthenticatedEntregasRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/arquivos-complementares'
     | '/cargas'
     | '/cargas-previstas'
+    | '/cidades'
     | '/clientes-agendamento'
     | '/dashboard'
     | '/entregas'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/arquivos-complementares'
     | '/cargas'
     | '/cargas-previstas'
+    | '/cidades'
     | '/clientes-agendamento'
     | '/dashboard'
     | '/entregas'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/_authenticated/arquivos-complementares'
     | '/_authenticated/cargas'
     | '/_authenticated/cargas-previstas'
+    | '/_authenticated/cidades'
     | '/_authenticated/clientes-agendamento'
     | '/_authenticated/dashboard'
     | '/_authenticated/entregas'
@@ -432,6 +444,13 @@ declare module '@tanstack/react-router' {
       path: '/cargas-previstas'
       fullPath: '/cargas-previstas'
       preLoaderRoute: typeof AuthenticatedCargasPrevistasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/cidades': {
+      id: '/_authenticated/cidades'
+      path: '/cidades'
+      fullPath: '/cidades'
+      preLoaderRoute: typeof AuthenticatedCidadesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/clientes-agendamento': {
@@ -593,6 +612,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedArquivosComplementaresRoute: typeof AuthenticatedArquivosComplementaresRoute
   AuthenticatedCargasRoute: typeof AuthenticatedCargasRouteWithChildren
   AuthenticatedCargasPrevistasRoute: typeof AuthenticatedCargasPrevistasRoute
+  AuthenticatedCidadesRoute: typeof AuthenticatedCidadesRoute
   AuthenticatedClientesAgendamentoRoute: typeof AuthenticatedClientesAgendamentoRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEntregasRoute: typeof AuthenticatedEntregasRoute
@@ -620,6 +640,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedArquivosComplementaresRoute,
   AuthenticatedCargasRoute: AuthenticatedCargasRouteWithChildren,
   AuthenticatedCargasPrevistasRoute: AuthenticatedCargasPrevistasRoute,
+  AuthenticatedCidadesRoute: AuthenticatedCidadesRoute,
   AuthenticatedClientesAgendamentoRoute: AuthenticatedClientesAgendamentoRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEntregasRoute: AuthenticatedEntregasRoute,

@@ -1,4 +1,5 @@
 import { pageHead } from "@/lib/page-head";
+import { NotaLink } from "@/components/Consulta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -377,7 +378,7 @@ function DetalhePedido({ pedido, onClose }: { pedido: any; onClose: () => void }
     </div>
     <h3 className="font-semibold mt-2">Notas fiscais vinculadas</h3>
     <table className="table-erp"><thead><tr><th>NF</th><th>Chave</th><th>Emissão</th><th>Situação</th><th className="text-right">Peso</th><th className="text-right">Valor</th><th>Vinculado por</th></tr></thead><tbody>
-      {(pedido.pedido_notas ?? []).map((v: any) => <tr key={v.nota_id}><td>{v.notas_fiscais?.numero}</td><td className="font-mono text-[10px]">{v.notas_fiscais?.chave_nfe}</td><td>{d(v.notas_fiscais?.data_emissao)}</td>
+      {(pedido.pedido_notas ?? []).map((v: any) => <tr key={v.nota_id}><td><NotaLink id={v.nota_id} numero={v.notas_fiscais?.numero} /></td><td className="font-mono text-[10px]">{v.notas_fiscais?.chave_nfe}</td><td>{d(v.notas_fiscais?.data_emissao)}</td>
         <td>{v.notas_fiscais?.recebida ? v.notas_fiscais?.status : "Aguardando disponibilidade física"}</td><td className="text-right">{fmtNum(v.notas_fiscais?.peso, 3)}</td><td className="text-right">{fmtBRL(v.notas_fiscais?.valor)}</td><td>{v.registrado_por_nome} • {fmtDateTime(v.created_at)}</td></tr>)}
       {!(pedido.pedido_notas ?? []).length && <tr><td colSpan={7} className="text-muted-foreground">Nenhuma nota vinculada.</td></tr>}
     </tbody></table>

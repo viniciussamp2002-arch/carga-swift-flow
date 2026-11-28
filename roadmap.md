@@ -94,13 +94,14 @@
   - Validado como administrador com NF 13184: adicionada à Carga #17 (carga_id e status separacao confirmados no banco), depois retirada (carga_id nulo e status disponivel confirmados); menu bloqueia as duas ações quando a seleção não permite. 25 testes de load-lifecycle passaram, build OK. Nada publicado.
 
 ## Implementação consolidada 28/11/2026 (documento completo)
-- [ ] 01 Impressão uniforme de várias cargas de entrada
-- [ ] 02/11 Montagem de carga: conferente, placa, sequência, agrupamento do mapa, registro pós-viagem, Colocar em Rota, frete interno
-- [ ] 03 Cards por fornecedor em Cargas de Entrada + Todas as cargas
-- [ ] 05/12 Clientes unificado (apelido independente de agendamento) e apelidos nas telas
-- [ ] 06 Agrupamento por cliente em linha única no Depósito
-- [ ] 07/13.4 Consulta universal da NF (painel) + CT-e/NFS-e
-- [ ] 08 Agendamentos: colunas, checkboxes, observação, protocolo, agrupamento por data
-- [ ] 09 Devoluções: origem pesquisável, itens do XML, classificações, etiquetas por pallet, modalidades de baixa, coleta numerada com anexo, abas
-- [ ] 10 Link da carga com resumo
-- [ ] 13 Financeiro: regra simplificada, Cadastros → Cidades com Excel, cards por fornecedor, três etapas de cobrança, pagamentos parciais, relatórios
+- [x] 01 Impressão de várias cargas de entrada com colunas de largura fixa e igual
+- [x] 02/11 Montagem: conferente, placa, sequência, modos individual/cliente/personalizado, valores de descarga, registro pós-viagem, mapa digitalizado, Colocar em Rota explícito, financeiro interno
+- [x] 03 Cards por fornecedor + Todas as cargas
+- [x] 05/12 Cadastro "Clientes" com apelido independente de "Necessita de agendamento?"; apelidos no Depósito, Entrada, Agendamentos, Montagem, Entregas, Notas Entregues, Ocorrências e Portal do Motorista
+- [x] 06 Agrupamento por cliente em linha única no Depósito
+- [x] 07/13.4 Painel universal da NF e da carga + CT-e/NFS-e único (consulta e Financeiro)
+- [x] 08 Agendamentos: colunas novas, caixas Solicitado/Agendado/Entrada, observação, protocolo PDF/JPG, separação por data
+- [x] 09 Devoluções: classificações novas, dividir lote, etiquetas por pallet, Dar Baixa (5 modalidades) com comprovante numerado e anexo assinado, abas Estoque/Saídas/Comprovantes
+- [x] 13 Financeiro: regra simplificada no fornecedor, Cadastros › Cidades com Excel, cards por fornecedor, três etapas, pagamento parcial/estorno, relatórios Excel/PDF
+- [ ] Conferência das telas novas pela conta do escritório — a conta disponível para teste automático é de motorista; testes de regra (173) e compilação passaram
+- [ ] Cadastrar regras de frete reais por fornecedor e importar a planilha de cidades — depende dos dados do escritório

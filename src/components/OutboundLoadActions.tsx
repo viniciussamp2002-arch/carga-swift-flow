@@ -24,6 +24,8 @@ export function EditarCargaButton({ carga }: { carga: any }) {
   const [veiculo, setVeiculo] = useState("");
   const [data, setData] = useState("");
   const [obs, setObs] = useState("");
+  const [conferente, setConferente] = useState("");
+  const [placa, setPlaca] = useState("");
   const { data: motoristas = [], isPending: loadingMotoristas } = useQuery({
     queryKey: ["edicao-carga-motoristas"], enabled: open,
     queryFn: async () => (await supabase.from("motoristas").select("id,nome,situacao").eq("ativo", true).order("nome")).data ?? [],
@@ -39,6 +41,8 @@ export function EditarCargaButton({ carga }: { carga: any }) {
         _data: (data || null) as any, _obs: obs,
       });
       if (result.error) throw result.error;
+      const extra = await supabase.rpc("salvar_mapa_carga", { _id: carga.id, _dados: { modo: carga.mapa_modo ?? "individual", layout: carga.mapa_layout ?? [], conferente, placa } as any });
+      if (extra.error) throw extra.error;
     },
     onSuccess: () => {
       toast.success(`Carga #${carga.numero} atualizada`);
@@ -53,6 +57,8 @@ export function EditarCargaButton({ carga }: { carga: any }) {
     setVeiculo(carga.veiculo_id ?? "");
     setData(carga.data_prevista_saida ?? "");
     setObs(carga.observacoes ?? "");
+    setConferente(carga.conferente ?? "");
+    setPlaca(carga.placa ?? "");
     setOpen(true);
   }
   const loading = loadingMotoristas || loadingVeiculos;
@@ -76,6 +82,10 @@ export function EditarCargaButton({ carga }: { carga: any }) {
                 <SelectContent>{veiculos.map((item: any) => <SelectItem key={item.id} value={item.id}>{item.placa} • {item.modelo}</SelectItem>)}</SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1"><Label htmlFor={`placa-carga-${carga.id}`}>Placa (se diferente do veículo)</Label><Input id={`placa-carga-${carga.id}`} value={placa} onChange={(e) => setPlaca(e.target.value.toUpperCase())} disabled={mutation.isPending} /></div>
+            <div className="space-y-1"><Label htmlFor={`conf-carga-${carga.id}`}>Conferente</Label><Input id={`conf-carga-${carga.id}`} value={conferente} onChange={(e) => setConferente(e.target.value)} disabled={mutation.isPending} /></div>
           </div>
           <div className="space-y-1"><Label htmlFor={`data-carga-${carga.id}`}>Data prevista</Label><Input id={`data-carga-${carga.id}`} type="date" value={data} onChange={(event) => setData(event.target.value)} disabled={mutation.isPending} /></div>
           <div className="space-y-1"><Label htmlFor={`obs-carga-${carga.id}`}>Observações</Label><Textarea id={`obs-carga-${carga.id}`} value={obs} onChange={(event) => setObs(event.target.value)} disabled={mutation.isPending} /></div>
