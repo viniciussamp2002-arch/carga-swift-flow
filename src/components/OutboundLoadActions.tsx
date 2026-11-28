@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, Map as MapIcon } from "lucide-react";
+import { loadMapRows, type MapLines } from "@/lib/load-map";
+import { loadMapPdf } from "@/lib/load-map-pdf";
+import { downloadBlob } from "@/lib/occurrence-pdf";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -112,5 +115,35 @@ export function RemoverNotaCargaButton({ carga, nota }: { carga: any; nota: any 
         <AlertDialogFooter><AlertDialogCancel disabled={mutation.isPending}>Voltar</AlertDialogCancel><Button variant="destructive" disabled={!motivo.trim() || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? "Removendo..." : "Remover e liberar nota"}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  </>;
+}
+
+/** Prints the A4 loading map; never changes the load status. */
+export function MapaCarregamentoButton({ carga, notas }: { carga: any; notas: any[] }) {
+  const [open, setOpen] = useState(false);
+  const [lines, setLines] = useState<MapLines>("20");
+  const [busy, setBusy] = useState(false);
+  async function print() {
+    setBusy(true);
+    try {
+      const d = carga.data_prevista_saida ? String(carga.data_prevista_saida).split("-").reverse().join("/") : "";
+      const blob = await loadMapPdf({ carga: String(carga.numero), motorista: carga.motoristas?.nome ?? "", placa: carga.veiculos?.placa ?? "", data: d }, loadMapRows(notas), lines);
+      downloadBlob(blob, `mapa-carregamento-${carga.numero}.pdf`); setOpen(false);
+    } finally { setBusy(false); }
+  }
+  return <>
+    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen(true)}><MapIcon className="h-3.5 w-3.5 mr-1" />Imprimir Mapa</Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Mapa de carregamento — carga #{carga.numero}</DialogTitle></DialogHeader>
+        <Label>Linhas por página</Label>
+        <Select value={lines} onValueChange={(v) => setLines(v as MapLines)}>
+          <SelectTrigger aria-label="Linhas por página"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="10">10 linhas</SelectItem><SelectItem value="15">15 linhas</SelectItem><SelectItem value="20">20 linhas</SelectItem><SelectItem value="auto">Automático</SelectItem></SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Uma linha por cidade de destino. O frete não aparece no mapa e a carga não é colocada em rota.</p>
+        <DialogFooter><Button disabled={busy || !notas.length} onClick={print}>Gerar mapa</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </>;
 }

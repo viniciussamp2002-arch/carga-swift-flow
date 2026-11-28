@@ -1,0 +1,67 @@
+import { COMPANY } from "./company";
+import { fmtNum } from "./format";
+import { mapLinesPerPage, type MapLines, type MapRow } from "./load-map";
+
+export type MapHeader = { carga: string; motorista: string; placa: string; data: string };
+
+/** A4 landscape loading map modelled on Transmerida's paper form. No freight values are printed. */
+export async function loadMapPdf(h: MapHeader, rows: MapRow[], lines: MapLines) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ orientation: "landscape", format: "a4" });
+  const W = 297, H = 210, m = 8, cw = W - 2 * m;
+  const per = mapLinesPerPage(lines, rows.length);
+  const pages = Math.max(1, Math.ceil(rows.length / per));
+  const cols = [{ t: "SEQ.", w: 14 }, { t: "DESTINO / NOTAS FISCAIS", w: 122 }, { t: "FORNECEDOR", w: 50 }, { t: "PESO", w: 26 }, { t: "VOL.", w: 20 }, { t: "VLR. UNIT.", w: 24 }, { t: "TOTAL", w: 25 }];
+  const gray = () => doc.setFillColor(225, 225, 225);
+  const totPeso = rows.reduce((s, r) => s + r.peso, 0), totVol = rows.reduce((s, r) => s + r.volumes, 0);
+  doc.setDrawColor(0); doc.setTextColor(0);
+  for (let p = 0; p < pages; p++) {
+    if (p) doc.addPage();
+    doc.setLineWidth(0.3);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("TRANSMERIDA OPERADOR LOGÍSTICO", W / 2, 11, { align: "center" });
+    doc.setFontSize(16); doc.text("MAPA DE CARREGAMENTO", W / 2, 18, { align: "center" });
+    doc.setFontSize(8); doc.setFont("helvetica", "normal");
+    doc.text(`Carga Nº ${h.carga}${pages > 1 ? `  •  Página ${p + 1}/${pages}` : ""}`, W - m, 18, { align: "right" });
+    // table
+    let y = 21; const tableH = 98; const rh = Math.min(8, tableH / (per + 2));
+    let x = m; gray(); doc.rect(m, y, cw, rh, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
+    cols.forEach((c) => { doc.rect(x, y, c.w, rh); doc.text(c.t, x + c.w / 2, y + rh / 2 + 1.2, { align: "center" }); x += c.w; });
+    y += rh; doc.setFont("helvetica", "normal"); doc.setFontSize(Math.min(8, rh * 1.9));
+    for (let i = 0; i < per; i++) {
+      const r = rows[p * per + i]; x = m;
+      const cells = [String(p * per + i + 1).padStart(2, "0"), r?.destino ?? "", r?.fornecedor ?? "", r ? fmtNum(r.peso, 2) : "", r ? fmtNum(r.volumes) : "", "", ""];
+      cols.forEach((c, j) => {
+        doc.rect(x, y, c.w, rh);
+        const s = doc.splitTextToSize(cells[j]!, c.w - 2)[0] ?? "";
+        if (j === 1) doc.text(s, x + 1.5, y + rh / 2 + 1.1); else doc.text(s, x + c.w / 2, y + rh / 2 + 1.1, { align: "center" });
+        x += c.w;
+      });
+      y += rh;
+    }
+    // totals on last page
+    x = m + 14 + 122 + 50; doc.setFont("helvetica", "bold");
+    [26, 20, 24, 25].forEach((w, j) => { doc.rect(x, y, w, rh); const v = p === pages - 1 ? [fmtNum(totPeso, 2), fmtNum(totVol), "", ""][j]! : ""; doc.text(v, x + w / 2, y + rh / 2 + 1.1, { align: "center" }); x += w; });
+    // ocorrências + diárias
+    y = 21 + tableH + 4; doc.setFontSize(7.5);
+    const occW = 205, gap = 6, diaW = cw - occW - gap, bh = 6;
+    gray(); doc.rect(m, y, occW, bh, "FD"); doc.text("DIVERGÊNCIAS / OCORRÊNCIAS", m + occW / 2, y + 4.2, { align: "center" });
+    const oc = [{ t: "QTD.", w: 20 }, { t: "PRODUTO", w: 70 }, { t: "CIDADE", w: 35 }, { t: "OBSERVAÇÃO", w: 80 }];
+    x = m; doc.setFont("helvetica", "normal"); oc.forEach((c) => { doc.rect(x, y + bh, c.w, 5); doc.text(c.t, x + c.w / 2, y + bh + 3.6, { align: "center" }); doc.rect(x, y + bh + 5, c.w, 12); x += c.w; });
+    doc.setFont("helvetica", "bold"); gray(); doc.rect(m + occW + gap, y, diaW, bh, "FD"); doc.text("DIÁRIAS", m + occW + gap + diaW / 2, y + 4.2, { align: "center" }); doc.rect(m + occW + gap, y + bh, diaW, 17);
+    // km
+    y += bh + 17 + 4; const kw = cw / 5;
+    ["KM INICIAL", "KM FINAL", "KM RODADO", "QNT. LITROS", "VALOR"].forEach((t, j) => { gray(); doc.rect(m + j * kw, y, kw, 5, "FD"); doc.text(t, m + j * kw + kw / 2, y + 3.6, { align: "center" }); doc.rect(m + j * kw, y + 5, kw, 7); });
+    // truck top view + info
+    y += 12 + 4; const th = H - m - y;
+    const bodyW = 165; doc.setLineWidth(0.8); doc.roundedRect(m, y, bodyW, th, 2, 2);
+    doc.setLineWidth(0.4); doc.line(m + bodyW / 3, y, m + bodyW / 3, y + th); doc.line(m + 2 * bodyW / 3, y, m + 2 * bodyW / 3, y + th);
+    doc.setLineWidth(0.8); doc.roundedRect(m + bodyW + 2, y + 2, 30, th - 4, 4, 4);
+    doc.setLineWidth(0.4); doc.line(m + bodyW + 22, y + 5, m + bodyW + 26, y + th / 2); doc.line(m + bodyW + 26, y + th / 2, m + bodyW + 22, y + th - 5);
+    const ix = m + bodyW + 40, iw = W - m - ix, lw = 28; const info: [string, string][] = [["CARGA Nº", h.carga], ["CONFERENTE", ""], ["MOTORISTA", h.motorista], ["PLACA", h.placa], ["DATA", h.data], ["HOR. INICIAL", ""], ["HOR. FINAL", ""]];
+    const ih = th / info.length; doc.setFontSize(7);
+    info.forEach(([k, v], j) => { gray(); doc.rect(ix, y + j * ih, lw, ih, "FD"); doc.setFont("helvetica", "bold"); doc.text(k, ix + 1.5, y + j * ih + ih / 2 + 1); doc.rect(ix + lw, y + j * ih, iw - lw, ih); doc.setFont("helvetica", "normal"); doc.text(v, ix + lw + 1.5, y + j * ih + ih / 2 + 1); });
+    doc.setFontSize(6); doc.text(COMPANY.apresentacao, W - m, H - 3, { align: "right" });
+  }
+  return doc.output("blob");
+}
