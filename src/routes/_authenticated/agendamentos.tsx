@@ -181,16 +181,16 @@ function AgendamentosPage() {
         </div>
       </div>
       <div className="bg-card border rounded-md max-h-[calc(100vh-280px)] overflow-auto">
-        <table className="table-erp">
+        <table className="table-erp [&_th]:px-1.5 [&_td]:px-1.5 [&_td]:py-0.5">
           <thead><tr>
             {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("data", "Data de Agendamento")}
-            {th("solic", "Solicitado")}{th("agend", "Agendado")}{th("entr", "Entrada Realizada")}{th("obs", "Observação")}{th("prot", "Protocolo")}<th>Histórico</th>
+            {th("solic", "Solicitado")}{th("obs", "Observação")}{th("prot", "Protocolo")}
           </tr></thead>
           <tbody>
             {groupSchedules(visible).map((g) => g.header
-              ? <tr key={g.key} className="bg-muted/60"><td colSpan={11} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
+              ? <tr key={g.key} className="bg-muted/60"><td colSpan={8} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
               : <GroupRow key={g.key} rows={g.rows} canWrite={canWrite} nome={clienteNome(g.rows[0].nota)} saveMany={saveMany} />)}
-            {visible.length === 0 && <tr><td colSpan={11} className="text-center text-muted-foreground py-8">
+            {visible.length === 0 && <tr><td colSpan={8} className="text-center text-muted-foreground py-8">
               Nenhum agendamento. Notas de clientes marcados com agendamento em Cadastros › Clientes aparecem aqui ao serem recebidas.</td></tr>}
           </tbody>
         </table>
@@ -235,10 +235,10 @@ function GroupRow({ rows, canWrite, nome, saveMany }: { rows: any[]; canWrite: b
     <td>{n.fornecedor}</td>
     <td>{n.cidade}{n.uf && `/${n.uf}`}</td>
     <td className="font-mono"><NotaLinks notas={notas} /></td>
-    <td>{canWrite ? <input type="date" aria-label={`Data de agendamento NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={date.length === 1 ? date[0] : ""} key={date.join("|")} className="h-8 w-36 border rounded px-1 bg-background"
+    <td>{canWrite ? <input type="date" aria-label={`Data de agendamento NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={date.length === 1 ? date[0] : ""} key={date.join("|")} className="h-7 w-32 border rounded px-1 bg-background"
       onBlur={(e) => { if (date.length === 1 && e.target.value === date[0]) return; saveMany(rows, { data_agendada: e.target.value || null }, "Data agendada"); }} /> : (date[0] ? fmtDate(date[0] + "T12:00") : "—")}</td>
-    {box("solicitado", "Solicitado")}{box("agendado", "Agendado")}{box("entrada_realizada", "Entrada realizada")}
-    <td>{canWrite ? <input aria-label={`Observação NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={obs.length === 1 ? obs[0] : ""} placeholder={obs.length > 1 ? "Observações diferentes" : "Responsável, orientações…"} key={obs.join("|")} className="h-8 w-56 border rounded px-1 bg-background"
+    {box("solicitado", "Solicitado")}
+    <td>{canWrite ? <input aria-label={`Observação NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={obs.length === 1 ? obs[0] : ""} placeholder={obs.length > 1 ? "Observações diferentes" : "Responsável, orientações…"} key={obs.join("|")} className="h-7 w-48 border rounded px-1 bg-background"
       onBlur={(e) => { if (obs.length === 1 && e.target.value === obs[0]) return; if (obs.length > 1 && !e.target.value) return; saveMany(rows, { observacoes: e.target.value }, "Observação"); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /> : (obs.join(" / ") || "—")}</td>
     <td className="whitespace-nowrap">
       {protocolos.length === 1 && protocolos[0] ? <span className="inline-flex gap-1 items-center"><Paperclip className="h-3.5 w-3.5 text-success" aria-label="Protocolo anexado" />
@@ -248,7 +248,6 @@ function GroupRow({ rows, canWrite, nome, saveMany }: { rows: any[]; canWrite: b
       {canWrite && <label className="ml-1 inline-flex items-center text-xs underline cursor-pointer">{busy ? "Enviando…" : protocolos[0] ? "Substituir" : "Anexar"}
         <input type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} /></label>}
     </td>
-    <td><HistoricoNota notaId={n.id} /></td>
   </tr>;
 }
 
