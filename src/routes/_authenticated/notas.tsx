@@ -23,7 +23,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { NOTA_STATUS_LABEL, NOTA_STATUS_COLOR, fmtKg, fmtNum, fmtDate, fmtBRL } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
 import { occurrenceState } from "@/lib/occurrence-rules";
-import { clientGroupKey } from "@/lib/client-display";
+import { importGroupKey } from "@/lib/nfe-rules";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { CargaLink, NotaLink, NotaLinks } from "@/components/Consulta";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
@@ -230,7 +230,7 @@ function NotasPage() {
   });
 
   useEffect(() => { setPage(0); }, [filters, busca, sortKey, sortDir, prazoFiltro]);
-  const pages = Math.max(1, Math.ceil((modoXml === "agrupada" ? new Set(filtered.map((n: any) => clientGroupKey(n))).size : filtered.length) / PAGE));
+  const pages = Math.max(1, Math.ceil((modoXml === "agrupada" ? new Set(filtered.map((n: any) => importGroupKey(n))).size : filtered.length) / PAGE));
   const pageRows = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
   const sum = (rows: any[]) => rows.reduce(
@@ -524,7 +524,7 @@ function NotasPage() {
   const displayGroups = new Map<string, any[]>();
   if (modoXml === "agrupada") {
     const all = new Map<string, any[]>();
-    for (const n of filtered) { const key = `cli:${clientGroupKey(n)}`; all.set(key, [...(all.get(key) ?? []), n]); }
+    for (const n of filtered) { const key = importGroupKey(n); all.set(key, [...(all.get(key) ?? []), n]); }
     [...all.entries()].slice(page * PAGE, page * PAGE + PAGE).forEach(([k, v]) => displayGroups.set(k, v));
   } else for (const n of pageRows) displayGroups.set(`nota:${n.id}`, [n]);
   return (

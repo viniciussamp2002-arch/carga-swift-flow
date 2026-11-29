@@ -11,3 +11,7 @@ export function recipientGroupKey(note: { id: string; cnpj_destinatario: string 
   const recipient = note.cnpj_destinatario?.replace(/\D/g, "");
   return recipient ? `${note.carga_entrada_id ?? "deposito"}:${recipient}` : `nota:${note.id}`;
 }
+/** Grouped view: only notes imported together via "XML agrupado" share a row; everything else stays on its own row. */
+export function importGroupKey(note: { id: string; grupo_importacao?: string | null }) {
+  return note.grupo_importacao ? `grp:${note.grupo_importacao}` : `nota:${note.id}`;
+}

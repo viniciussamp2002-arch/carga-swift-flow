@@ -13,3 +13,13 @@ describe("fiscal import rules", () => {
   });
   it("never groups notes with missing recipient IDs", () => { expect(recipientGroupKey({ id: "1", cnpj_destinatario: null })).not.toBe(recipientGroupKey({ id: "2", cnpj_destinatario: null })); });
 });
+import { importGroupKey } from "./nfe-rules";
+describe("importGroupKey", () => {
+  it("joins only notes from the same grouped import", () => {
+    expect(importGroupKey({ id: "1", grupo_importacao: "g" })).toBe(importGroupKey({ id: "2", grupo_importacao: "g" }));
+    expect(importGroupKey({ id: "1", grupo_importacao: "g" })).not.toBe(importGroupKey({ id: "2", grupo_importacao: "h" }));
+  });
+  it("keeps individually imported notes of the same client apart", () => {
+    expect(importGroupKey({ id: "1", grupo_importacao: null })).not.toBe(importGroupKey({ id: "2", grupo_importacao: null }));
+  });
+});

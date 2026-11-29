@@ -30,3 +30,4 @@
 - Outbound map sequence/grouping lives in `cargas.mapa_layout` (saved by salvar_mapa_carga) and never alters notes; printing never dispatches.
 - Freight consultation shares `FreightConsultation`/`finance-summary` and the current `financeiro.calculo_id`; null totals stay pending and operational maps never expose freight.
 - Driver load lists use `portal_cargas`; drivers have no direct `cargas` SELECT, keeping map expenses inaccessible while their open-load notes remain available.
+- Grouped XML views join only notes sharing `grupo_importacao` (importGroupKey); individually imported notes keep their own row, so the same client from different imports never merges.

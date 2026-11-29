@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ENTRADA_STATUS_LABEL } from "@/lib/agenda";
 import { fmtBRL, fmtDate, fmtDateTime, fmtNum } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
-import { recipientGroupKey } from "@/lib/nfe-rules";
+import { importGroupKey } from "@/lib/nfe-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Plus, Upload, CheckCircle2, Trash2, ChevronRight, ChevronDown, AlertTriangle, Calculator } from "lucide-react";
@@ -304,7 +304,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const t = useMemo(() => sum(notas), [notas]);
   const grupos = useMemo(() => {
     const m = new Map<string, any[]>();
-    for (const n of notas) { const k = recipientGroupKey(n); m.set(k, [...(m.get(k) ?? []), n]); }
+    for (const n of notas) { const k = importGroupKey(n); m.set(k, [...(m.get(k) ?? []), n]); }
     return Array.from(m.entries()).map(([k, ns]) => ({ k, ns, t: sum(ns) })).sort((a, b) => String(a.ns[0].cliente).localeCompare(String(b.ns[0].cliente)));
   }, [notas]);
   const inativa = data && data.situacao !== "ativa";
