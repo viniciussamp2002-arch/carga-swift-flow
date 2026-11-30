@@ -38,6 +38,10 @@ import { Printer, Columns3 } from "lucide-react";
 import { inboundSuppliers, supplierCards } from "@/lib/inbound-supplier-cards";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { NotaLink } from "@/components/Consulta";
+import { buildPicklist } from "@/lib/picklist";
+import { picklistPdf } from "@/lib/picklist-pdf";
+import { downloadBlob } from "@/lib/occurrence-pdf";
+import { ClipboardList } from "lucide-react";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData } from "@/lib/inbound-print-columns";
 
@@ -278,6 +282,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const xmlRef = useRef<HTMLInputElement>(null);
   const importMode = useRef<"individual" | "agrupada">("individual");
   const [importando, setImportando] = useState(false);
+  const [gerandoPicklist, setGerandoPicklist] = useState(false);
   const [resultado, setResultado] = useState<{ importadas: number; erros: string[] } | null>(null);
   const [confirmar, setConfirmar] = useState(false);
   const [modo, setModo] = useState<"individual" | "agrupada">("individual");
@@ -336,6 +341,18 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
     } catch (e: any) { setResultado({ importadas: 0, erros: [e?.message ?? "Falha ao ler os arquivos"] }); } finally { setImportando(false); }
   }
 
+  async function gerarPicklist() {
+    if (!data) return;
+    const p = buildPicklist(notas);
+    if (!p.lines.length) { toast.error("Nenhuma nota desta carga possui produtos armazenados. Recupere-os com o XML original."); return; }
+    setGerandoPicklist(true);
+    try {
+      const blob = await picklistPdf({ transporte: data.numero_transporte ?? "", fornecedor: data.fornecedor ?? "", transportadora: data.transportadora ?? "", motorista: data.motorista ?? "", placa: data.placa ?? "", notas: notas.length, emitidoEm: fmtDateTime(new Date().toISOString()) }, p);
+      downloadBlob(blob, `picklist-${data.numero_transporte || "carga"}.pdf`);
+      if (p.semItens.length) toast.warning(`${p.semItens.length} nota(s) sem produtos armazenados ficaram fora do picklist: ${p.semItens.join(", ")}`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível gerar o picklist"); } finally { setGerandoPicklist(false); }
+  }
+
   async function remover(nid: string) {
     const { data: del, error } = await supabase.from("notas_fiscais").delete().eq("id", nid).eq("recebida", false).select("id");
     if (error) toast.error(error.message);
@@ -389,6 +406,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <DropdownMenuItem disabled={!notas.length} onSelect={() => setFreteNotas(notas)}>Carga de entrada completa</DropdownMenuItem>
               <DropdownMenuItem disabled={!selNotas.size} onSelect={() => setFreteNotas(notas.filter(n => selNotas.has(n.id)))}>Somente notas selecionadas ({selNotas.size})</DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu>}
+            <Button size="sm" variant="outline" className="h-8" disabled={!notas.length || gerandoPicklist} onClick={gerarPicklist}><ClipboardList className="h-4 w-4 mr-1" />Gerar Picklist</Button>
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8">Visualização <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={modo} onValueChange={value => { if(value === "individual" || value === "agrupada") setModo(value); }}><DropdownMenuRadioItem value="individual">Visualização Individual</DropdownMenuRadioItem><DropdownMenuRadioItem value="agrupada">Visualização Agrupada por Cliente</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
           </div>
           <div className="border rounded-md overflow-auto">

@@ -4,7 +4,6 @@
 - All XML entry points use the shared import validator and persist one row per fiscal note; import-group IDs and recipient/load keys organize presentation without merging fiscal records, while the database trigger protects current and legacy access keys under concurrent writes.
 
 - Occurrence identity, resolution timestamps and append-only audit events are recorded by database triggers; browser updates cannot omit or spoof operational history.
-- Parent content routes render Outlet for nested detail paths so child screens remain reachable.
 - Receiving checklists and issued documents use restricted, append-only version snapshots; database triggers assign authors and serialize versions, while PDFs are generated lazily in the browser from saved snapshots without creating finance entries.
 - Load lifecycle is independent of transport status; deletion is a retained tombstone, and database triggers serialize relationship writes against load locks to prevent operational history from being erased or newly attached to excluded loads.
 - Archiving or cancelling an already received inbound load preserves downstream depot operations; lock its inbound link and receipt identity without freezing unrelated delivery fields.
@@ -34,3 +33,4 @@
 
 - `limites_inclusivos` marks new integer freight bands; normalize only drafts and preserve legacy snapshot semantics.
 - Saving a freight rule never recalculates; `recalcular_fretes_pendentes` prices only a supplier's notes lacking a total.
+- Inbound picklist PDF sums `itens_xml` by supplier+code+unit; notes lacking items are listed, never guessed.
