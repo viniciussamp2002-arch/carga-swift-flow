@@ -134,3 +134,4 @@
 - [x] Recebimento complementar confirma somente notas pendentes, preserva identidade original e mantém bloqueios de cargas inativas.
 - [x] Conferidos como escritório: botão na carga recebida 53930043, seleção de XML, rejeição da NF 250405 já cadastrada, tela móvel, repetição idempotente sem alteração de dados/histórico e bloqueio de nota externa; 34 testes passaram e compilação sem erros. Nenhuma nota real foi adicionada ou recebida; sem publicação.
 - [ ] Receber uma NF nova real pelo botão — depende de XML ainda não cadastrado e confirmação física do escritório.
+- [x] Substituir setinhas e posição manual por arraste na sequência de carregamento; histórico e resumo financeiro em janelas pop-up.

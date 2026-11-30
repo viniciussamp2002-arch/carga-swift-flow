@@ -9,7 +9,9 @@ import {
   CARGA_STATUS_LABEL, NOTA_STATUS_COLOR, NOTA_STATUS_LABEL,
   fmtDate, fmtDateTime, fmtKg, fmtNum,
 } from "@/lib/format";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, History, Wallet } from "lucide-react";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { LoadLifecycleActions, LoadStateInfo } from "@/components/LoadLifecycle";
 import { ReceivingHistory } from "@/components/ReceivingDocuments";
@@ -25,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/cargas/$id")({
 function CargaDetail() {
   const { id } = Route.useParams();
   const alias = useClientAliases();
+  const [panel, setPanel] = useState<"history" | "finance" | null>(null);
   const { data: carga } = useQuery({
     queryKey: ["carga", id],
     queryFn: async () => {
@@ -62,6 +65,10 @@ function CargaDetail() {
         <Info label="Totais" value={`${notas.length} notas`} sub={`${fmtKg(totPeso)} • ${fmtNum(totVol)} vol`} />
       </div>
 
+      <div className="flex flex-wrap gap-2 mb-4">
+        <Button variant="outline" size="sm" onClick={() => setPanel("history")}><History className="h-4 w-4 mr-2" />Histórico da carga</Button>
+        <Button variant="outline" size="sm" onClick={() => setPanel("finance")}><Wallet className="h-4 w-4 mr-2" />Resumo financeiro</Button>
+      </div>
       <MapaEditor key={`${carga.id}-${carga.updated_at}`} carga={carga} notas={notas} />
       <div className="bg-card border rounded-md overflow-hidden mb-4">
         <div className="px-3 py-2 border-b text-sm font-semibold">Notas vinculadas</div>
@@ -93,8 +100,16 @@ function CargaDetail() {
         </table>
       </div>
       <RegistroMapa carga={carga} notas={notas} />
-      <FinanceiroCarga carga={carga} notas={notas} />
-      <div className="mt-4"><ReceivingHistory loadId={id} notes={notas} /></div>
+      <Dialog open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-4xl max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{panel === "history" ? "Histórico da carga" : "Resumo financeiro"}</DialogTitle>
+            <DialogDescription>Carga #{carga.numero}</DialogDescription>
+          </DialogHeader>
+          {panel === "history" && <ReceivingHistory loadId={id} notes={notas} />}
+          {panel === "finance" && <FinanceiroCarga carga={carga} notas={notas} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

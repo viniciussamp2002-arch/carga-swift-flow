@@ -30,6 +30,13 @@ describe("load layout", () => {
   it("respects saved sequence in individual mode", () => {
     expect(buildLayout("individual", notes, [{ id: "x", descricao: "", notas: ["c", "b", "a"] }]).map((g) => g.notas[0])).toEqual(["c", "b", "a"]);
   });
+  it("dragging a line to another position preserves its notes and restores that sequence", () => {
+    const initial = buildLayout("individual", notes, []);
+    const moved = moveGroup(initial, 0, 2);
+    expect(moved.map((g) => g.notas)).toEqual([["b"], ["c"], ["a"]]);
+    expect(initial.map((g) => g.notas)).toEqual([["a"], ["b"], ["c"]]);
+    expect(buildLayout("individual", notes, moved).map((g) => g.notas)).toEqual([["b"], ["c"], ["a"]]);
+  });
   it("labels each line with city first, then client, then the notes", () => {
     const rows = layoutRows(buildLayout("cliente", notes, []), notes);
     expect(rows[0]!.destino).toBe("Campo Maior/PI — X — 2 NFs (1, 2)");
