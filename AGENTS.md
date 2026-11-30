@@ -33,5 +33,5 @@
 
 - `limites_inclusivos` marks new integer freight bands; normalize only drafts and preserve legacy snapshot semantics.
 - Saving a freight rule never recalculates; `recalcular_fretes_pendentes` prices only a supplier's notes lacking a total.
-- Picklist PDF sums `itens_xml` by supplier+code+unit; notes lacking items are listed, not guessed.
-- Loading map prints only open occurrences of its notes (`mapOccurrences`), read from `ocorrencias` at print time; the map never stores or changes them.
+- Picklist sums `itens_xml` by supplier+code+unit; itemless notes are listed.
+- Loading map prints open occurrences via `mapOccurrences`; never stores them.
