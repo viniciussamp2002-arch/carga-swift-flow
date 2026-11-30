@@ -7,6 +7,11 @@ export type MapMode = "individual" | "cliente" | "personalizado";
 export type LayoutNote = { id: string; numero: string; cliente?: string | null; cnpj_destinatario?: string | null; cidade?: string | null; uf?: string | null; fornecedor?: string | null; peso?: number | string | null; volumes?: number | string | null };
 
 const city = (n: LayoutNote) => `${(n.cidade ?? "").trim() || "Sem cidade"}${n.uf ? `/${n.uf}` : ""}`;
+type Namer = (n: LayoutNote) => string;
+/** Map line label: city first, then client. */
+const label = (n: LayoutNote, clientName: Namer) => `${city(n)} — ${clientName(n)}`;
+/** Label written by earlier versions (client first); only used to upgrade untouched saved descriptions. */
+const legacyLabel = (n: LayoutNote, clientName: Namer) => `${clientName(n)} — ${city(n)}`;
 
 /** Builds a layout that contains each current note exactly once, keeping the saved order and dropping notes no longer in the load. */
 export function buildLayout(mode: MapMode, notes: LayoutNote[], saved: MapGroup[], clientName: (n: LayoutNote) => string = (n) => n.cliente ?? ""): MapGroup[] {
@@ -16,12 +21,12 @@ export function buildLayout(mode: MapMode, notes: LayoutNote[], saved: MapGroup[
   const ordered = [...savedOrder, ...notes.map((n) => n.id)].filter((id) => (seen.has(id) ? false : (seen.add(id), true)));
   const unit = new Map<string, number | null | undefined>();
   for (const g of saved) for (const id of g.notas) unit.set(id, g.valor_unit);
-  if (mode === "individual") return ordered.map((id) => { const n = byId.get(id)!; return { id: `n:${id}`, descricao: `${clientName(n)} — ${city(n)}`, notas: [id], valor_unit: unit.get(id) ?? null }; });
+  if (mode === "individual") return ordered.map((id) => { const n = byId.get(id)!; return { id: `n:${id}`, descricao: label(n, clientName), notas: [id], valor_unit: unit.get(id) ?? null }; });
   if (mode === "cliente") {
     const groups = new Map<string, MapGroup>();
     for (const id of ordered) {
       const n = byId.get(id)!; const k = clientGroupKey(n);
-      const g = groups.get(k) ?? { id: `c:${k}`, descricao: `${clientName(n)} — ${city(n)}`, notas: [], valor_unit: unit.get(id) ?? null };
+      const g = groups.get(k) ?? { id: `c:${k}`, descricao: label(n, clientName), notas: [], valor_unit: unit.get(id) ?? null };
       g.notas.push(id); groups.set(k, g);
     }
     return [...groups.values()];
@@ -31,9 +36,11 @@ export function buildLayout(mode: MapMode, notes: LayoutNote[], saved: MapGroup[
   for (const g of saved) {
     const ids = g.notas.filter((id) => byId.has(id) && !used.has(id));
     ids.forEach((id) => used.add(id));
-    if (ids.length) out.push({ ...g, notas: ids });
+    if (!ids.length) continue;
+    const first = byId.get(ids[0]!)!;
+    out.push({ ...g, descricao: g.descricao === legacyLabel(first, clientName) ? label(first, clientName) : g.descricao, notas: ids });
   }
-  for (const id of ordered) if (!used.has(id)) { const n = byId.get(id)!; out.push({ id: `n:${id}`, descricao: `${clientName(n)} — ${city(n)}`, notas: [id], valor_unit: null }); }
+  for (const id of ordered) if (!used.has(id)) { const n = byId.get(id)!; out.push({ id: `n:${id}`, descricao: label(n, clientName), notas: [id], valor_unit: null }); }
   return out;
 }
 
@@ -53,7 +60,7 @@ export function splitGroup(layout: MapGroup[], id: string, notes: LayoutNote[], 
   const i = layout.findIndex((g) => g.id === id);
   if (i < 0) return layout;
   const byId = new Map(notes.map((n) => [n.id, n]));
-  const parts = layout[i]!.notas.filter((x) => byId.has(x)).map((nid) => { const n = byId.get(nid)!; return { id: `n:${nid}`, descricao: `${clientName(n)} — ${city(n)}`, notas: [nid], valor_unit: layout[i]!.valor_unit ?? null }; });
+  const parts = layout[i]!.notas.filter((x) => byId.has(x)).map((nid) => { const n = byId.get(nid)!; return { id: `n:${nid}`, descricao: label(n, clientName), notas: [nid], valor_unit: layout[i]!.valor_unit ?? null }; });
   return [...layout.slice(0, i), ...parts, ...layout.slice(i + 1)];
 }
 

@@ -30,6 +30,12 @@ describe("load layout", () => {
   it("respects saved sequence in individual mode", () => {
     expect(buildLayout("individual", notes, [{ id: "x", descricao: "", notas: ["c", "b", "a"] }]).map((g) => g.notas[0])).toEqual(["c", "b", "a"]);
   });
+  it("labels each line with city first, then client, then the notes", () => {
+    const rows = layoutRows(buildLayout("cliente", notes, []), notes);
+    expect(rows[0]!.destino).toBe("Campo Maior/PI — X — 2 NFs (1, 2)");
+    const l = buildLayout("personalizado", notes, [{ id: "n:a", descricao: "X — Campo Maior/PI", notas: ["a"] }, { id: "g", descricao: "Romaneio 0058", notas: ["b", "c"] }]);
+    expect(l.map((g) => g.descricao)).toEqual(["Campo Maior/PI — X", "Romaneio 0058"]);
+  });
   it("unloading total is volumes × unit value; km rodado is final minus initial", () => {
     expect(unloadingTotal([{ volumes: 10, valor_unit: 0.35 }, { volumes: 3, valor_unit: null }])).toBe(3.5);
     expect(kmRodado(1000, 1250)).toBe(250);

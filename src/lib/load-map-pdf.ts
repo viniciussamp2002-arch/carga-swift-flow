@@ -1,6 +1,6 @@
 import { COMPANY } from "./company";
 import { fmtNum } from "./format";
-import { mapLinesPerPage, type MapLines, type MapRow } from "./load-map";
+import { fitMapCell, mapLinesPerPage, type MapLines, type MapRow } from "./load-map";
 
 export type MapHeader = { carga: string; motorista: string; placa: string; data: string; conferente?: string };
 
@@ -11,7 +11,7 @@ export async function loadMapPdf(h: MapHeader, rows: MapRow[], lines: MapLines) 
   const W = 297, H = 210, m = 8, cw = W - 2 * m;
   const per = mapLinesPerPage(lines, rows.length);
   const pages = Math.max(1, Math.ceil(rows.length / per));
-  const cols = [{ t: "SEQ.", w: 14 }, { t: "DESTINO / NOTAS FISCAIS", w: 122 }, { t: "FORNECEDOR", w: 50 }, { t: "PESO", w: 26 }, { t: "VOL.", w: 20 }, { t: "VLR. UNIT.", w: 24 }, { t: "TOTAL", w: 25 }];
+  const cols = [{ t: "SEQ.", w: 14 }, { t: "CIDADE / CLIENTE / NOTAS FISCAIS", w: 122 }, { t: "FORNECEDOR", w: 50 }, { t: "PESO", w: 26 }, { t: "VOL.", w: 20 }, { t: "VLR. UNIT.", w: 24 }, { t: "TOTAL", w: 25 }];
   const gray = () => doc.setFillColor(225, 225, 225);
   const totPeso = rows.reduce((s, r) => s + r.peso, 0), totVol = rows.reduce((s, r) => s + r.volumes, 0);
   doc.setDrawColor(0); doc.setTextColor(0);
@@ -27,14 +27,21 @@ export async function loadMapPdf(h: MapHeader, rows: MapRow[], lines: MapLines) 
     let x = m; gray(); doc.rect(m, y, cw, rh, "F");
     doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
     cols.forEach((c) => { doc.rect(x, y, c.w, rh); doc.text(c.t, x + c.w / 2, y + rh / 2 + 1.2, { align: "center" }); x += c.w; });
-    y += rh; doc.setFont("helvetica", "normal"); doc.setFontSize(Math.min(8, rh * 1.9));
+    const base = Math.min(8, rh * 1.9);
+    const split = (t: string, size: number, w: number): string[] => { doc.setFontSize(size); return doc.splitTextToSize(t, w) as string[]; };
+    y += rh; doc.setFont("helvetica", "normal"); doc.setFontSize(base);
     for (let i = 0; i < per; i++) {
       const r = rows[p * per + i]; x = m;
       const cells = [String(p * per + i + 1).padStart(2, "0"), r?.destino ?? "", r?.fornecedor ?? "", r ? fmtNum(r.peso, 2) : "", r ? fmtNum(r.volumes) : "", r?.valor_unit != null ? fmtNum(r.valor_unit, 2) : "", r?.valor_unit != null ? fmtNum(r.valor_unit * r.volumes, 2) : ""];
       cols.forEach((c, j) => {
         doc.rect(x, y, c.w, rh);
-        const s = doc.splitTextToSize(cells[j]!, c.w - 2)[0] ?? "";
-        if (j === 1) doc.text(s, x + 1.5, y + rh / 2 + 1.1); else doc.text(s, x + c.w / 2, y + rh / 2 + 1.1, { align: "center" });
+        // Destination and supplier never get cut: the font shrinks, then the text wraps inside the row.
+        const fit = j === 1 || j === 2 ? fitMapCell(cells[j]!, c.w - 3, rh, base, split) : { size: base, lines: [doc.splitTextToSize(cells[j]!, c.w - 2)[0] ?? ""] };
+        doc.setFontSize(fit.size);
+        const lh = fit.size * 0.3528 * 1.12;
+        const y0 = y + rh / 2 - ((fit.lines.length - 1) * lh) / 2 + fit.size * 0.3528 * 0.35;
+        fit.lines.forEach((ln, k) => { if (j === 1) doc.text(ln, x + 1.5, y0 + k * lh); else doc.text(ln, x + c.w / 2, y0 + k * lh, { align: "center" }); });
+        doc.setFontSize(base);
         x += c.w;
       });
       y += rh;

@@ -35,3 +35,18 @@ export function totalsByUnit(items: { quantidade: number; unidade: string }[]): 
   for (const i of items) { const u = (i.unidade || "UN").toUpperCase(); m.set(u, (m.get(u) ?? 0) + Number(i.quantidade || 0)); }
   return [...m.entries()].map(([u, q]) => `${q.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${u}`).join(" + ") || "0";
 }
+
+export type CellFit = { size: number; lines: string[] };
+
+/**
+ * Fits a map cell without cutting text: first shrinks the font on one line, then wraps into as many
+ * lines as the row height holds, shrinking further. `split` wraps text at a given font size (pt) and width (mm).
+ */
+export function fitMapCell(text: string, width: number, rowHeight: number, base: number, split: (text: string, size: number, width: number) => string[]): CellFit {
+  const maxLines = (size: number) => Math.max(1, Math.floor((rowHeight - 0.4) / (size * 0.3528 * 1.12)));
+  const sizes = (min: number) => { const out: number[] = []; for (let s = base; s >= min - 1e-9; s -= 0.5) out.push(Math.round(s * 10) / 10); return out; };
+  for (const size of sizes(Math.min(base, 6))) { const lines = split(text, size, width); if (lines.length <= 1) return { size, lines }; }
+  const min = Math.min(base, 3.5);
+  for (const size of sizes(min)) { const lines = split(text, size, width); if (lines.length <= maxLines(size)) return { size, lines }; }
+  return { size: min, lines: split(text, min, width).slice(0, maxLines(min)) };
+}

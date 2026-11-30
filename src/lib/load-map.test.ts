@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadMapRows, mapLinesPerPage, totalsByUnit } from "./load-map";
+import { fitMapCell, loadMapRows, mapLinesPerPage, totalsByUnit } from "./load-map";
 
 describe("mapa de carregamento", () => {
   it("agrupa por cidade somando peso e volumes, fornecedor Diversos quando misto", () => {
@@ -19,5 +19,14 @@ describe("mapa de carregamento", () => {
   });
   it("totaliza por unidade compatível", () => {
     expect(totalsByUnit([{ quantidade: 10, unidade: "cx" }, { quantidade: 13, unidade: "CX" }, { quantidade: 4, unidade: "UN" }])).toBe("23 CX + 4 UN");
+  });
+  it("reduz a fonte e quebra a linha em vez de cortar as notas", () => {
+    // fake measure: every character is size × 0.2 mm wide
+    const split = (t: string, size: number, w: number) => { const per = Math.max(1, Math.floor(w / (size * 0.2))); const out: string[] = []; for (let i = 0; i < t.length; i += per) out.push(t.slice(i, i + per)); return out; };
+    expect(fitMapCell("curto", 100, 4.9, 8, split)).toEqual({ size: 8, lines: ["curto"] });
+    const one = fitMapCell("x".repeat(70), 100, 4.9, 8, split);
+    expect(one.lines).toHaveLength(1); expect(one.size).toBeLessThan(8);
+    const long = "x".repeat(200), many = fitMapCell(long, 100, 4.9, 8, split);
+    expect(many.lines.length).toBeGreaterThan(1); expect(many.lines.join("")).toBe(long);
   });
 });
