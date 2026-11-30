@@ -128,3 +128,9 @@
 - [x] Ação no banco que recalcula só as notas sem valor do fornecedor, preservando fretes calculados/cobrados
 - [x] Botão "Recalcular notas pendentes" na Regra de Cálculo do Frete, com resultado na tela
 - [x] Botão conferido na tela do escritório (visível e habilitado na Fugini); o recálculo real das 33 notas fica para o usuário clicar
+
+## Inclusão de notas após recebimento — 30/11/2026
+- [x] Botão Adicionar notas por XML na carga recebida ativa, com importação individual/agrupada existente.
+- [x] Recebimento complementar confirma somente notas pendentes, preserva identidade original e mantém bloqueios de cargas inativas.
+- [x] Conferidos como escritório: botão na carga recebida 53930043, seleção de XML, rejeição da NF 250405 já cadastrada, tela móvel, repetição idempotente sem alteração de dados/histórico e bloqueio de nota externa; 34 testes passaram e compilação sem erros. Nenhuma nota real foi adicionada ou recebida; sem publicação.
+- [ ] Receber uma NF nova real pelo botão — depende de XML ainda não cadastrado e confirmação física do escritório.

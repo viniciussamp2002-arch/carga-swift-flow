@@ -27,7 +27,7 @@ import { hasReceivingDivergence, type ReceivingData } from "@/lib/receiving-rule
 import { useOcorrencias } from "@/components/Ocorrencias";
 import { InboundOccurrenceItems } from "@/components/InboundOccurrenceItems";
 import { LoadLifecycleActions, LoadStateFilter, LoadStateInfo } from "@/components/LoadLifecycle";
-import { LOAD_STATE_LABEL } from "@/lib/load-lifecycle";
+import { canAddInboundNotes, LOAD_STATE_LABEL } from "@/lib/load-lifecycle";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ReceivingOccurrenceDocuments } from "@/components/ReceivingOccurrenceDocuments";
 import { useSearch, useNavigate } from "@tanstack/react-router";
@@ -313,11 +313,12 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
     return Array.from(m.entries()).map(([k, ns]) => ({ k, ns, t: sum(ns) })).sort((a, b) => String(a.ns[0].cliente).localeCompare(String(b.ns[0].cliente)));
   }, [notas]);
   const inativa = data && data.situacao !== "ativa";
-  const fechada = data && (inativa || ["recebida", "cancelada"].includes(data.status));
+  const podeAdicionar = data && canAddInboundNotes(data);
   const [removeId, setRemoveId] = useState<string | null>(null);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["carga-entrada", id] }); qc.invalidateQueries({ queryKey: ["cargas-entrada"] }); qc.invalidateQueries({ queryKey: ["notas"] }); };
 
   async function importar(files: FileList) {
+    if (!canWrite || !podeAdicionar || importando) return;
     setImportando(true);
     try {
       const { ok, erros, nomes } = await lerXmls(files);
@@ -393,13 +394,20 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
           </div>}
           {canWrite && <div className="flex flex-wrap gap-2">
             <input ref={xmlRef} type="file" accept=".xml" multiple className="hidden" onChange={(e) => { if (e.target.files) importar(e.target.files); e.target.value = ""; }} />
-            {!fechada && <>
+            {podeAdicionar && data.status === "recebida" && <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={importando}><Plus className="h-4 w-4 mr-1" />Adicionar notas<ChevronDown className="h-4 w-4 ml-1" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => { importMode.current = "individual"; xmlRef.current?.click(); }}>Importar XML individual</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}>Importar XML agrupado por cliente</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>}
+            {podeAdicionar && data.status !== "recebida" && <>
               <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Agrupado</Button>
               <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "individual"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Individual</Button>
             </>}
             {!inativa && <Button size="sm" variant="outline" onClick={() => onEdit(data)}>Editar dados</Button>}
             <LoadLifecycleActions id={id} kind="entrada" state={data.situacao} onDone={refresh} />
-            {!fechada && notas.some((n) => !n.recebida) && <Button size="sm" className="ml-auto" onClick={() => setConfirmar(true)}><CheckCircle2 className="h-4 w-4 mr-1" />Confirmar Chegada</Button>}
+            {podeAdicionar && notas.some((n) => !n.recebida) && <Button size="sm" className="ml-auto" onClick={() => setConfirmar(true)}><CheckCircle2 className="h-4 w-4 mr-1" />{data.data_chegada ? "Confirmar novas notas" : "Confirmar Chegada"}</Button>}
           </div>}
           <div className="flex flex-wrap gap-2">
             {canFinance && <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8"><Calculator className="h-4 w-4 mr-1" />Consultar Frete <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent>

@@ -9,6 +9,10 @@ export interface LoadInspection {
   bloqueios: string[];
   pode_excluir: boolean;
 }
+/** Recebimento não fecha a inclusão de XMLs; a situação administrativa fecha. */
+export function canAddInboundNotes(load: { status: string; situacao: string }) {
+  return load.situacao === "ativa" && ["prevista", "em_transito", "recebida_parcial", "recebida"].includes(load.status);
+}
 export function canEditOutboundLoad(load: { status: string; situacao: string }) {
   return load.situacao === "ativa" && load.status !== "finalizada";
 }

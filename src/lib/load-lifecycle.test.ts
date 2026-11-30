@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { canAddNotesToOutboundLoad, canOfficeDeliverNote, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
+import { canAddInboundNotes, canAddNotesToOutboundLoad, canOfficeDeliverNote, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
 const empty: LoadInspection = { numero: "TESTE", notas: 0, status: "prevista", situacao: "ativa", bloqueios: [], pode_excluir: true };
+describe("inclusão complementar em cargas de entrada", () => {
+  it("permite adicionar notas à carga já recebida e ativa", () => {
+    expect(canAddInboundNotes({ status: "recebida", situacao: "ativa" })).toBe(true);
+  });
+  it("mantém inclusão antes do recebimento completo", () => {
+    for (const status of ["prevista", "em_transito", "recebida_parcial"]) expect(canAddInboundNotes({ status, situacao: "ativa" })).toBe(true);
+  });
+  it("bloqueia cargas canceladas, arquivadas ou excluídas", () => {
+    for (const situacao of ["cancelada", "arquivada", "excluida"]) expect(canAddInboundNotes({ status: "recebida", situacao })).toBe(false);
+    expect(canAddInboundNotes({ status: "cancelada", situacao: "ativa" })).toBe(false);
+  });
+});
 describe("preservação de cargas", () => {
   it("permite excluir carga sem movimentação mediante justificativa", () => expect(() => validateLoadAction("excluir", "Cadastro incorreto", empty)).not.toThrow());
   for (const link of ["Recebimento", "Entrega", "Ocorrência", "Documento", "Financeiro", "Agendamento", "Nota compartilhada", "Histórico operacional"]) {

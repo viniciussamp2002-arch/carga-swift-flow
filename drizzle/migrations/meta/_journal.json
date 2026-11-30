@@ -372,6 +372,13 @@
       "when": 1796043635202,
       "tag": "0052_baixa_manual_nota_em_carga",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796045919548,
+      "tag": "0053_recebimento_complementar_carga_entrada",
+      "breakpoints": true
     }
   ]
 }
