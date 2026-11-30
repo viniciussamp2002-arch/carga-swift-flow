@@ -33,4 +33,4 @@
 
 - `limites_inclusivos` marks new integer freight bands; normalize only drafts and preserve legacy snapshot semantics.
 - Saving a freight rule never recalculates; `recalcular_fretes_pendentes` prices only a supplier's notes lacking a total.
-- Inbound picklist PDF sums `itens_xml` by supplier+code+unit; notes lacking items are listed, never guessed.
+- Picklist PDF sums `itens_xml` by supplier+code+unit; notes lacking items are listed, not guessed.
