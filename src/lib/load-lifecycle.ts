@@ -34,6 +34,12 @@ export function notesRemovableFromOutboundLoad(notes: NotaComCarga[]) {
     && ["separacao", "carregamento"].includes(String(n.cargas?.status))
     && ["separacao", "carregamento"].includes(String(n.status)));
 }
+/** Baixa manual pelo escritório: nota sem carga, ou nota de carga ativa que já saiu (em rota ou finalizada). */
+export function canOfficeDeliverNote(n: NotaComCarga) {
+  if (n.status === "entregue") return false;
+  if (!n.carga_id) return true;
+  return n.cargas?.situacao === "ativa" && ["em_rota", "finalizada"].includes(String(n.cargas?.status));
+}
 export function validateLoadAction(action: LoadAction, reason: string, inspection: LoadInspection) {
   if (!reason.trim()) throw new Error("Informe a justificativa");
   if (inspection.situacao === "excluida") throw new Error("Carga já excluída");

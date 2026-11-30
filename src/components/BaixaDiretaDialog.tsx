@@ -24,7 +24,20 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const { data: mots = [] } = useQuery({ queryKey: ["baixa-motoristas"], enabled: open, queryFn: async () => (await supabase.from("motoristas").select("id,nome,ativo").eq("ativo", true).order("nome")).data ?? [] });
   const { data: veics = [] } = useQuery({ queryKey: ["baixa-veiculos"], enabled: open, queryFn: async () => (await supabase.from("veiculos").select("id,placa,modelo,motorista_id").order("placa")).data ?? [] });
-  const ok = !!(data && motorista && veiculo && file && !busy);
+  const cargaId: string | null = nota?.carga_id ?? null;
+  const { data: carga } = useQuery({
+    queryKey: ["baixa-carga", cargaId], enabled: open && !!cargaId,
+    queryFn: async () => {
+      const { data: c, error } = await supabase.from("cargas").select("id,numero,motorista_id,veiculo_id,placa,motoristas:motorista_id(nome),veiculos:veiculo_id(placa,modelo)").eq("id", cargaId!).maybeSingle();
+      if (error) throw error;
+      return c as any;
+    },
+  });
+  // Nota em carga: motorista e veículo vêm da própria carga; só são pedidos quando a carga não tem.
+  const motCarga = !!carga?.motorista_id;
+  const veicCarga = !!carga?.veiculo_id;
+  const carregandoCarga = !!cargaId && !carga;
+  const ok = !!(data && file && !busy && !carregandoCarga && (motCarga || motorista) && (cargaId ? true : veiculo));
 
   const confirmar = async () => {
     if (!file || !ok) return;
@@ -36,7 +49,11 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
       const path = `escritorio/${userId}/${nota.id}-${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage.from("comprovantes").upload(path, file, { contentType: file.type, upsert: false });
       if (up.error) throw new Error("Falha ao enviar o canhoto; baixa não concluída");
-      const { error } = await supabase.rpc("baixa_direta_entrega", { _nota: nota.id, _data: data, _motorista: motorista, _veiculo: veiculo, _path: path, _obs: obs.trim() });
+      const { error } = await supabase.rpc("baixa_direta_entrega", {
+        _nota: nota.id, _data: data, _path: path, _obs: obs.trim(),
+        ...(!motCarga && motorista ? { _motorista: motorista } : {}),
+        ...(!veicCarga && veiculo ? { _veiculo: veiculo } : {}),
+      });
       if (error) throw error;
       toast.success(`NF ${nota.numero} entregue — enviada para Notas Entregues`);
       qc.invalidateQueries();
@@ -54,17 +71,24 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
             <div><div className="text-xs text-muted-foreground">Cliente</div><b>{nota?.cliente}</b></div>
             <div><div className="text-xs text-muted-foreground">Fornecedor</div><b>{nota?.fornecedor}</b></div>
           </div>
+          {cargaId && (
+            <div className="grid grid-cols-3 gap-2 rounded-md border bg-muted/40 p-2">
+              <div><div className="text-xs text-muted-foreground">Carga</div><b>{carga?.numero ? `#${carga.numero}` : "…"}</b></div>
+              <div><div className="text-xs text-muted-foreground">Motorista</div><b>{carga?.motoristas?.nome ?? "Não informado"}</b></div>
+              <div><div className="text-xs text-muted-foreground">Placa</div><b>{carga?.veiculos?.placa ?? (carga?.placa || "Não informada")}</b></div>
+            </div>
+          )}
           <div><Label>Data efetiva da entrega *</Label><Input type="date" max={hoje()} value={data} onChange={(e) => setData(e.target.value)} /></div>
-          <div><Label>Motorista *</Label>
+          {!motCarga && !carregandoCarga && <div><Label>Motorista *</Label>
             <Select value={motorista} onValueChange={(v) => { setMotorista(v); const vc = (veics as any[]).find((x) => x.motorista_id === v); if (vc && !veiculo) setVeiculo(vc.id); }}>
               <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
               <SelectContent>{(mots as any[]).map((m) => <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>)}</SelectContent>
-            </Select></div>
-          <div><Label>Placa do veículo *</Label>
+            </Select></div>}
+          {!cargaId && <div><Label>Placa do veículo *</Label>
             <Select value={veiculo} onValueChange={setVeiculo}>
               <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
               <SelectContent>{(veics as any[]).map((v) => <SelectItem key={v.id} value={v.id}>{v.placa} — {v.modelo}</SelectItem>)}</SelectContent>
-            </Select></div>
+            </Select></div>}
           <div><Label>Canhoto assinado (foto ou PDF) *</Label><Input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
           {preview && file && (file.type === "application/pdf"
             ? <a className="text-primary underline" href={preview} target="_blank" rel="noreferrer">Visualizar PDF anexado</a>

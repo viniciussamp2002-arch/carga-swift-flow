@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAddNotesToOutboundLoad, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
+import { canAddNotesToOutboundLoad, canOfficeDeliverNote, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
 const empty: LoadInspection = { numero: "TESTE", notas: 0, status: "prevista", situacao: "ativa", bloqueios: [], pode_excluir: true };
 describe("preservação de cargas", () => {
   it("permite excluir carga sem movimentação mediante justificativa", () => expect(() => validateLoadAction("excluir", "Cadastro incorreto", empty)).not.toThrow());
@@ -67,4 +67,20 @@ describe("adicionar e retirar notas de uma carga pela tela do depósito", () => 
     const resultado = notesRemovableFromOutboundLoad([livre, permitido, naCarga("em_rota", "ativa")]);
     expect(resultado).toEqual([permitido]);
   });
+});
+
+describe("baixa manual de entrega pelo escritório", () => {
+  const emCarga = (status: string, situacao = "ativa", nota = status) => ({ status: nota, carga_id: "c1", cargas: { status, situacao } });
+  it("permite nota sem carga", () => expect(canOfficeDeliverNote({ status: "disponivel", carga_id: null })).toBe(true));
+  it("permite nota de carga em rota", () => expect(canOfficeDeliverNote(emCarga("em_rota"))).toBe(true));
+  it("permite nota pendente de carga finalizada", () => expect(canOfficeDeliverNote(emCarga("finalizada", "ativa", "nao_entregue"))).toBe(true));
+  it("bloqueia carga que ainda não saiu", () => {
+    expect(canOfficeDeliverNote(emCarga("separacao"))).toBe(false);
+    expect(canOfficeDeliverNote(emCarga("carregamento"))).toBe(false);
+  });
+  it("bloqueia carga cancelada ou excluída", () => {
+    expect(canOfficeDeliverNote(emCarga("em_rota", "cancelada"))).toBe(false);
+    expect(canOfficeDeliverNote(emCarga("em_rota", "excluida"))).toBe(false);
+  });
+  it("bloqueia nota já entregue", () => expect(canOfficeDeliverNote({ status: "entregue", carga_id: null })).toBe(false));
 });

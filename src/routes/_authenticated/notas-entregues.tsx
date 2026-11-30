@@ -80,10 +80,10 @@ function NotasEntreguesPage() {
                   <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td>
                   <td title={n.cliente}>{aliasName(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
                   {(() => { const e = ent(n); const direta = e?.modalidade === "baixa_direta"; return <>
-                  <td title={direta && e.registrado_por_nome ? `Baixa por ${e.registrado_por_nome}${e.observacao ? " — " + e.observacao : ""}` : undefined}>{direta ? "Baixa direta (escritório)" : "Carga de saída"}</td>
+                  <td title={e?.registrado_por_nome ? `Baixa por ${e.registrado_por_nome}${e.observacao ? " — " + e.observacao : ""}` : undefined}>{direta ? "Baixa direta (escritório)" : "Carga de saída"}</td>
                   <td>{n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—"}</td>
                   <td>{direta ? e.motoristas?.nome ?? "—" : n.cargas?.motoristas?.nome ?? "—"}</td>
-                  <td>{direta ? e.veiculos?.placa ?? "—" : "—"}</td></>; })()}
+                  <td>{e?.veiculos?.placa ?? "—"}</td></>; })()}
                   <td>{dataEntrega(n) ? fmtDate(dataEntrega(n)) : "—"}</td>
                   <td title={n.previsao_entrega_original ? `Primeira previsão: ${fmtDate(n.previsao_entrega_original + "T12:00:00")}` : undefined}>{resultadoEntrega(n.previsao_entrega_na_baixa ?? n.previsao_entrega, dataEntrega(n))}</td>
                   <td className="text-right">{fmtKg(n.peso)}</td><td className="text-right">{fmtBRL(n.valor)}</td>

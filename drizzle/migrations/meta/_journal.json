@@ -365,6 +365,13 @@
       "when": 1796040262747,
       "tag": "0051_recalculate_pending_freight_by_supplier",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796043635202,
+      "tag": "0052_baixa_manual_nota_em_carga",
+      "breakpoints": true
     }
   ]
 }

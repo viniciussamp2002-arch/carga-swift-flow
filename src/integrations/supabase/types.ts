@@ -2509,11 +2509,11 @@ export type Database = {
       baixa_direta_entrega: {
         Args: {
           _data: string
-          _motorista: string
+          _motorista?: string
           _nota: string
-          _obs: string
-          _path: string
-          _veiculo: string
+          _obs?: string
+          _path?: string
+          _veiculo?: string
         }
         Returns: string
       }

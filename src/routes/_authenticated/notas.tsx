@@ -28,7 +28,7 @@ import { useClientAliases } from "@/hooks/useClientAliases";
 import { CargaLink, NotaLink, NotaLinks } from "@/components/Consulta";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { EMPTY_VALUE } from "@/lib/column-filters";
-import { canAddNotesToOutboundLoad, notesRemovableFromOutboundLoad } from "@/lib/load-lifecycle";
+import { canAddNotesToOutboundLoad, canOfficeDeliverNote, notesRemovableFromOutboundLoad } from "@/lib/load-lifecycle";
 import { FilterPopover } from "@/components/ColumnFilter";
 import { useAuth } from "@/hooks/useAuth";
 import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
@@ -594,7 +594,7 @@ function NotasPage() {
             {canWrite && <>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={selected.size === 0} onClick={() => { setPrevData(""); setPrevObs(""); setOpenPrev(true); }}><CalendarClock className="h-4 w-4 mr-2" />Definir previsão de entrega</DropdownMenuItem>
-              <DropdownMenuItem disabled={selectedNotes.length !== 1 || selectedNotes[0]?.status === "entregue" || !!selectedNotes[0]?.carga_id} onClick={() => setBaixaNota(selectedNotes[0])}><CheckCircle2 className="h-4 w-4 mr-2" />Dar baixa de entrega</DropdownMenuItem>
+              <DropdownMenuItem disabled={selectedNotes.length !== 1 || !canOfficeDeliverNote(selectedNotes[0])} title={selectedNotes.length === 1 && !canOfficeDeliverNote(selectedNotes[0]) ? "Nota em carga que ainda não saiu: coloque a carga em rota ou retire a nota da carga" : undefined} onClick={() => setBaixaNota(selectedNotes[0])}><CheckCircle2 className="h-4 w-4 mr-2" />Dar baixa de entrega</DropdownMenuItem>
               <DropdownMenuItem disabled={selected.size === 0} onClick={() => setRotaOpen(true)}><Truck className="h-4 w-4 mr-2" />Adicionar à rota de entrega</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={!podeMontarCarga} title={podeMontarCarga ? "Criar uma nova carga ou adicionar a uma carga em aberto" : "Selecione apenas notas disponíveis e sem carga"} onClick={() => setOpenCarga(true)}><PackagePlus className="h-4 w-4 mr-2" />Montar carga</DropdownMenuItem>
