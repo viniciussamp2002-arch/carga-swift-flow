@@ -30,6 +30,8 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
+  --color-transit: var(--transit);
+  --color-transit-border: var(--transit-border);
   --color-info-foreground: var(--info-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -77,6 +79,8 @@
   --warning: oklch(0.75 0.16 75);
   --warning-foreground: oklch(0.2 0.05 75);
   --info: oklch(0.62 0.15 230);
+  --transit: #E0ECFA;
+  --transit-border: #A9C6EC;
   --info-foreground: oklch(0.99 0 0);
   --border: oklch(0.90 0.01 240);
   --input: oklch(0.92 0.01 240);
@@ -120,6 +124,8 @@
   --warning: oklch(0.78 0.16 75);
   --warning-foreground: oklch(0.18 0.04 75);
   --info: oklch(0.68 0.15 230);
+  --transit: oklch(0.30 0.06 250);
+  --transit-border: oklch(0.45 0.09 250);
   --info-foreground: oklch(0.99 0 0);
   --border: oklch(0.28 0.02 250);
   --input: oklch(0.28 0.02 250);

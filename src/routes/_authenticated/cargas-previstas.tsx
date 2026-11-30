@@ -174,12 +174,12 @@ function CargasEntradaPage() {
       </div>
       {visao === "fornecedor" ? <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {cards.map((k) => <button key={k.fornecedor} type="button" onClick={() => { setFornCard(k.fornecedor); setVisao("todas"); }}
-          className={`text-left bg-card border rounded-lg p-3 flex flex-col gap-2 shadow-sm hover:shadow-md transition-shadow ${k.transito ? "border-primary border-2" : ""}`}>
-          <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{k.fornecedor}</div>
+          className={`text-left border rounded-lg p-3 flex flex-col gap-2 shadow-sm hover:shadow-md transition-shadow ${k.transito ? "bg-transit border-transit-border" : "bg-card"}`}>
+          <div className="text-lg font-bold leading-tight line-clamp-2 min-h-[2.75rem]">{k.fornecedor}</div>
           <div className="grid grid-cols-3 gap-1 text-center">
-            <div className="rounded border py-2"><div className="text-2xl font-bold text-primary">{k.transito}</div><div className="text-[10px] uppercase text-muted-foreground">Em trânsito</div></div>
-            <div className="rounded border py-2"><div className="text-2xl font-bold">{k.recebidas}</div><div className="text-[10px] uppercase text-muted-foreground">Recebidas</div></div>
-            <div className="rounded border py-2"><div className="text-2xl font-bold">{k.total}</div><div className="text-[10px] uppercase text-muted-foreground">Total</div></div>
+            <div><div className={`text-[15px] leading-tight tabular-nums ${k.transito ? "font-bold" : "font-medium"}`}>{k.transito}</div><div className="text-[10px] uppercase text-muted-foreground">Em trânsito</div></div>
+            <div><div className="text-[15px] leading-tight font-medium tabular-nums">{k.recebidas}</div><div className="text-[10px] uppercase text-muted-foreground">Recebidas</div></div>
+            <div><div className="text-[15px] leading-tight font-medium tabular-nums">{k.total}</div><div className="text-[10px] uppercase text-muted-foreground">Total</div></div>
           </div>
         </button>)}
         {!cards.length && <p className="text-sm text-muted-foreground col-span-full">Nenhuma carga de entrada neste filtro.</p>}
