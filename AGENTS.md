@@ -26,7 +26,7 @@
 - NF and outbound-load numbers open the single shared consultation panel (`NotaLink`/`CargaLink` → `ConsultaHost` in src/components/Consulta.tsx), keyed by record id, so every module shows the same summary.
 - Client display names come from `useClientAliases` (alias by normalized CNPJ); scheduling uses `necessita_agendamento`, independent of the alias.
 - Freight billing uses office RPCs (enviar_cobranca, registrar/estornar pagamento, cancelar_cobranca) with append-only payments; stages are derived, and billed notes block freight recalculation.
-- Outbound map sequence/grouping lives in `cargas.mapa_layout` (saved by salvar_mapa_carga) and never alters notes; printing never dispatches.
+- Outbound map sequence/grouping lives in `cargas.mapa_layout` (via salvar_mapa_carga), never alters notes; printing never dispatches and shows open occurrences unsaved.
 - Freight consultation shares `FreightConsultation`/`finance-summary` and the current `financeiro.calculo_id`; null totals stay pending and operational maps never expose freight.
 - Driver load lists use `portal_cargas`; drivers have no direct `cargas` SELECT, keeping map expenses inaccessible while their open-load notes remain available.
 - Grouped XML views join only notes sharing `grupo_importacao` (importGroupKey); same client from different imports never merges.
@@ -34,4 +34,3 @@
 - `limites_inclusivos` marks new integer freight bands; normalize only drafts and preserve legacy snapshot semantics.
 - Saving a freight rule never recalculates; `recalcular_fretes_pendentes` prices only a supplier's notes lacking a total.
 - Picklist sums `itens_xml` by supplier+code+unit; itemless notes are listed.
-- Loading map prints open occurrences via `mapOccurrences`; never stores them.
