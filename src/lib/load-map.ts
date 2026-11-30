@@ -50,3 +50,28 @@ export function fitMapCell(text: string, width: number, rowHeight: number, base:
   for (const size of sizes(min)) { const lines = split(text, size, width); if (lines.length <= maxLines(size)) return { size, lines }; }
   return { size: min, lines: split(text, min, width).slice(0, maxLines(min)) };
 }
+
+
+export type MapOccurrence = { qtd: string; produto: string; cidade: string; obs: string };
+export type MapOccurrenceInput = { nota_id: string; status: string; tipo: string; quantidade?: number | string | null; unidade?: string | null; produto_codigo?: string | null; produto_descricao?: string | null; descricao?: string | null };
+
+/**
+ * Open occurrences of the load's notes for the map's "Divergências / Ocorrências" box, in the notes' order.
+ * Resolved ones are left out; `notas` holds the ids of the notes to flag in the sequence.
+ */
+export function mapOccurrences(occs: MapOccurrenceInput[], notes: { id: string; numero: string; cidade?: string | null; uf?: string | null }[], tipoLabel: Record<string, string> = {}): { linhas: MapOccurrence[]; notas: Set<string> } {
+  const order = new Map(notes.map((n, i) => [n.id, i]));
+  const open = occs.filter((o) => o.status !== "resolvida" && order.has(o.nota_id)).sort((a, b) => order.get(a.nota_id)! - order.get(b.nota_id)!);
+  const linhas = open.map((o) => {
+    const n = notes[order.get(o.nota_id)!]!;
+    const q = o.quantidade == null || o.quantidade === "" ? "" : Number(o.quantidade).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+    const desc = (o.descricao ?? "").trim();
+    return {
+      qtd: [q, q ? (o.unidade ?? "").trim().toUpperCase() : ""].filter(Boolean).join(" ") || "—",
+      produto: [o.produto_codigo, o.produto_descricao].map((v) => (v ?? "").trim()).filter(Boolean).join(" - ") || "—",
+      cidade: `${(n.cidade ?? "").trim() || "Sem cidade"}${n.uf ? `/${n.uf}` : ""}`,
+      obs: `NF ${n.numero} - ${tipoLabel[o.tipo] ?? o.tipo}${desc ? `: ${desc}` : ""}`,
+    };
+  });
+  return { linhas, notas: new Set(open.map((o) => o.nota_id)) };
+}

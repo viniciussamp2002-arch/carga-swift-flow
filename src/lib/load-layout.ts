@@ -72,14 +72,14 @@ export function moveGroup(layout: MapGroup[], from: number, to: number): MapGrou
 
 const num = (v: unknown) => Number(v || 0);
 
-/** Map lines with exact totals: each note's weight and volumes counted once. */
-export function layoutRows(layout: MapGroup[], notes: LayoutNote[]): MapRow[] {
+/** Map lines with exact totals: each note's weight and volumes counted once. Notes in `flagged` (open occurrence) get a `*` after the number. */
+export function layoutRows(layout: MapGroup[], notes: LayoutNote[], flagged: Set<string> = new Set()): MapRow[] {
   const byId = new Map(notes.map((n) => [n.id, n]));
   return layout.map((g) => {
     const list = g.notas.map((id) => byId.get(id)).filter((n): n is LayoutNote => !!n);
     const sup = [...new Set(list.map((n) => (n.fornecedor ?? "").trim()).filter(Boolean))];
     return {
-      destino: `${g.descricao} — ${list.length} NF${list.length > 1 ? "s" : ""} (${list.map((n) => n.numero).join(", ")})`,
+      destino: `${g.descricao} — ${list.length} NF${list.length > 1 ? "s" : ""} (${list.map((n) => `${n.numero}${flagged.has(n.id) ? "*" : ""}`).join(", ")})`,
       fornecedor: sup.length === 1 ? sup[0]! : sup.length ? "Diversos" : "—",
       peso: list.reduce((s, n) => s + num(n.peso), 0),
       volumes: list.reduce((s, n) => s + num(n.volumes), 0),

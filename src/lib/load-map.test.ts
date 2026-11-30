@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitMapCell, loadMapRows, mapLinesPerPage, totalsByUnit } from "./load-map";
+import { fitMapCell, loadMapRows, mapLinesPerPage, mapOccurrences, totalsByUnit } from "./load-map";
 
 describe("mapa de carregamento", () => {
   it("agrupa por cidade somando peso e volumes, fornecedor Diversos quando misto", () => {
@@ -28,5 +28,19 @@ describe("mapa de carregamento", () => {
     expect(one.lines).toHaveLength(1); expect(one.size).toBeLessThan(8);
     const long = "x".repeat(200), many = fitMapCell(long, 100, 4.9, 8, split);
     expect(many.lines.length).toBeGreaterThan(1); expect(many.lines.join("")).toBe(long);
+  });
+  it("leva ao mapa só as ocorrências em aberto das notas da carga, na ordem das notas", () => {
+    const notes = [{ id: "a", numero: "10", cidade: "Uniao", uf: "PI" }, { id: "b", numero: "20", cidade: "Brejo", uf: "MA" }];
+    const r = mapOccurrences([
+      { nota_id: "b", status: "aberta", tipo: "falta", quantidade: 12, unidade: "un", produto_codigo: "001", produto_descricao: "LEITE", descricao: "" },
+      { nota_id: "a", status: "resolvida", tipo: "avaria" },
+      { nota_id: "a", status: "em_analise", tipo: "avaria", descricao: "caixa amassada" },
+      { nota_id: "z", status: "aberta", tipo: "falta" },
+    ], notes, { falta: "Falta de mercadoria", avaria: "Avaria" });
+    expect(r.linhas).toEqual([
+      { qtd: "—", produto: "—", cidade: "Uniao/PI", obs: "NF 10 - Avaria: caixa amassada" },
+      { qtd: "12 UN", produto: "001 - LEITE", cidade: "Brejo/MA", obs: "NF 20 - Falta de mercadoria" },
+    ]);
+    expect([...r.notas].sort()).toEqual(["a", "b"]);
   });
 });

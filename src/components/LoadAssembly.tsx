@@ -7,7 +7,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { buildLayout, kmRodado, layoutRows, mergeGroups, moveGroup, splitGroup, unloadingTotal, type MapGroup, type MapMode } from "@/lib/load-layout";
 import { loadMapPdf } from "@/lib/load-map-pdf";
-import type { MapLines } from "@/lib/load-map";
+import { mapOccurrences, type MapLines } from "@/lib/load-map";
+import { OC_TIPO_LABEL, useOcorrencias } from "@/components/Ocorrencias";
 import { downloadBlob } from "@/lib/occurrence-pdf";
 import { CARGA_STATUS_LABEL, fmtBRL, fmtNum } from "@/lib/format";
 import { NotaLink } from "@/components/Consulta";
@@ -39,7 +40,10 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   const noteKey = notas.map((n) => n.id).join(",");
   useEffect(() => { if (!dirty) setLayout(buildLayout(mode, notas, savedLayout, nome)); }, [noteKey, carga.mapa_layout]); // eslint-disable-line react-hooks/exhaustive-deps
   const change = (l: MapGroup[]) => { setLayout(l); setDirty(true); };
-  const rows = useMemo(() => layoutRows(layout, notas), [layout, notas]);
+  const ocMap = useOcorrencias();
+  // Open occurrences of this load's notes: printed in the map's occurrences box and flagged in the sequence.
+  const occs = useMemo(() => mapOccurrences(notas.flatMap((n) => ocMap.get(n.id) ?? []), layout.flatMap((g) => g.notas).map((id) => notas.find((n) => n.id === id)).filter(Boolean), OC_TIPO_LABEL), [ocMap, notas, layout]);
+  const rows = useMemo(() => layoutRows(layout, notas, occs.notas), [layout, notas, occs]);
   const byId = new Map(notas.map((n) => [n.id, n]));
   const save = useMutation({
     mutationFn: async () => { const r = await supabase.rpc("salvar_mapa_carga", { _id: carga.id, _dados: { modo: mode, layout } as any }); if (r.error) throw r.error; },
@@ -48,7 +52,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   });
   async function print() {
     const d = carga.data_prevista_saida ? String(carga.data_prevista_saida).split("-").reverse().join("/") : "";
-    const blob = await loadMapPdf({ carga: String(carga.numero), motorista: carga.motoristas?.nome ?? "", placa: carga.placa || carga.veiculos?.placa || "", data: d, conferente: carga.conferente ?? "" }, rows, lines);
+    const blob = await loadMapPdf({ carga: String(carga.numero), motorista: carga.motoristas?.nome ?? "", placa: carga.placa || carga.veiculos?.placa || "", data: d, conferente: carga.conferente ?? "" }, rows, lines, occs.linhas);
     downloadBlob(blob, `mapa-carregamento-${carga.numero}.pdf`);
   }
   const editable = canWrite && carga.situacao === "ativa";
@@ -82,7 +86,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
         {mode === "personalizado" && editable && <td><Checkbox aria-label={`Selecionar linha ${i + 1}`} checked={picked.includes(g.id)} onCheckedChange={(v) => setPicked((p) => v === true ? [...p, g.id] : p.filter((x) => x !== g.id))} /></td>}
         <td>{editable ? <Input aria-label={`Posição da linha ${i + 1}`} className="h-7 w-14" type="number" min="1" defaultValue={i + 1} key={`${g.id}-${i}`} onBlur={(e) => { const t = Number(e.target.value) - 1; if (t !== i) change(moveGroup(layout, i, t)); }} /> : String(i + 1).padStart(2, "0")}</td>
         <td>{editable && mode === "personalizado" ? <Input aria-label={`Descrição da linha ${i + 1}`} className="h-7 w-64" defaultValue={g.descricao} key={g.descricao} onBlur={(e) => { if (e.target.value !== g.descricao) change(layout.map((x) => x.id === g.id ? { ...x, descricao: e.target.value } : x)); }} /> : g.descricao}</td>
-        <td className="font-mono">{g.notas.map((id, j) => { const n = byId.get(id); return n ? <span key={id}><NotaLink id={id} numero={n.numero} />{j < g.notas.length - 1 ? ", " : ""}</span> : null; })}</td>
+        <td className="font-mono">{g.notas.map((id, j) => { const n = byId.get(id); return n ? <span key={id}><NotaLink id={id} numero={n.numero} />{occs.notas.has(id) && <span className="text-destructive font-bold" title="Nota com ocorrência em aberto">*</span>}{j < g.notas.length - 1 ? ", " : ""}</span> : null; })}</td>
         <td>{r.fornecedor}</td><td className="text-right">{fmtNum(r.peso, 3)}</td><td className="text-right">{fmtNum(r.volumes)}</td>
         <td>{editable ? <Input aria-label={`Valor unitário da linha ${i + 1}`} className="h-7 w-24" type="number" min="0" step="0.01" defaultValue={g.valor_unit ?? ""} key={`${g.id}-${g.valor_unit}`} onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== (g.valor_unit ?? null)) change(layout.map((x) => x.id === g.id ? { ...x, valor_unit: v } : x)); }} /> : g.valor_unit != null ? fmtBRL(g.valor_unit) : "—"}</td>
         <td className="text-right">{g.valor_unit != null ? fmtBRL(g.valor_unit * r.volumes) : "—"}</td>
@@ -95,6 +99,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
       {!layout.length && <tr><td colSpan={10} className="text-center text-muted-foreground py-4">Carga sem notas.</td></tr>}</tbody>
       <tfoot><tr className="font-semibold"><td colSpan={mode === "personalizado" && editable ? 5 : 4}>Totais — {notas.length} NF em {layout.length} linha(s)</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.peso, 0), 3)}</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.volumes, 0))}</td><td /><td className="text-right">{fmtBRL(unloadingTotal(rows))}</td>{editable && <td />}</tr></tfoot>
     </table></div>
+    {occs.linhas.length > 0 && <p className="text-xs mt-1"><span className="text-destructive font-bold">*</span> {occs.linhas.length} ocorrência(s) em aberto nesta carga — serão impressas no quadro de divergências do mapa.</p>}
     {dirty && <p className="text-xs text-warning-foreground mt-1">Alterações não salvas. A impressão usa a sequência exibida.</p>}
   </section>;
 }
