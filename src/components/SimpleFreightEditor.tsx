@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { emptySimpleRule, SIMPLE_RULE_NAME, toFreightRule, validateSimpleRule, type SimpleRule } from "@/lib/simple-freight";
+import { integerBandDraft, nextBandStart } from "@/lib/freight";
 import { fmtBRL } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
   const { data: cities = [] } = useQuery({ queryKey: ["distancias"], queryFn: async () => { const r = await supabase.from("distancias").select("id,cidade,uf,km").order("cidade"); if (r.error) throw r.error; return r.data; } });
   const current = latestPerName(versions).find((v) => v.nome === SIMPLE_RULE_NAME);
   const [rule, setRule] = useState<SimpleRule>(emptySimpleRule);
-  useEffect(() => { const s = (current?.regras as any)?.simples; if (s) setRule({ ...emptySimpleRule(), ...s }); }, [current?.id]);
+  useEffect(() => { const s = (current?.regras as any)?.simples; if (s) setRule({ ...emptySimpleRule(), ...s, limites_inclusivos: true, faixas: integerBandDraft(s.faixas, s.limites_inclusivos === true) }); }, [current?.id]);
   const [busy, setBusy] = useState(false);
   const [sim, setSim] = useState({ city: "", peso: "1000", valor: "1000" });
   const [result, setResult] = useState<any>(null);
@@ -39,6 +40,8 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   }
   async function simulate() {
+    const err = validateSimpleRule(rule);
+    if (err) { toast.error(err); return; }
     if (!sim.city) { toast.error("Escolha a cidade"); return; }
     const r = await supabase.rpc("simular_frete_cidade", { _regras: toFreightRule(rule) as any, _cidade: sim.city, _peso: Number(sim.peso), _valor: Number(sim.valor) });
     if (r.error) toast.error(r.error.message); else setResult(r.data);
@@ -54,13 +57,13 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
       <div><Label className="text-[11px]">Unidade de cobrança</Label><div className="flex gap-1">{([["kg", "Por quilo"], ["tonelada", "Por tonelada"]] as const).map(([k, l]) => <Button key={k} type="button" size="sm" variant={rule.unidade === k ? "default" : "outline"} onClick={() => setRule({ ...rule, unidade: k })}>{l}</Button>)}</div></div>
       <table className="table-erp"><thead><tr><th>KM inicial</th><th>KM final</th><th>Valor por {rule.unidade === "kg" ? "quilo" : "tonelada"} (R$)</th><th /></tr></thead><tbody>
         {rule.faixas.map((b, i) => <tr key={i}>
-          <td><Input aria-label={`KM inicial da faixa ${i + 1}`} type="number" min="0" className="h-8 w-28" value={b.inicio} onChange={(e) => setBand(i, { inicio: Number(e.target.value) })} /></td>
-          <td><Input aria-label={`KM final da faixa ${i + 1}`} type="number" min="0" className="h-8 w-28" value={b.fim || ""} onChange={(e) => setBand(i, { fim: Number(e.target.value) })} /></td>
+          <td><Input aria-label={`KM inicial da faixa ${i + 1}`} type="number" min="0" step="1" className="h-8 w-28" value={b.inicio} onChange={(e) => setBand(i, { inicio: Number(e.target.value) })} /></td>
+          <td><Input aria-label={`KM final da faixa ${i + 1}`} type="number" min="0" step="1" className="h-8 w-28" value={b.fim || ""} onChange={(e) => setBand(i, { fim: Number(e.target.value) })} /></td>
           <td><Input aria-label={`Valor da faixa ${i + 1}`} type="number" min="0" step="0.0001" className="h-8 w-32" value={b.valor || ""} onChange={(e) => setBand(i, { valor: Number(e.target.value) })} /></td>
           <td><Button size="icon" variant="ghost" aria-label={`Remover faixa ${i + 1}`} onClick={() => setRule({ ...rule, faixas: rule.faixas.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></Button></td>
         </tr>)}
       </tbody></table>
-      <Button size="sm" variant="outline" onClick={() => setRule({ ...rule, faixas: [...rule.faixas, { inicio: rule.faixas.at(-1)?.fim ?? 0, fim: 0, valor: 0 }] })}><Plus className="h-4 w-4 mr-1" />Adicionar faixa</Button>
+      <Button size="sm" variant="outline" onClick={() => setRule({ ...rule, faixas: [...rule.faixas, { inicio: nextBandStart(rule.faixas), fim: 0, valor: 0 }] })}><Plus className="h-4 w-4 mr-1" />Adicionar faixa</Button>
     </div>}
     {rule.metodo === "percentual" && <div className="max-w-xs">{n("Percentual sobre o valor da NF (%)", rule.percentual, (v) => setRule({ ...rule, percentual: v }))}</div>}
     {rule.metodo === "fixo" && <div className="max-w-xs">{n("Valor fixo por nota fiscal (R$)", rule.fixo, (v) => setRule({ ...rule, fixo: v }))}</div>}

@@ -118,3 +118,8 @@
   - Escritório validou no navegador: duas NFs no Depósito, NF 1273329 com produtos/CT-e e memória pendente, Carga #19 por fornecedor/despesas/resultado, relatórios internos, carga de entrada completa e uma NF selecionada. Sem erros de execução ou alterações operacionais.
   - Motorista real manteve Carga #17 no portal e não visualizou finanças; SELECT direto em cargas, financeiro e calculos_frete retornou zero registros. Nova função portal_cargas projeta somente id/número/status das próprias cargas abertas.
   - 180 testes passaram, incluindo deduplicação por NF, fornecedor/CNPJ, entregue como parcela do total, remoção de NF, pendência e despesas sem duplicar descarga. Impressora física e contratos reais não testados; sem publicação.
+
+## Faixas inteiras de frete
+- [x] Ajustar inclusão dos limites, início automático +1 e validação nas telas e no cálculo, preservando versões antigas
+- [x] Testar limites 0/80/81/150 e intervalos inválidos — 21 testes locais e 4 testes no cálculo real passaram
+- [ ] Conferir o formulário autenticado do escritório — sessão disponível foi direcionada ao portal do motorista, sem acesso a Fornecedores

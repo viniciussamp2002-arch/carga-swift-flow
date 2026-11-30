@@ -351,6 +351,13 @@
       "when": 1795909943310,
       "tag": "0049_restrict_driver_load_financial_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796007721967,
+      "tag": "0050_integer_freight_band_boundaries",
+      "breakpoints": true
     }
   ]
 }

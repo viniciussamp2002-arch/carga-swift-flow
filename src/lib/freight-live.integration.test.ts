@@ -19,10 +19,11 @@ describe.skipIf(!live)("live financial engine", () => {
     expect(r.total).toBe(683.87); expect(r.tributos).toBe(153.87);
   });
   it("distance boundaries include 80 in the first band and 150 in the second", async () => {
-    const rule = { ...emptyFreightRule(), metodo: "faixas", faixas: [{ inicio: 0, fim: 80, unidade: "fixo", tarifa: 50 }, { inicio: 80, fim: 150, unidade: "fixo", tarifa: 65 }] };
+    const rule = { ...emptyFreightRule(), metodo: "faixas", faixas: [{ inicio: 0, fim: 80, unidade: "fixo", tarifa: 50 }, { inicio: 81, fim: 150, unidade: "fixo", tarifa: 65 }] };
     expect((await simulate(rule, 500, 10000, 80)).total).toBe(50);
     expect((await simulate(rule, 500, 10000, 150)).total).toBe(65);
-    expect((await simulate(rule, 500, 10000, 80.001)).total).toBe(65);
+    expect((await simulate(rule, 500, 10000, 81)).total).toBe(65);
+    expect((await simulate(rule, 500, 10000, 80.001)).total).toBeNull();
   });
   it("missing distance returns a pending calculation, not an invented amount", async () => {
     expect((await simulate({ ...emptyFreightRule(), metodo: "faixas", faixas: [{ inicio: 0, fim: 80, unidade: "fixo", tarifa: 50 }] }, 500, 10000)).total).toBeNull();
