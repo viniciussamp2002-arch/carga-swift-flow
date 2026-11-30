@@ -23,13 +23,14 @@
 - Financial city simulation and persisted calculations share the same destination-rule resolver so disabled components and city replacement tariffs behave identically.
 - Office direct delivery uses the transactional baixa_direta_entrega RPC, which requires an uploaded canhoto and reuses proof approval triggers; no fictitious outbound load is created, keeping finance and Notas Entregues consistent.
 - Inbound printing projects load and fiscal-note fields through a shared browser-safe column registry so column selection changes only the report, never operational records.
-- Table column filters use the shared Excel-style `FilterPopover`/`FilterTh` (src/components/ColumnFilter.tsx) with `cascadeOptions`: options come only from rows passing the other active filters, so every screen filters the same way.
+- Column filters use the shared Excel-style `FilterPopover`/`FilterTh` (src/components/ColumnFilter.tsx) with `cascadeOptions`, so every screen filters the same way.
 - NF and outbound-load numbers open the single shared consultation panel (`NotaLink`/`CargaLink` → `ConsultaHost` in src/components/Consulta.tsx), keyed by record id, so every module shows the same summary.
 - Client display names come from `useClientAliases` (alias by normalized CNPJ); scheduling uses `necessita_agendamento`, independent of the alias.
 - Freight billing uses office RPCs (enviar_cobranca, registrar/estornar pagamento, cancelar_cobranca) with append-only payments; stages are derived, and billed notes block freight recalculation.
 - Outbound map sequence/grouping lives in `cargas.mapa_layout` (saved by salvar_mapa_carga) and never alters notes; printing never dispatches.
 - Freight consultation shares `FreightConsultation`/`finance-summary` and the current `financeiro.calculo_id`; null totals stay pending and operational maps never expose freight.
 - Driver load lists use `portal_cargas`; drivers have no direct `cargas` SELECT, keeping map expenses inaccessible while their open-load notes remain available.
-- Grouped XML views join only notes sharing `grupo_importacao` (importGroupKey); individually imported notes keep their own row, so the same client from different imports never merges.
+- Grouped XML views join only notes sharing `grupo_importacao` (importGroupKey); same client from different imports never merges.
 
 - `limites_inclusivos` marks new integer freight bands; normalize only drafts and preserve legacy snapshot semantics.
+- Saving a freight rule never recalculates; `recalcular_fretes_pendentes` prices only a supplier's notes lacking a total.

@@ -2612,6 +2612,10 @@ export type Database = {
         Args: { _motivo: string; _nota: string }
         Returns: string
       }
+      recalcular_fretes_pendentes: {
+        Args: { _fornecedor: string }
+        Returns: Json
+      }
       recuperar_itens_xml: {
         Args: { _chave: string; _itens: Json; _nota: string }
         Returns: undefined

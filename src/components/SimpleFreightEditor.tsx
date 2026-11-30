@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { emptySimpleRule, SIMPLE_RULE_NAME, toFreightRule, validateSimpleRule, type SimpleRule } from "@/lib/simple-freight";
@@ -46,6 +46,20 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
     const r = await supabase.rpc("simular_frete_cidade", { _regras: toFreightRule(rule) as any, _cidade: sim.city, _peso: Number(sim.peso), _valor: Number(sim.valor) });
     if (r.error) toast.error(r.error.message); else setResult(r.data);
   }
+  const [recalc, setRecalc] = useState<{ total: number; calculadas: number; pendentes: number; motivos: Record<string, number> } | null>(null);
+  async function recalculatePending() {
+    setBusy(true);
+    try {
+      const r = await supabase.rpc("recalcular_fretes_pendentes", { _fornecedor: fornecedorId });
+      if (r.error) throw r.error;
+      const d = r.data as any;
+      setRecalc(d);
+      if (d.total === 0) toast.info("Nenhuma nota pendente de cálculo para este fornecedor.");
+      else if (d.pendentes === 0) toast.success(`${d.calculadas} nota(s) calculada(s) com a regra atual.`);
+      else toast.warning(`${d.calculadas} nota(s) calculada(s); ${d.pendentes} continuam pendentes.`);
+      qc.invalidateQueries();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  }
   const setBand = (i: number, patch: Partial<SimpleRule["faixas"][number]>) => setRule({ ...rule, faixas: rule.faixas.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   return <section className="space-y-3 border-t pt-4">
     <div className="flex flex-wrap items-baseline gap-2"><h2 className="font-bold">Regra de Cálculo do Frete</h2>
@@ -79,7 +93,15 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
         {rule.impostos.ativo && <p className="text-[11px] text-muted-foreground">Imposto por dentro: total = subtotal ÷ (1 − alíquota). Confirme os percentuais conforme o contrato do fornecedor.</p>}</div>
     </div>
     {others.length > 0 && <p className="text-xs text-warning-foreground">Existe(m) {others.length} tabela(s) antiga(s) ativa(s); ao salvar, elas ficam preservadas como inativas.</p>}
-    <Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar regra"}</Button>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar regra"}</Button>
+      <Button variant="outline" disabled={busy || !current} onClick={recalculatePending}><RefreshCw className="h-4 w-4 mr-1" />Recalcular notas pendentes</Button>
+      <span className="text-[11px] text-muted-foreground">Usa a regra salva e só calcula notas ainda sem valor de frete. Fretes já calculados ou cobrados não mudam.</span>
+    </div>
+    {recalc && <div role="status" aria-label="Resultado do recálculo" className="text-sm border-l-4 border-brand-accent pl-3">
+      <p className="font-semibold">{recalc.total === 0 ? "Nenhuma nota pendente de cálculo." : `${recalc.calculadas} de ${recalc.total} nota(s) pendente(s) calculada(s).`}</p>
+      {Object.entries(recalc.motivos ?? {}).map(([m, q]) => <p key={m}>{q} nota(s) continuam pendentes: {m}</p>)}
+    </div>}
     <div className="border-t pt-3 grid sm:grid-cols-4 gap-2 items-end">
       <div><Label className="text-[11px]">Cidade da simulação</Label><select aria-label="Cidade da simulação" className="h-9 w-full border rounded px-2 bg-background" value={sim.city} onChange={(e) => setSim({ ...sim, city: e.target.value })}><option value="">Escolha…</option>{cities.map((c) => <option key={c.id} value={c.id}>{c.cidade}/{c.uf} · {c.km} km</option>)}</select></div>
       <div><Label className="text-[11px]">Peso (kg)</Label><Input aria-label="Peso da simulação" type="number" className="h-9" value={sim.peso} onChange={(e) => setSim({ ...sim, peso: e.target.value })} /></div>

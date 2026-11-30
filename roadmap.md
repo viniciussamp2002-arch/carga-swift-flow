@@ -123,3 +123,8 @@
 - [x] Ajustar inclusão dos limites, início automático +1 e validação nas telas e no cálculo, preservando versões antigas
 - [x] Testar limites 0/80/81/150 e intervalos inválidos — 21 testes locais e 4 testes no cálculo real passaram
 - [ ] Conferir o formulário autenticado do escritório — sessão disponível foi direcionada ao portal do motorista, sem acesso a Fornecedores
+
+## Recalcular notas pendentes pela regra de frete
+- [x] Ação no banco que recalcula só as notas sem valor do fornecedor, preservando fretes calculados/cobrados
+- [x] Botão "Recalcular notas pendentes" na Regra de Cálculo do Frete, com resultado na tela
+- [x] Botão conferido na tela do escritório (visível e habilitado na Fugini); o recálculo real das 33 notas fica para o usuário clicar
