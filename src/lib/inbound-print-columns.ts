@@ -49,13 +49,34 @@ export const INBOUND_PRINT_COLUMNS: PrintColumn[] = [
 
 export const DEFAULT_INBOUND_PRINT_COLUMNS = ["transporte", "transportadora", "carregamento", "nf", "fornecedor", "cliente", "cidade", "uf", "peso", "volumes", "valor"];
 
-export function inboundPrintData(selected: string[], load: PrintLoad, notes: PrintNote[]) {
+const uniq = (values: (string | null | undefined)[]) => [...new Set(values.map((v) => (v ?? "").trim()).filter(Boolean))].join(" / ");
+const total = (values: (number | null | undefined)[]) => Math.round(values.reduce((a: number, v) => a + Number(v ?? 0), 0) * 1000) / 1000;
+
+/** One printed line for a group of notes: NF numbers together, totals summed. Report-only; the fiscal notes are untouched. */
+export function mergePrintNotes(notes: PrintNote[]): PrintNote {
+  if (notes.length === 1) return notes[0]!;
+  return {
+    numero: notes.map((n) => n.numero || "—").join(", "),
+    fornecedor: uniq(notes.map((n) => n.fornecedor)), cliente: uniq(notes.map((n) => n.cliente)),
+    cidade: uniq(notes.map((n) => n.cidade)), uf: uniq(notes.map((n) => n.uf)),
+    peso: total(notes.map((n) => n.peso)), volumes: total(notes.map((n) => n.volumes)), valor: total(notes.map((n) => n.valor)),
+  };
+}
+
+/** `groupKey` joins notes sharing a key into one printed line, in first-appearance order; without it every note prints alone. */
+export function inboundPrintData<N extends PrintNote>(selected: string[], load: PrintLoad, notes: N[], groupKey?: (n: N) => string) {
   const columns = INBOUND_PRINT_COLUMNS.filter((c) => selected.includes(c.key));
+  const groups = new Map<string, N[]>();
+  notes.forEach((n, i) => { const k = groupKey ? groupKey(n) : `i:${i}`; groups.set(k, [...(groups.get(k) ?? []), n]); });
+  const lines = [...groups.values()].map(mergePrintNotes);
+  const nf = columns.findIndex((c) => c.key === "nf");
   return {
     headers: columns.map((c) => c.label),
-    rows: notes.map((n) => columns.map((c) => c.value(load, n))),
+    rows: lines.map((n) => columns.map((c) => c.value(load, n))),
     right: columns.flatMap((c, i) => c.numeric ? [i] : []),
     widths: columnWidths(columns.map((c) => c.weight)),
+    /** index of the NF column, whose numbers shrink to stay on one line */
+    fit: nf >= 0 ? nf : undefined,
   };
 }
 /** Percent widths from relative weights; identical input always yields identical widths. */

@@ -19,4 +19,15 @@ describe("seleção de dados para impressão de cargas de entrada", () => {
     expect(inboundPrintData(["transporte", "nf"], load, [...notes, { numero: "250406" }]).rows)
       .toEqual([["53930043", "250405"], ["53930043", "250406"]]);
   });
+
+  it("agrupa notas do mesmo grupo em uma linha, somando peso, volumes e valor", () => {
+    const grouped = [
+      { numero: "1", cliente: "ATACADAO", peso: 10.5, volumes: 2, valor: 100, g: "a" },
+      { numero: "2", cliente: "ATACADAO", peso: 0.25, volumes: 3, valor: 50, g: "a" },
+      { numero: "3", cliente: "ASSAI", peso: 7, volumes: 1, valor: 20, g: "b" },
+    ];
+    const out = inboundPrintData(["nf", "cliente", "peso", "volumes"], load, grouped, (n) => n.g);
+    expect(out.rows).toEqual([["1, 2", "ATACADAO", "10,750", "5"], ["3", "ASSAI", "7,000", "1"]]);
+    expect(out.fit).toBe(0);
+  });
 });

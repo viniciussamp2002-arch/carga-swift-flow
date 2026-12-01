@@ -33,7 +33,7 @@ import { ReceivingOccurrenceDocuments } from "@/components/ReceivingOccurrenceDo
 import { useSearch, useNavigate } from "@tanstack/react-router";
 import { FilterTh } from "@/components/ColumnFilter";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
-import { esc, openReport, tableHtml } from "@/lib/print-report";
+import { esc, openReport, tableHtml, widenColumn } from "@/lib/print-report";
 import { Printer, Columns3 } from "lucide-react";
 import { inboundSuppliers, supplierCards } from "@/lib/inbound-supplier-cards";
 import { useClientAliases } from "@/hooks/useClientAliases";
@@ -110,16 +110,18 @@ function CargasEntradaPage() {
     if (!list.length || !printColumns.length) return;
     setPrinting(true);
     try {
-      const { data: ns, error } = await supabase.from("notas_fiscais").select("id,carga_entrada_id,numero,fornecedor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor").in("carga_entrada_id", list.map((c: any) => c.id)).order("numero");
+      const { data: ns, error } = await supabase.from("notas_fiscais").select("id,carga_entrada_id,grupo_importacao,numero,fornecedor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor").in("carga_entrada_id", list.map((c: any) => c.id)).order("numero");
       if (error) throw error;
       let body = ""; const all = new Map<string, any>();
       for (const c of list) {
         const notas = [...new Map((ns ?? []).filter((n) => n.carga_entrada_id === c.id).map((n) => [n.id, { ...n, cliente: alias(n.cliente, n.cnpj_destinatario) }])).values()];
         notas.forEach((n) => all.set(n.id, n));
         const t = sum(notas);
-        const printed = inboundPrintData(printColumns, c, notas);
+        // Notes imported together (same import group) print on one line, as in the grouped view.
+        const printed = inboundPrintData(printColumns, c, notas, (n) => importGroupKey(n));
+        const widths = printed.fit == null ? printed.widths : widenColumn(printed.widths, printed.fit, printed.rows.map((r) => String(r[printed.fit!] ?? "")));
         body += `<h2>Carga ${esc(c.numero_transporte || "—")} — ${esc(ENTRADA_STATUS_LABEL[c.status] ?? c.status)}${c.situacao !== "ativa" ? ` (${esc(LOAD_STATE_LABEL[c.situacao])})` : ""}</h2>`
-          + tableHtml(printed.headers, printed.rows, printed.right, printed.widths)
+          + tableHtml(printed.headers, printed.rows, printed.right, widths, printed.fit)
           + `<p><b>Subtotal: ${t.notas} NF | ${fmtNum(t.peso, 3)} kg | ${fmtNum(t.volumes)} volumes | ${fmtBRL(t.valor)}</b></p>`;
       }
       const g = sum([...all.values()]);

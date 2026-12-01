@@ -24,7 +24,7 @@ import { GerarCargaDialog } from "@/components/GerarCargaDialog";
 import { PlanejarButton } from "@/components/Planning";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { canAddNotesToOutboundLoad } from "@/lib/load-lifecycle";
-import { openReport, tableHtml } from "@/lib/print-report";
+import { openReport, tableHtml, widenColumn } from "@/lib/print-report";
 import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import { FilterTh } from "@/components/ColumnFilter";
@@ -151,9 +151,18 @@ function AgendamentosPage() {
   const pickNotas = (ids: string[], on: boolean) => { const s = new Set(marc); ids.forEach((i) => (on ? s.add(i) : s.delete(i))); setMarc(s); };
   function imprimir() {
     const list = marc.size ? visible.filter((r: any) => marc.has(r.nota.id)) : visible;
-    const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""} | Peso: ${fmtNum(list.reduce((a: number, r: any) => a + Number(r.nota.peso ?? 0), 0), 3)} kg | Volumes: ${fmtNum(list.reduce((a: number, r: any) => a + Number(r.nota.volumes ?? 0), 0))}`],
-      tableHtml(["Cliente", "Fornecedor", "Cidade", "Nota fiscal", "Data de agendamento", "Solicitado", "Peso", "Volumes", "Observação"],
-        list.map((r: any) => [clienteNome(r.nota), r.nota.fornecedor ?? "", colGet.cid!(r), r.nota.numero, colGet.data!(r) || "Sem data", colGet.solic!(r), fmtNum(r.nota.peso, 3), fmtNum(r.nota.volumes), r.observacoes ?? ""]), [6, 7]));
+    // The print follows the screen: grouped view prints one line per client + supplier + date, on a fixed column grid.
+    const lines: any[][] = groupSchedules(list).flatMap((g: any) => g.header ? [] : individual ? g.rows.map((r: any) => [r]) : [g.rows]);
+    const sum = (rs: any[], k: "peso" | "volumes") => rs.reduce((a: number, r: any) => a + Number(r.nota[k] ?? 0), 0);
+    const uniq = (vs: string[]) => [...new Set(vs.filter(Boolean))].join(" / ");
+    const rowsOut = lines.map((rs) => {
+      const st = triState(rs.map((r) => !!r.solicitado));
+      return [clienteNome(rs[0].nota), rs[0].nota.fornecedor ?? "", uniq(rs.map((r) => colGet.cid!(r))), rs.map((r) => r.nota.numero).join(", "), colGet.data!(rs[0]) || "Sem data",
+        st === true ? "Sim" : st === false ? "Não" : "Parcial", fmtNum(sum(rs, "peso"), 3), fmtNum(sum(rs, "volumes")), uniq(rs.map((r) => r.observacoes ?? ""))];
+    });
+    const widths = widenColumn([20, 16, 13, 8, 9, 7, 8, 6, 13], 3, rowsOut.map((r) => String(r[3])));
+    const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`} | Peso: ${fmtNum(sum(list, "peso"), 3)} kg | Volumes: ${fmtNum(sum(list, "volumes"))}`],
+      tableHtml(["Cliente", "Fornecedor", "Cidade", "Nota fiscal", "Data de agendamento", "Solicitado", "Peso", "Volumes", "Observação"], rowsOut, [6, 7], widths, 3));
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 
