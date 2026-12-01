@@ -18,13 +18,14 @@ import { useClientAliases } from "@/hooks/useClientAliases";
 import { returnsOptions } from "@/lib/returns-data";
 import { canAddNotesToOutboundLoad } from "@/lib/load-lifecycle";
 import { cityKey } from "@/lib/planning";
-import { finalizationIssues, returnIsPending, romaneioFinance, romaneioProgress, romaneioSituacao, ROMANEIO_STATUS_LABEL } from "@/lib/romaneio";
+import { RomaneioFormDialog } from "@/components/RomaneioEdit";
+import { canEditRomaneio, finalizationIssues, returnIsPending, romaneioFinance, romaneioProgress, romaneioSituacao, ROMANEIO_STATUS_LABEL } from "@/lib/romaneio";
 import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
 import { esc, openReport } from "@/lib/print-report";
 import { NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtKg, fmtNum } from "@/lib/format";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, PackagePlus, Calculator, Printer, RotateCcw, Upload, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ListChecks, PackagePlus, Calculator, Pencil, Printer, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 const NOTE = "id,numero,cliente,cnpj_destinatario,cnpj_emissor,fornecedor,cidade,uf,peso,volumes,valor,status,recebida,carga_id,planejamento_id,romaneio_id,origem,cargas:carga_id(numero,status,situacao),planejamento:planejamento_id(numero)";
@@ -88,7 +89,7 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
       return { ...r, notas, pedidos: data.pedidos.filter((p: any) => p.romaneio_id === r.id), situacao: romaneioSituacao(r.status, notas) };
     });
     const soltas = data.notas.filter((n) => !n.romaneio_id);
-    if (!finalizados && soltas.length) list.push({ id: LEGACY, numero: "Sem romaneio", data: null, status: "faturado", observacoes: "Notas faturadas antes da criação dos romaneios", notas: soltas, pedidos: [], situacao: "Faturamentos anteriores" } as any);
+    if (!finalizados && soltas.length) list.push({ id: LEGACY, numero: "Sem romaneio", data: null, status: "faturado", observacoes: "Notas faturadas que ainda não foram colocadas em um romaneio. Use Dividir em romaneios para separar.", notas: soltas, pedidos: [], situacao: "Faturamentos anteriores" } as any);
     return list;
   }, [data, finalizados]);
   const situacoes = [...new Set(linhas.map((l: any) => l.situacao))].sort();
@@ -150,7 +151,7 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
               </tr>
               {isOpen && <tr><td colSpan={14} className="!p-0"><RomaneioDetail romaneio={l} data={data!} prog={prog} alias={alias} onPrint={() => imprimir([l])} /></td></tr>}
             </Fragment>; })}
-          {!rows.length && <tr><td colSpan={14} className="text-center text-muted-foreground py-8">{isPending ? "Carregando…" : finalizados ? "Nenhum romaneio finalizado." : "Nenhum romaneio. Na área Pedidos, selecione os pedidos e use Gerar Romaneio."}</td></tr>}
+          {!rows.length && <tr><td colSpan={14} className="text-center text-muted-foreground py-8">{isPending ? "Carregando…" : finalizados ? "Nenhum romaneio finalizado." : "Nenhum romaneio. Use Novo romaneio, ou organize as notas faturadas na aba Faturamento."}</td></tr>}
         </tbody>
       </table>
     </div>
@@ -165,6 +166,13 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
   const qc = useQueryClient();
   const [devOpen, setDevOpen] = useState(false);
   const [verFin, setVerFin] = useState(false);
+  const [editar, setEditar] = useState(false);
+  const editavel = canWrite && romaneio.id !== LEGACY && canEditRomaneio(romaneio.status);
+  const excluir = useMutation({
+    mutationFn: async () => { const r = await supabase.rpc("romaneio_cancelar", { _id: romaneio.id }); if (r.error) throw new Error(r.error.message); },
+    onSuccess: () => { toast.success(`Romaneio ${romaneio.numero} excluído`); qc.invalidateQueries(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const notas: any[] = romaneio.notas;
   const devs = data.devolucoes.filter((x) => notas.some((n) => n.id === x.nota_origem_id));
   const fin = romaneioFinance(notas, data.financeiro.map((f: any) => ({ nota_fiscal_id: f.nota_fiscal_id, calculo: Array.isArray(f.calculo) ? f.calculo[0] ?? null : f.calculo })), devs);
@@ -181,8 +189,11 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
       <span>Aguardando aprovação: <b>{prog.aguardandoAprovacao}</b></span><span>Com ocorrências: <b>{prog.comOcorrencia}</b></span><span>Com devoluções: <b>{prog.comDevolucao}</b></span>
       <div className="ml-auto flex flex-wrap gap-2">
         <Button size="sm" variant="outline" className="h-8" onClick={onPrint}><Printer className="h-3.5 w-3.5 mr-1" />Imprimir relação</Button>
+        {editavel && <Button size="sm" variant="outline" className="h-8" onClick={() => setEditar(true)}><Pencil className="h-3.5 w-3.5 mr-1" />Editar romaneio</Button>}
+        {canWrite && (editavel || romaneio.id === LEGACY) && <Link to="/pedidos-rancheiro" search={{ area: "faturamento", rom: romaneio.id }}><Button size="sm" variant="outline" className="h-8"><ListChecks className="h-3.5 w-3.5 mr-1" />{romaneio.id === LEGACY ? "Dividir em romaneios" : "Organizar notas"}</Button></Link>}
+        {editavel && notas.length === 0 && <Button size="sm" variant="outline" className="h-8 text-destructive" disabled={excluir.isPending} onClick={() => { if (window.confirm(`Excluir o romaneio ${romaneio.numero}? Ele está sem notas.`)) excluir.mutate(); }}><Trash2 className="h-3.5 w-3.5 mr-1" />Excluir romaneio</Button>}
         {canWrite && romaneio.id !== LEGACY && <Button size="sm" variant="outline" className="h-8" onClick={() => setDevOpen(true)}><RotateCcw className="h-3.5 w-3.5 mr-1" />Registrar Devolução</Button>}
-        {canWrite && romaneio.status === "faturado" && romaneio.id !== LEGACY && <Button size="sm" className="h-8" disabled={finalizar.isPending || issues.bloqueios.length > 0} title={issues.bloqueios.join(" • ") || undefined}
+        {canWrite && romaneio.status === "faturado" && romaneio.id !== LEGACY && <Button size="sm" className="h-8" disabled={finalizar.isPending || issues.bloqueios.length > 0 || notas.length === 0} title={issues.bloqueios.join(" • ") || (notas.length ? undefined : "Romaneio sem notas")}
           onClick={() => { if (window.confirm(`Finalizar o romaneio ${romaneio.numero}?${issues.avisos.length ? `\n\nAtenção:\n- ${issues.avisos.join("\n- ")}` : ""}\n\nA cobrança não precisa estar paga. O romaneio vai para Finalizados com toda a composição preservada.`)) finalizar.mutate(); }}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Finalizar Romaneio</Button>}
       </div>
     </div>
@@ -212,6 +223,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
       <p className="mt-1 text-[11px] text-muted-foreground">Soma dos fretes calculados nota a nota pela regra do fornecedor. Não é uma cobrança adicional: a cobrança continua sendo a das notas no Financeiro.</p>
     </div>}
     {devOpen && <DevolucaoRomaneioDialog romaneio={romaneio} devs={devs} alias={alias} onClose={() => setDevOpen(false)} />}
+    {editar && <RomaneioFormDialog romaneio={romaneio} onClose={() => setEditar(false)} />}
   </div>;
 }
 

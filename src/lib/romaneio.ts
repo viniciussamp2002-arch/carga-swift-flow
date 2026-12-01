@@ -74,3 +74,25 @@ export function finalizationIssues(p: ReturnType<typeof romaneioProgress>, retur
   if (fretePendente) avisos.push(`${fretePendente} nota(s) com cálculo de frete pendente`);
   return { bloqueios, avisos };
 }
+
+/** A billed romaneio stays editable (number, date, notes) until it is finalized; drafts are edited in the preparation dialog. */
+export const canEditRomaneio = (status: string) => status === "faturado";
+
+/**
+ * Why a set of billed notes cannot be moved to `destino` (null = "sem romaneio"). Empty list = allowed.
+ * Mirrors `romaneio_mover_notas`: only the romaneio link changes, never the note, its delivery or its freight.
+ */
+export function moveBlockers(notes: { numero: string; romaneio_id?: string | null }[], romaneios: { id: string; numero: string; status: string }[], destino: string | null): string[] {
+  const byId = new Map(romaneios.map((r) => [r.id, r]));
+  const out: string[] = [];
+  if (!notes.length) out.push("Selecione ao menos uma nota");
+  if (destino !== null) {
+    const d = byId.get(destino);
+    if (!d) out.push("Romaneio de destino não encontrado");
+    else if (d.status !== "faturado") out.push(`O romaneio ${d.numero} não aceita notas (${ROMANEIO_STATUS_LABEL[d.status] ?? d.status})`);
+  }
+  const travados = new Set(notes.filter((n) => n.romaneio_id && n.romaneio_id !== destino && byId.get(n.romaneio_id)?.status === "finalizado").map((n) => byId.get(n.romaneio_id!)!.numero));
+  for (const num of travados) out.push(`O romaneio ${num} já foi finalizado: as notas dele não podem ser movidas`);
+  if (notes.length && notes.every((n) => (n.romaneio_id ?? null) === destino)) out.push(destino === null ? "As notas selecionadas já estão sem romaneio" : "As notas selecionadas já estão nesse romaneio");
+  return out;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finalizationIssues, romaneioFinance, romaneioProgress, romaneioSituacao, type RomaneioNote } from "./romaneio";
+import { canEditRomaneio, finalizationIssues, moveBlockers, romaneioFinance, romaneioProgress, romaneioSituacao, type RomaneioNote } from "./romaneio";
 
 const nota = (id: string, status: string, extra: Partial<RomaneioNote> = {}): RomaneioNote => ({ id, numero: id, status, recebida: true, peso: 1000, volumes: 10, ...extra });
 const dev = (id: string, nota: string, peso: number | null, documental = "tratada") => ({ id, controle: 1, nota_origem_id: nota, peso_devolvido: peso, documental });
@@ -42,5 +42,19 @@ describe("romaneio do Rancheiro", () => {
     });
     const ok = romaneioProgress([nota("1", "entregue")], new Set(), new Set(), []);
     expect(finalizationIssues(ok, [dev("a", "1", 200)], 0).bloqueios).toEqual([]);
+  });
+  it("romaneio faturado pode ser editado e dividido; finalizado fica travado", () => {
+    const roms = [{ id: "a", numero: "100", status: "faturado" }, { id: "b", numero: "200", status: "faturado" }, { id: "f", numero: "300", status: "finalizado" }, { id: "p", numero: "400", status: "preparacao" }];
+    expect(canEditRomaneio("faturado")).toBe(true);
+    expect(canEditRomaneio("finalizado")).toBe(false);
+    // notas sem romaneio podem ser divididas em vários romaneios, sem XML
+    expect(moveBlockers([{ numero: "1", romaneio_id: null }, { numero: "2", romaneio_id: null }], roms, "a")).toEqual([]);
+    expect(moveBlockers([{ numero: "3", romaneio_id: "a" }], roms, "b")).toEqual([]);
+    expect(moveBlockers([{ numero: "3", romaneio_id: "a" }], roms, null)).toEqual([]);
+    expect(moveBlockers([{ numero: "4", romaneio_id: "f" }], roms, "a")).toEqual(["O romaneio 300 já foi finalizado: as notas dele não podem ser movidas"]);
+    expect(moveBlockers([{ numero: "1", romaneio_id: null }], roms, "f")).toEqual(["O romaneio 300 não aceita notas (Finalizado)"]);
+    expect(moveBlockers([{ numero: "1", romaneio_id: null }], roms, "p")).toEqual(["O romaneio 400 não aceita notas (Em preparação)"]);
+    expect(moveBlockers([{ numero: "3", romaneio_id: "a" }], roms, "a")).toEqual(["As notas selecionadas já estão nesse romaneio"]);
+    expect(moveBlockers([], roms, "a")).toEqual(["Selecione ao menos uma nota"]);
   });
 });

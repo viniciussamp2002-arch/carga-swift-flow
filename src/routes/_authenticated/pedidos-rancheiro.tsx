@@ -23,25 +23,37 @@ import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
 import { openReport, tableHtml } from "@/lib/print-report";
 import { RomaneioPrepDialog, RomaneiosArea } from "@/components/Romaneios";
+import { FaturamentoArea } from "@/components/RancheiroFaturamento";
+import { RomaneioFormDialog } from "@/components/RomaneioEdit";
 
 export const Route = createFileRoute("/_authenticated/pedidos-rancheiro")({
   head: () => pageHead("Rancheiro", "Pedidos, romaneios e finalização da operação do Rancheiro"),
-  validateSearch: (s: Record<string, unknown>): { area?: Area } => (AREAS.some((a) => a.key === s["area"]) ? { area: s["area"] as Area } : {}),
+  validateSearch: (s: Record<string, unknown>): { area?: Area; rom?: string } => ({
+    ...(AREAS.some((a) => a.key === s["area"]) ? { area: s["area"] as Area } : {}),
+    ...(typeof s["rom"] === "string" && s["rom"] ? { rom: s["rom"] } : {}),
+  }),
   component: RancheiroPage,
 });
 
 const FORNECEDOR = "RANCHEIRO";
-type Area = "pedidos" | "romaneios" | "finalizados";
-const AREAS: { key: Area; label: string }[] = [{ key: "pedidos", label: "Pedidos" }, { key: "romaneios", label: "Romaneios" }, { key: "finalizados", label: "Finalizados" }];
+type Area = "pedidos" | "faturamento" | "romaneios" | "finalizados";
+const AREAS: { key: Area; label: string }[] = [{ key: "pedidos", label: "Pedidos" }, { key: "faturamento", label: "Faturamento" }, { key: "romaneios", label: "Romaneios" }, { key: "finalizados", label: "Finalizados" }];
 
 function RancheiroPage() {
-  const { area = "pedidos" } = Route.useSearch();
+  const { area = "pedidos", rom = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { canWrite } = useAuth();
+  const [novo, setNovo] = useState(false);
   return <div>
     <DepositoTabs />
     <div role="tablist" className="mb-3 flex gap-1">{AREAS.map((a) => <Button key={a.key} role="tab" aria-selected={area === a.key} size="sm" className="h-8" variant={area === a.key ? "default" : "outline"} onClick={() => navigate({ to: ".", search: { area: a.key } })}>{a.label}</Button>)}</div>
-    {area === "pedidos" ? <PedidosPage /> : <>
-      <PageHeader title={area === "romaneios" ? "Rancheiro — Romaneios" : "Rancheiro — Finalizados"} subtitle={area === "romaneios" ? "Romaneios em preparação, faturados, planejados, montados ou em rota. Clique na linha para ver as notas." : "Histórico dos romaneios com a operação concluída"} />
+    {area === "pedidos" ? <PedidosPage /> : area === "faturamento" ? <>
+      <PageHeader title="Rancheiro — Faturamento" subtitle="Todas as notas faturadas do Rancheiro. Selecione as notas para criar um romaneio, mover para outro ou tirar do romaneio." />
+      <FaturamentoArea rom={rom} onRom={(v) => navigate({ to: ".", search: v ? { area: "faturamento", rom: v } : { area: "faturamento" } })} />
+    </> : <>
+      <PageHeader title={area === "romaneios" ? "Rancheiro — Romaneios" : "Rancheiro — Finalizados"} subtitle={area === "romaneios" ? "Romaneios em preparação, faturados, planejados, montados ou em rota. Clique na linha para ver as notas." : "Histórico dos romaneios com a operação concluída"}
+        actions={area === "romaneios" && canWrite ? <Button size="sm" className="h-9" onClick={() => setNovo(true)}><Plus className="h-4 w-4 mr-1" />Novo romaneio</Button> : undefined} />
+      {novo && <RomaneioFormDialog onClose={() => setNovo(false)} />}
       <RomaneiosArea key={area} finalizados={area === "finalizados"} />
     </>}
   </div>;

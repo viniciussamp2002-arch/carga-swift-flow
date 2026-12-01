@@ -2949,7 +2949,19 @@ export type Database = {
         Args: { _data_fisica: string; _disponivel: boolean; _id: string }
         Returns: Json
       }
+      romaneio_criar: {
+        Args: { _dados: Json; _notas: string[] }
+        Returns: string
+      }
+      romaneio_editar: {
+        Args: { _dados: Json; _id: string }
+        Returns: undefined
+      }
       romaneio_finalizar: { Args: { _id: string }; Returns: undefined }
+      romaneio_mover_notas: {
+        Args: { _destino: string; _notas: string[] }
+        Returns: number
+      }
       romaneio_salvar: {
         Args: { _dados: Json; _id: string; _pedidos: string[] }
         Returns: string

@@ -18,6 +18,7 @@ import { ReceivingHistory } from "@/components/ReceivingDocuments";
 import { EditarCargaButton, RemoverNotaCargaButton } from "@/components/OutboundLoadActions";
 import { ColocarEmRotaButton, FinanceiroCarga, MapaEditor, RegistroMapa } from "@/components/LoadAssembly";
 import { NotaLink } from "@/components/Consulta";
+import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { PackagePlus } from "lucide-react";
 
@@ -92,6 +93,7 @@ function CargaDetail() {
                   <Link to="/entregas" search={{ carga: id }}>
                     <Button size="sm" variant="outline" className="h-7 text-xs">Entregas</Button>
                   </Link>
+                  <BaixaEntregaButton nota={{ ...n, cargas: carga }} />
                   <RemoverNotaCargaButton carga={carga} nota={n} />
                 </div></td>
               </tr>

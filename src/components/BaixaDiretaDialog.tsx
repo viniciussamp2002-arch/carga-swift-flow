@@ -8,6 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { CheckCircle2 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { canOfficeDeliverNote } from "@/lib/load-lifecycle";
 
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza" }).format(new Date());
 
@@ -102,4 +105,15 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Office delivery button for a single note row (e.g. inside a dispatched load): same dialog and RPC as everywhere else. Hidden while the note cannot be delivered. */
+export function BaixaEntregaButton({ nota }: { nota: any }) {
+  const { canWrite, user } = useAuth();
+  const [open, setOpen] = useState(false);
+  if (!canWrite || !user || !nota || !canOfficeDeliverNote(nota)) return null;
+  return <>
+    <Button size="sm" variant="outline" className="h-7 text-xs" aria-label={`Dar baixa de entrega da NF ${nota.numero}`} onClick={() => setOpen(true)}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Dar baixa</Button>
+    {open && <BaixaDiretaDialog nota={nota} open userId={user.id} onClose={() => setOpen(false)} />}
+  </>;
 }

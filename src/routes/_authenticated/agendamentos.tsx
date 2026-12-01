@@ -19,11 +19,12 @@ import { AG_STATUS_LABEL, REC_CLIENTE_LABEL } from "@/lib/agenda";
 import { NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtDateTime, fmtNum } from "@/lib/format";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { Search, Send, FileDown, Undo2, Redo2, History, PackagePlus, Calculator, Printer, X } from "lucide-react";
+import { Search, Send, FileDown, Undo2, Redo2, History, PackagePlus, Calculator, Printer, X, CheckCircle2 } from "lucide-react";
 import { GerarCargaDialog } from "@/components/GerarCargaDialog";
 import { PlanejarButton } from "@/components/Planning";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
-import { canAddNotesToOutboundLoad } from "@/lib/load-lifecycle";
+import { canAddNotesToOutboundLoad, canOfficeDeliverNote } from "@/lib/load-lifecycle";
+import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
 import { openReport, tableHtml, widenColumn } from "@/lib/print-report";
 import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
@@ -44,6 +45,7 @@ function AgendamentosPage() {
   const [individual, setIndividual] = useState(false);
   const [openCarga, setOpenCarga] = useState(false);
   const [freteOpen, setFreteOpen] = useState(false);
+  const [baixaNota, setBaixaNota] = useState<any>(null);
   const qc = useQueryClient();
   const [filtro, setFiltro] = useState("todos");
   const [busca, setBusca] = useState("");
@@ -217,10 +219,14 @@ function AgendamentosPage() {
         <div className="ml-auto flex flex-wrap gap-2">
           {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" />Consultar frete</Button>}
           {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis, sem carga e fora de planejamento" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
-            <PlanejarButton notas={selNotas} onDone={() => setMarc(new Set())} /></>}
+            <PlanejarButton notas={selNotas} onDone={() => setMarc(new Set())} />
+            <Button size="sm" variant="outline" className="h-8" disabled={selNotas.length !== 1 || !canOfficeDeliverNote(selNotas[0])}
+              title={selNotas.length !== 1 ? "Selecione uma nota por vez para dar baixa" : !canOfficeDeliverNote(selNotas[0]) ? (selNotas[0].status === "entregue" ? "Nota já entregue" : "Nota em carga que ainda não saiu: coloque a carga em rota ou retire a nota da carga") : undefined}
+              onClick={() => setBaixaNota(selNotas[0])}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Dar baixa de entrega</Button></>}
           <Button size="sm" variant="ghost" className="h-8" onClick={() => setMarc(new Set())}><X className="h-3.5 w-3.5 mr-1" />Limpar</Button>
         </div>
       </div>}
+      {baixaNota && user && <BaixaDiretaDialog nota={baixaNota} open userId={user.id} onClose={() => { setBaixaNota(null); setMarc(new Set()); }} />}
       <ConsultaFreteDialog open={freteOpen} onOpenChange={setFreteOpen} notes={selNotas} title="Consulta de Frete — Agendamentos" />
       <GerarCargaDialog open={openCarga} onOpenChange={(o) => { setOpenCarga(o); if (!o) setMarc(new Set()); }} notaIds={[...marc]} />
       <div className="bg-card border rounded-md max-h-[calc(100vh-280px)] overflow-auto">

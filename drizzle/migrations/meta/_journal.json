@@ -400,6 +400,13 @@
       "when": 1796140838387,
       "tag": "0056_romaneio_xml_agrupado_por_cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796150876955,
+      "tag": "0057_romaneios_editaveis_sem_xml",
+      "breakpoints": true
     }
   ]
 }
