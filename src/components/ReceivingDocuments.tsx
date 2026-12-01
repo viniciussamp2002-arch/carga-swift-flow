@@ -243,7 +243,7 @@ function ReceivingForm({
       const r = await supabase
         .from("checklists_recebimento")
         .upsert(
-          { carga_entrada_id: load.id, dados: data as unknown as Json },
+          { carga_entrada_id: load.id, dados: data as unknown as NonNullable<Json> },
           { onConflict: "carga_entrada_id" },
         )
         .select()
@@ -339,7 +339,7 @@ function ReceivingForm({
               id,
               carga_entrada_id: load.id,
               tipo: "recibo",
-              dados: data as unknown as Json,
+              dados: data as unknown as NonNullable<Json>,
             })
             .select()
             .single();

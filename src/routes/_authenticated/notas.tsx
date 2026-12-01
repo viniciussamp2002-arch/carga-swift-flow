@@ -32,6 +32,11 @@ import { canAddNotesToOutboundLoad, canOfficeDeliverNote, notesRemovableFromOutb
 import { FilterPopover } from "@/components/ColumnFilter";
 import { useAuth } from "@/hooks/useAuth";
 import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
+import { GerarCargaDialog } from "@/components/GerarCargaDialog";
+import { PlanejarButton } from "@/components/Planning";
+import { noteArea } from "@/lib/operational-area";
+import { useRancheiroCnpjs } from "@/hooks/useRancheiroCnpjs";
+import { Link } from "@tanstack/react-router";
 import { RotaEntregaDialog } from "@/components/RotaEntregaDialog";
 import { toast } from "sonner";
 import { classificarPrazo, hojeTeresina, permanencia, PRAZO_CLASS, PRAZO_LABEL, type Prazo } from "@/lib/deadline-rules";
@@ -85,6 +90,8 @@ const COLS: ColDef[] = [
         {diverge && <AlertTriangle aria-label="Previsão depois do agendamento confirmado" className="inline h-3 w-3 ml-1 text-destructive" />}</span>; } },
   { key: "status", label: "Status", width: 110, get: (n) => NOTA_STATUS_LABEL[n.status] ?? n.status, options: true, render: (n) => <StatusBadge className={NOTA_STATUS_COLOR[n.status]}>{NOTA_STATUS_LABEL[n.status]}</StatusBadge> },
   { key: "carga", label: "Carga", width: 100, options: true, get: (n) => n.cargas?.numero ? `#${n.cargas.numero}` : "", render: (n) => n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—" },
+  { key: "planejamento", label: "Planejamento", width: 120, options: true, get: (n) => n.planejamento?.numero ? `Plan. ${n.planejamento.numero}` : "",
+    render: (n) => n.planejamento?.numero ? <Link to="/cargas" search={{ aba: "planejamentos", p: n.planejamento_id }} className="underline decoration-dotted underline-offset-2 hover:text-primary" title="Nota reservada neste planejamento">Plan. {n.planejamento.numero}</Link> : "—" },
   { key: "agendamento", label: "Agendamento", width: 150, options: true,
     get: (n) => { const a = Array.isArray(n.agendamentos) ? n.agendamentos[0] : n.agendamentos;
       return a ? `${AG_STATUS_LABEL[a.status]}${a.data_agendada ? " " + a.data_agendada.split("-").reverse().join("/") : ""}` : n.agendamento ? "Sim" : "Não"; },
@@ -107,7 +114,7 @@ function NotasPage() {
   displayClient = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const { q } = Route.useSearch() ?? {};
   const qc = useQueryClient();
-  const [modoXml, setModoXml] = useState<"individual" | "agrupada">("individual");
+  const [modoXml, setModoXml] = useState<"individual" | "agrupada">("agrupada");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [importando, setImportando] = useState(false);
   const [resultadoXml, setResultadoXml] = useState<{ importadas: number; erros: string[] } | null>(null);
@@ -152,6 +159,7 @@ function NotasPage() {
         };
         place("transporte", "data_chegada");
         place("carga", "status");
+        place("planejamento", "carga");
         setView({ order, hidden: v.hidden ?? [], widths: v.widths ?? {} });
       }
     } catch { /* ignore */ }
@@ -167,7 +175,7 @@ function NotasPage() {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await supabase
           .from("notas_fiscais")
-          .select("*, cargas:carga_id(numero, status, situacao, motoristas:motorista_id(nome)), agendamentos(status, data_agendada), entrada:carga_entrada_id(transportadora, numero_transporte)")
+          .select("*, cargas:carga_id(numero, status, situacao, motoristas:motorista_id(nome)), agendamentos(status, data_agendada), entrada:carga_entrada_id(transportadora, numero_transporte), planejamento:planejamento_id(numero)")
           .eq("recebida", true)
           .neq("status", "entregue")
           .order("created_at", { ascending: false })
@@ -180,7 +188,10 @@ function NotasPage() {
     },
   });
 
-  const notas = useMemo(() => fiscalNotes.map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)) })), [fiscalNotes, occurrenceMap]);
+  const rancheiro = useRancheiroCnpjs();
+  /** Depósito shows general suppliers only; Rancheiro and scheduling clients are handled in their own tabs (same records, no copies). */
+  const notas = useMemo(() => fiscalNotes.filter((n) => noteArea(n, rancheiro) === "deposito").map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro]);
+  const foraDoDeposito = fiscalNotes.length - notas.length;
 
   const cellValue = (n: any, k: string) => String(COL_MAP[k]?.get(n) ?? "").trim() || EMPTY_VALUE;
   const matchesColumnFilter = (n: any, k: string, vals: string[]) => {
@@ -532,7 +543,7 @@ function NotasPage() {
       <DepositoTabs />
       <PageHeader
         title="Notas Fiscais / Depósito"
-        subtitle={`${fmtNum(filtered.length)} de ${fmtNum(notas.length)} notas`}
+        subtitle={`${fmtNum(filtered.length)} de ${fmtNum(notas.length)} notas${foraDoDeposito ? ` • ${fmtNum(foraDoDeposito)} tratada(s) em Agendamentos ou Rancheiro` : ""}`}
         actions={
           <>
             {canWrite && (
@@ -580,8 +591,7 @@ function NotasPage() {
         </DialogContent>
       </Dialog>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={modoXml === "individual" ? "default" : "outline"} onClick={() => setModoXml("individual")}>Individual</Button>
-        <Button size="sm" variant={modoXml === "agrupada" ? "default" : "outline"} onClick={() => setModoXml("agrupada")}>Agrupada</Button>
+        <Button size="sm" variant="outline" className="h-9" onClick={() => { setModoXml(modoXml === "agrupada" ? "individual" : "agrupada"); setPage(0); }}>{modoXml === "agrupada" ? "Visualizar Individual" : "Visualizar Agrupado"}</Button>
         <div className="flex items-center gap-2 border rounded-md px-2 h-9 bg-card flex-1 min-w-[220px] max-w-md">
           <Search className="h-4 w-4 text-muted-foreground" />
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar em todas as colunas..." className="bg-transparent outline-none text-sm flex-1" />
@@ -597,7 +607,7 @@ function NotasPage() {
               <DropdownMenuItem disabled={selectedNotes.length !== 1 || !canOfficeDeliverNote(selectedNotes[0])} title={selectedNotes.length === 1 && !canOfficeDeliverNote(selectedNotes[0]) ? "Nota em carga que ainda não saiu: coloque a carga em rota ou retire a nota da carga" : undefined} onClick={() => setBaixaNota(selectedNotes[0])}><CheckCircle2 className="h-4 w-4 mr-2" />Dar baixa de entrega</DropdownMenuItem>
               <DropdownMenuItem disabled={selected.size === 0} onClick={() => setRotaOpen(true)}><Truck className="h-4 w-4 mr-2" />Adicionar à rota de entrega</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!podeMontarCarga} title={podeMontarCarga ? "Criar uma nova carga ou adicionar a uma carga em aberto" : "Selecione apenas notas disponíveis e sem carga"} onClick={() => setOpenCarga(true)}><PackagePlus className="h-4 w-4 mr-2" />Montar carga</DropdownMenuItem>
+              <DropdownMenuItem disabled={!podeMontarCarga} title={podeMontarCarga ? "Criar uma nova carga ou adicionar a uma carga em aberto" : "Selecione apenas notas disponíveis, sem carga e fora de planejamento"} onClick={() => setOpenCarga(true)}><PackagePlus className="h-4 w-4 mr-2" />Montar carga</DropdownMenuItem>
               <DropdownMenuItem disabled={notasEmCargaAberta.length === 0} title={notasEmCargaAberta.length ? "Devolver as notas selecionadas ao Depósito" : "Selecione notas de uma carga em separação ou carregamento"} onClick={() => setOpenRetirar(true)}><PackageX className="h-4 w-4 mr-2" />Retirar da carga</DropdownMenuItem>
             </>}
           </DropdownMenuContent>
@@ -665,9 +675,10 @@ function NotasPage() {
             {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" /> Consultar frete</Button>}
             {canWrite && <>
               <Button size="sm" className="h-8" disabled={!podeMontarCarga}
-                title="Somente notas disponíveis e sem carga" onClick={() => setOpenCarga(true)}>
+                title="Somente notas disponíveis, sem carga e fora de planejamento" onClick={() => setOpenCarga(true)}>
                 <PackagePlus className="h-3.5 w-3.5 mr-1" /> Adicionar à carga
               </Button>
+              <PlanejarButton notas={selectedNotes} onDone={() => setSelected(new Set())} />
               <Button size="sm" variant="outline" className="h-8" onClick={() => { setBulkDate(""); setOpenBulkDate(true); }}><CalendarCog className="h-3.5 w-3.5 mr-1" /> Editar data</Button>
               <Button size="sm" variant="destructive" className="h-8" onClick={() => setOpenBulkDelete(true)}><Trash2 className="h-3.5 w-3.5 mr-1" /> Excluir</Button>
             </>}
@@ -824,112 +835,6 @@ function Field({ label, children, className = "" }: { label: string; children: R
       <Label className="text-[11px]">{label}</Label>
       {children}
     </div>
-  );
-}
-
-function GerarCargaDialog({
-  open, onOpenChange, notaIds,
-}: { open: boolean; onOpenChange: (o: boolean) => void; notaIds: string[] }) {
-  const qc = useQueryClient();
-  const [motorista, setMotorista] = useState("");
-  const [veiculo, setVeiculo] = useState("");
-  const [data, setData] = useState("");
-  const [obs, setObs] = useState("");
-  const [existente, setExistente] = useState("__nova__");
-  const { data: cargasAbertas = [] } = useQuery({
-    queryKey: ["cargas-abertas"],
-    queryFn: async () => (await supabase.from("cargas").select("id,numero,status,notas_fiscais(count)").eq("situacao", "ativa").in("status", ["separacao", "carregamento"]).order("numero")).data ?? [],
-    enabled: open,
-  });
-
-  const { data: motoristas = [] } = useQuery({
-    queryKey: ["motoristas-disp"],
-    queryFn: async () => (await supabase.from("motoristas").select("id,nome").eq("situacao", "disponivel")).data ?? [],
-    enabled: open,
-  });
-  const { data: veiculos = [] } = useQuery({
-    queryKey: ["veiculos-disp"],
-    queryFn: async () => (await supabase.from("veiculos").select("id,placa,modelo").eq("situacao", "disponivel")).data ?? [],
-    enabled: open,
-  });
-
-  const mut = useMutation({
-    mutationFn: async () => {
-      let carga: any;
-      if (existente !== "__nova__") {
-        carga = cargasAbertas.find((c: any) => c.id === existente);
-      } else {
-        const r = await supabase.from("cargas").insert({
-          motorista_id: motorista || null, veiculo_id: veiculo || null,
-          data_prevista_saida: data || null, observacoes: obs, status: "separacao",
-        }).select().single();
-        if (r.error) throw r.error;
-        carga = r.data;
-      }
-      // só vincula notas ainda livres (impede nota em duas cargas ativas)
-      const upd = await supabase.from("notas_fiscais").update({
-        carga_id: carga.id, status: "separacao",
-      }).in("id", notaIds).is("carga_id", null).select("id");
-      if (upd.error) throw upd.error;
-      if ((upd.data?.length ?? 0) < notaIds.length) toast.warning(`${notaIds.length - (upd.data?.length ?? 0)} nota(s) já estavam em outra carga e foram ignoradas`);
-      await supabase.from("historico").insert(notaIds.map((nid) => ({
-        entidade: "nota", entidade_id: nid, acao: "vinculo_carga",
-        descricao: `Nota vinculada à carga #${carga.numero}`,
-      })));
-      await supabase.from("historico").insert({
-        entidade: "carga", entidade_id: carga.id, acao: "criada",
-        descricao: existente !== "__nova__" ? `${notaIds.length} nota(s) adicionada(s) à carga #${carga.numero}` : `Carga #${carga.numero} criada com ${notaIds.length} nota(s)`,
-      });
-      return carga;
-    },
-    onSuccess: (c: any) => {
-      toast.success(existente !== "__nova__" ? `Notas adicionadas à carga #${c.numero}` : `Carga #${c.numero} criada!`); setExistente("__nova__");
-      qc.invalidateQueries();
-      onOpenChange(false);
-      setMotorista(""); setVeiculo(""); setData(""); setObs("");
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Adicionar à carga ({notaIds.length} nota(s))</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <Field label="Carga">
-            <Select value={existente} onValueChange={setExistente}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__nova__">Nova carga</SelectItem>
-                {cargasAbertas.map((c: any) => <SelectItem key={c.id} value={c.id}>
-                  Carga #{String(c.numero).padStart(2, "0")} · {c.status === "separacao" ? "em separação" : "em carregamento"} · {c.notas_fiscais?.[0]?.count ?? 0} nota(s)
-                </SelectItem>)}
-              </SelectContent>
-            </Select>
-          </Field>
-          {existente === "__nova__" && <>
-          <Field label="Motorista">
-            <Select value={motorista} onValueChange={setMotorista}>
-              <SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger>
-              <SelectContent>{motoristas.map((m: any) => <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>)}</SelectContent>
-            </Select>
-          </Field>
-          <Field label="Veículo">
-            <Select value={veiculo} onValueChange={setVeiculo}>
-              <SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger>
-              <SelectContent>{veiculos.map((v: any) => <SelectItem key={v.id} value={v.id}>{v.placa} • {v.modelo}</SelectItem>)}</SelectContent>
-            </Select>
-          </Field>
-          <Field label="Data prevista"><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></Field>
-          <Field label="Observações"><Textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={2} /></Field>
-          </>}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={() => mut.mutate()} disabled={mut.isPending}>{existente === "__nova__" ? "Criar carga" : "Adicionar"}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

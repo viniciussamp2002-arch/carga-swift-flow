@@ -25,11 +25,12 @@ export function canUndoOutboundLoad(load: { status: string; situacao: string }) 
 export interface NotaComCarga {
   status: string;
   carga_id?: string | null;
+  planejamento_id?: string | null;
   cargas?: { status: string; situacao: string } | null;
 }
-/** Só entram em uma carga notas livres do Depósito: disponíveis e sem vínculo com outra carga. */
+/** Só entram em uma carga notas livres: disponíveis, sem vínculo com outra carga e sem reserva em planejamento. */
 export function canAddNotesToOutboundLoad(notes: NotaComCarga[]) {
-  return notes.length > 0 && notes.every((n) => n.status === "disponivel" && !n.carga_id);
+  return notes.length > 0 && notes.every((n) => n.status === "disponivel" && !n.carga_id && !n.planejamento_id);
 }
 /** Notas que podem voltar ao Depósito: as de uma carga ativa ainda em separação ou carregamento. */
 export function notesRemovableFromOutboundLoad(notes: NotaComCarga[]) {

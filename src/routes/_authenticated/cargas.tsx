@@ -13,9 +13,15 @@ import { useState } from "react";
 import { LoadLifecycleActions, LoadStateFilter } from "@/components/LoadLifecycle";
 import { LOAD_STATE_LABEL } from "@/lib/load-lifecycle";
 import { EditarCargaButton } from "@/components/OutboundLoadActions";
+import { PlanningBoard } from "@/components/PlanningBoard";
+import { usePlanejamentos } from "@/components/Planning";
 
 export const Route = createFileRoute("/_authenticated/cargas")({
-  head: () => pageHead("Montagem de Cargas", "Organização de notas para expedição e entrega."), component: CargasPage });
+  head: () => pageHead("Montagem de Cargas", "Organização de notas para expedição e entrega."), component: CargasPage,
+  validateSearch: (s: Record<string, unknown>): { aba?: "planejamentos" | "montadas"; p?: string } => ({
+    ...(s["aba"] === "planejamentos" || s["aba"] === "montadas" ? { aba: s["aba"] } : {}),
+    ...(typeof s["p"] === "string" && s["p"] ? { p: s["p"] } : {}),
+  }) });
 
 const STATUS_COLOR: Record<string, string> = {
   separacao: "bg-warning/15 text-warning-foreground border-warning/40",
@@ -29,6 +35,9 @@ function CargasPage() {
   const { canWrite } = useAuth();
   const qc = useQueryClient();
   const [stateF, setStateF] = useState("ativa");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: planos = [] } = usePlanejamentos(!nested);
   const { data: cargas = [] } = useQuery({
     queryKey: ["cargas"],
     queryFn: async () => {
@@ -66,9 +75,16 @@ function CargasPage() {
 
   if (nested) return <Outlet />;
   const rows = cargas.filter(c => stateF === "todas" || c.situacao === stateF);
+  const aba = search.aba ?? (planos.length ? "planejamentos" : "montadas");
+  const tab = (k: "planejamentos" | "montadas", label: string) => <button type="button" role="tab" aria-selected={aba === k}
+    className={`px-3 py-2 text-sm font-semibold whitespace-nowrap border-b-2 ${aba === k ? "border-brand-accent text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+    onClick={() => navigate({ to: ".", search: { aba: k } })}>{label}</button>;
   return (
     <div>
-      <PageHeader title="Cargas" subtitle={`${rows.length} carga(s)`} actions={<LoadStateFilter value={stateF} onChange={setStateF} />} />
+      <PageHeader title="Montagem de Cargas" subtitle={aba === "planejamentos" ? `${planos.length} planejamento(s) ativo(s) • organização preliminar, sem carga oficial` : `${rows.length} carga(s)`}
+        actions={aba === "montadas" ? <LoadStateFilter value={stateF} onChange={setStateF} /> : undefined} />
+      <div role="tablist" className="mb-3 flex gap-1 border-b">{tab("planejamentos", `Planejamentos (${planos.length})`)}{tab("montadas", "Cargas Montadas")}</div>
+      {aba === "planejamentos" ? <PlanningBoard focus={search.p} /> :
       <div className="bg-card border rounded-md overflow-hidden">
         <div className="max-h-[calc(100vh-180px)] overflow-auto">
           <table className="table-erp">
@@ -126,7 +142,7 @@ function CargasPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

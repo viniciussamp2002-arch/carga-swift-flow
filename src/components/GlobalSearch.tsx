@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Link } from "@tanstack/react-router";
 import { NOTA_STATUS_LABEL } from "@/lib/format";
+import { openConsulta } from "@/lib/consulta-store";
 
 interface Hit {
   id: string; numero: string; cliente: string; cidade: string; status: string;
@@ -54,11 +54,11 @@ export function GlobalSearch() {
       {open && hits.length > 0 && (
         <div className="absolute top-9 left-0 right-0 bg-popover border border-border rounded-md shadow-lg z-50 max-h-96 overflow-auto">
           {hits.map((h) => (
-            <Link
+            <button type="button"
               key={h.id}
-              to="/notas"
-              search={{ q: h.numero }}
-              className="block px-3 py-2 hover:bg-accent border-b border-border last:border-0"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { openConsulta({ kind: "nota", id: h.id }); setOpen(false); }}
+              className="block w-full text-left px-3 py-2 hover:bg-accent border-b border-border last:border-0"
             >
               <div className="flex justify-between text-[13px]">
                 <span className="font-medium">NF {h.numero}</span>
@@ -70,7 +70,7 @@ export function GlobalSearch() {
                 {h.motorista && ` • ${h.motorista.nome}`}
                 {h.veiculo && ` • ${h.veiculo.placa}`}
               </div>
-            </Link>
+            </button>
           ))}
         </div>
       )}

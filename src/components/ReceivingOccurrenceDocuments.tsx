@@ -135,7 +135,7 @@ export function ReceivingOccurrenceDocuments({
         .from("relatorios_ocorrencias_recebimento")
         .insert({
           carga_entrada_id: load.id,
-          dados: { ocorrencia_ids: selected, complementos: supplement } as Json,
+          dados: { ocorrencia_ids: selected, complementos: supplement } as NonNullable<Json>,
         })
         .select()
         .single();

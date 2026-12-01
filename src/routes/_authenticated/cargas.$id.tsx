@@ -49,7 +49,7 @@ function CargaDetail() {
 
   return (
     <div>
-      <Link to="/cargas" className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-2">
+      <Link to="/cargas" search={{ aba: "montadas" }} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 mb-2">
         <ArrowLeft className="h-3 w-3" />Voltar
       </Link>
       <PageHeader

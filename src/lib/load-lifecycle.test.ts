@@ -96,3 +96,10 @@ describe("baixa manual de entrega pelo escritório", () => {
   });
   it("bloqueia nota já entregue", () => expect(canOfficeDeliverNote({ status: "entregue", carga_id: null })).toBe(false));
 });
+
+describe("nota reservada em planejamento", () => {
+  it("não entra direto em carga oficial enquanto estiver no planejamento", () => {
+    expect(canAddNotesToOutboundLoad([{ status: "disponivel", carga_id: null, planejamento_id: "p1" }])).toBe(false);
+    expect(canAddNotesToOutboundLoad([{ status: "disponivel", carga_id: null, planejamento_id: null }])).toBe(true);
+  });
+});

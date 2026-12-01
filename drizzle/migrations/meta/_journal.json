@@ -379,6 +379,13 @@
       "when": 1796045919548,
       "tag": "0053_recebimento_complementar_carga_entrada",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796139331149,
+      "tag": "0054_planejamento_romaneios_documentos_devolucao",
+      "breakpoints": true
     }
   ]
 }
