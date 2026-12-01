@@ -24,6 +24,7 @@ import { NOTA_STATUS_LABEL, NOTA_STATUS_COLOR, fmtKg, fmtNum, fmtDate, fmtBRL } 
 import { lerXmls } from "@/lib/nfe-import";
 import { occurrenceState } from "@/lib/occurrence-rules";
 import { importGroupKey } from "@/lib/nfe-rules";
+import { fitOneLine, groupedNumberWidth } from "@/lib/print-fit";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { CargaLink, NotaLink, NotaLinks } from "@/components/Consulta";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
@@ -390,17 +391,45 @@ function NotasPage() {
     const esc = (v: any) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
     const fmt = (v: any) => typeof v === "number" ? v.toLocaleString("pt-BR") : v;
     const filtros = [busca.trim() && `Busca: ${busca.trim()}`, ...Object.entries(filters).filter(([, v]) => v.length).map(([k, v]) => `${COL_MAP[k]?.label ?? k}: ${v.join(", ")}`)].filter(Boolean).join(" | ") || "Nenhum";
-    const head = cols.map((c) => `<th>${esc(c.label)}</th>`).join("");
-    const body = filtered.map((n: any) => `<tr>${cols.map((c) => `<td>${esc(fmt(c.get(n)))}</td>`).join("")}</tr>`).join("");
+    // The print follows the screen: grouped view prints one row per import group, on a fixed column grid.
+    const grouped = modoXml === "agrupada";
+    const groups = new Map<string, any[]>();
+    for (const n of filtered) { const key = grouped ? importGroupKey(n) : `nota:${n.id}`; groups.set(key, [...(groups.get(key) ?? []), n]); }
+    const cellText = (ns: any[], c: ColDef): string => {
+      if (ns.length === 1) return String(fmt(c.get(ns[0])) ?? "");
+      if (c.key === "numero") return ns.map((n) => c.get(n)).join(", ");
+      if (c.key === "peso" || c.key === "volumes" || c.key === "valor") return ns.reduce((a, n) => a + Number(c.get(n) ?? 0), 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+      return [...new Set(ns.map((n) => String(c.get(n) ?? "")).filter(Boolean))].join(" / ");
+    };
+    const rows = [...groups.values()].map((ns) => cols.map((c) => cellText(ns, c)));
+    const PAGE_PX = 1040; // A4 landscape minus 10mm margins, in CSS px
+    const numIdx = cols.findIndex((c) => c.key === "numero");
+    const base = cols.map((c) => view.widths[c.key] ?? c.width);
+    const scale = PAGE_PX / (base.reduce((a, b) => a + b, 0) || 1);
+    const px = base.map((w) => w * scale);
+    if (numIdx >= 0) {
+      const want = groupedNumberWidth(rows.map((r) => r[numIdx] ?? ""), px[numIdx] ?? 0, PAGE_PX * 0.28);
+      const rest = PAGE_PX - (px[numIdx] ?? 0);
+      const shrink = rest > 0 ? (PAGE_PX - want) / rest : 1;
+      px.forEach((w, i) => { px[i] = i === numIdx ? want : w * shrink; });
+    }
+    const colgroup = `<colgroup>${px.map((w) => `<col style="width:${((w / PAGE_PX) * 100).toFixed(3)}%">`).join("")}</colgroup>`;
+    const head = cols.map((c) => `<th${c.align === "right" ? ' class="r"' : ""}>${esc(c.label)}</th>`).join("");
+    const body = rows.map((r) => `<tr>${r.map((v, i) => {
+      const right = cols[i]?.align === "right" ? ' class="r"' : "";
+      if (i !== numIdx) return `<td${right}>${esc(v)}</td>`;
+      const fit = fitOneLine(v, (px[i] ?? 0) - 8);
+      return `<td style="font-size:${fit.size}px;white-space:${fit.wrap ? "normal" : "nowrap"}">${esc(v)}</td>`;
+    }).join("")}</tr>`).join("");
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Notas Fiscais</title><style>
-      @page{size:A4 landscape;margin:10mm}*{color:#000!important;background:#fff!important}
+      @page{size:A4 landscape;margin:10mm}*{color:#000!important;background:#fff!important;box-sizing:border-box}
       body{font-family:Arial,sans-serif;font-size:10px;margin:0}h1{font-size:14px;margin:0 0 4px}p{margin:2px 0}
-      table{border-collapse:collapse;width:100%;margin-top:6px}th,td{border:1px solid #000;padding:2px 4px;text-align:left;vertical-align:top}
-      th{font-weight:bold}thead{display:table-header-group}tr{page-break-inside:avoid}</style></head><body>
+      table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:6px}th,td{border:1px solid #000;padding:2px 3px;text-align:left;vertical-align:middle;overflow-wrap:break-word;overflow:hidden}
+      th{font-weight:bold}.r{text-align:right}thead{display:table-header-group}tr{page-break-inside:avoid}</style></head><body>
       <h1>Transmerida — Notas Fiscais / Depósito</h1>
       <p>Emitido em: ${new Date().toLocaleString("pt-BR")}</p><p>Filtros: ${esc(filtros)}</p>
-      <p>NFs: ${filtered.length} | Peso: ${totFiltro.peso.toLocaleString("pt-BR")} kg | Volumes: ${totFiltro.volumes.toLocaleString("pt-BR")} | Valor: ${totFiltro.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-      <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+      <p>NFs: ${filtered.length}${grouped ? ` em ${groups.size} linha(s) agrupada(s)` : ""} | Peso: ${totFiltro.peso.toLocaleString("pt-BR")} kg | Volumes: ${totFiltro.volumes.toLocaleString("pt-BR")} | Valor: ${totFiltro.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+      <table>${colgroup}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`;
     const w = window.open("", "_blank");
     if (!w) { toast.error("Permita pop-ups para imprimir"); return; }
     w.document.write(html); w.document.close(); w.focus();
