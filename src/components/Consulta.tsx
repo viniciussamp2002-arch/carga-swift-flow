@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CanhotoButtons } from "@/components/Canhoto";
+import { TransportDocument } from "@/components/TransportDocument";
 import { InformacoesFrete, ResumoFinanceiroCarga } from "@/components/FreightConsultation";
 import { OC_STATUS_LABEL, OC_TIPO_LABEL } from "@/lib/occurrence-rules";
 import { fiscalItems } from "@/lib/returns-rules";
@@ -126,7 +127,7 @@ function NotaResumo({ id }: { id: string }) {
         <span>{d.tipo_documento} · {d.status} · {fmtDateTime(d.capturado_em)}</span><CanhotoButtons canhoto={d} numero={n.numero} />
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum canhoto ou comprovante.</p>}
     </Sec>
-    <DocumentoCobranca nota={n} atual={extra?.cob} editable={canWrite || canFinance} />
+    <TransportDocument nota={n} editable={canWrite || canFinance} />
     <InformacoesFrete notaId={n.id} />
     <Sec title="Histórico">
       {(extra?.hist ?? []).length ? <ul className="space-y-1 text-xs">{extra!.hist.map((h: any) => <li key={h.id}><span className="text-muted-foreground">{fmtDateTime(h.created_at)}</span> — {h.descricao}</li>)}</ul> : <p className="text-sm text-muted-foreground">Sem movimentações registradas.</p>}
@@ -134,31 +135,6 @@ function NotaResumo({ id }: { id: string }) {
   </div>;
 }
 
-/** CT-e / NFS-e number shared by the consultation panel and Finance: one record per note. */
-export function DocumentoCobranca({ nota, atual, editable }: { nota: any; atual: any; editable: boolean }) {
-  const qc = useQueryClient();
-  const [tipo, setTipo] = useState<string>(atual?.tipo ?? suggestBillingDocument(nota.cidade, nota.uf));
-  const [numero, setNumero] = useState<string>(atual?.numero ?? "");
-  useEffect(() => { setTipo(atual?.tipo ?? suggestBillingDocument(nota.cidade, nota.uf)); setNumero(atual?.numero ?? ""); }, [atual?.tipo, atual?.numero, nota.id]);
-  const [busy, setBusy] = useState(false);
-  async function save() {
-    if (!numero.trim()) { toast.error("Informe o número do documento"); return; }
-    setBusy(true);
-    const r = await supabase.from("documentos_cobranca_nota").upsert({ nota_id: nota.id, tipo, numero: numero.trim() });
-    setBusy(false);
-    if (r.error) toast.error(r.error.message); else { toast.success("Documento registrado"); qc.invalidateQueries({ queryKey: ["consulta-nota-extra", nota.id] }); qc.invalidateQueries({ queryKey: ["docs-cobranca"] }); }
-  }
-  return <Sec title="Documento de Transporte / Cobrança">
-    {editable ? <div className="flex flex-wrap gap-2 items-end">
-      <select aria-label="Tipo de documento" className="h-9 border rounded px-2 bg-background" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-        {Object.entries(BILLING_DOC_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </select>
-      <Input aria-label="Número do documento" className="h-9 w-48" value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Número" />
-      <Button size="sm" disabled={busy} onClick={save}>Salvar</Button>
-      {!atual && <span className="text-xs text-muted-foreground">Sugestão: {BILLING_DOC_LABEL[suggestBillingDocument(nota.cidade, nota.uf)]}</span>}
-    </div> : <KV k={atual ? BILLING_DOC_LABEL[atual.tipo] ?? atual.tipo : "Documento"} v={atual?.numero ?? "Não informado"} />}
-  </Sec>;
-}
 
 function CargaResumo({ id }: { id: string }) {
   const { canFinance } = useAuth();
