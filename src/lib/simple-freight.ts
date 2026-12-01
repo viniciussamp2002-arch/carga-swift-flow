@@ -3,7 +3,13 @@ import type { FreightOperation, FreightRule } from "./freight";
 
 /** Supplier freight rule as the office configures it; compiled into the versioned engine format. */
 export type SimpleBand = { inicio: number; fim: number; valor: number };
+/** Cities that pay one fixed value per note instead of the supplier's default method. */
+export type CityRef = { cidade: string; uf: string };
+export type CityGroup = { nome: string; valor: number; cidades: CityRef[] };
+export const cityKey = (c: CityRef) => `${c.cidade.trim().toLowerCase()}|${c.uf.trim().toUpperCase()}`;
+export const groupLabel = (g: CityGroup, i: number) => g.nome.trim() || `Grupo ${i + 1}`;
 export type SimpleRule = {
+  grupos?: { ativo: boolean; itens: CityGroup[] };
   limites_inclusivos?: boolean;
   metodo: "faixa" | "percentual" | "fixo";
   unidade: "kg" | "tonelada";
@@ -14,7 +20,24 @@ export type SimpleRule = {
   impostos: { ativo: boolean; teresina: number; interior: number; outros: number };
 };
 export const SIMPLE_RULE_NAME = "Regra de Cálculo do Frete";
-export const emptySimpleRule = (): SimpleRule => ({ limites_inclusivos: true, metodo: "faixa", unidade: "kg", faixas: [{ inicio: 0, fim: 0, valor: 0 }], percentual: 0, fixo: 0, ad_valorem: { ativo: false, percentual: 0 }, impostos: { ativo: false, teresina: 2, interior: 22.5, outros: 12 } });
+export const emptySimpleRule = (): SimpleRule => ({ limites_inclusivos: true, metodo: "faixa", unidade: "kg", faixas: [{ inicio: 0, fim: 0, valor: 0 }], percentual: 0, fixo: 0, ad_valorem: { ativo: false, percentual: 0 }, impostos: { ativo: false, teresina: 2, interior: 22.5, outros: 12 }, grupos: { ativo: false, itens: [] } });
+
+/** Null when the groups are complete: each with a value and cities, and no city in two groups. */
+export function validateCityGroups(itens: CityGroup[]): string | null {
+  if (!itens.length) return "Cadastre ao menos um grupo de cidades";
+  const seen = new Map<string, string>();
+  for (const [i, g] of itens.entries()) {
+    const nome = groupLabel(g, i);
+    if (!(Number.isFinite(g.valor) && g.valor > 0)) return `Informe o valor fixo de ${nome}`;
+    if (!g.cidades.length) return `Selecione as cidades de ${nome}`;
+    for (const c of g.cidades) {
+      const k = cityKey(c); const other = seen.get(k);
+      if (other) return `${c.cidade}/${c.uf} está em ${other} e em ${nome}`;
+      seen.set(k, nome);
+    }
+  }
+  return null;
+}
 
 export function validateSimpleRule(r: SimpleRule): string | null {
   if (r.metodo === "faixa") {
@@ -32,12 +55,15 @@ export function validateSimpleRule(r: SimpleRule): string | null {
   if (r.metodo === "fixo" && !(r.fixo > 0)) return "Informe o valor fixo por nota";
   if (r.ad_valorem.ativo && !(r.ad_valorem.percentual > 0 && r.ad_valorem.percentual < 100)) return "Informe o percentual de ad valorem";
   if (r.impostos.ativo) for (const v of [r.impostos.teresina, r.impostos.interior, r.impostos.outros]) if (!(Number.isFinite(v) && v >= 0 && v < 100)) return "Percentuais de imposto devem ficar entre 0 e 99,99";
+  if (r.grupos?.ativo) return validateCityGroups(r.grupos.itens);
   return null;
 }
 
 /** Engine format: base → ad valorem on NF value → tax "por dentro" on the subtotal, by destination region. */
 export function toFreightRule(r: SimpleRule): FreightRule & { simples: SimpleRule } {
   const ops: FreightOperation[] = [];
+  // One base-replacing fixed tariff per city: the engine swaps the default method for it at that destination.
+  if (r.grupos?.ativo) for (const [i, g] of r.grupos.itens.entries()) for (const c of g.cidades) ops.push({ nome: `Valor fixo — ${groupLabel(g, i)}`, tipo: "fixo", base: "acumulado", valor: g.valor, cidade: c.cidade.trim(), uf: c.uf.trim().toUpperCase(), substitui_base: true });
   if (r.ad_valorem.ativo) ops.push({ nome: "Ad valorem", tipo: "percentual", base: "nf", valor: r.ad_valorem.percentual });
   if (r.impostos.ativo) {
     if (r.impostos.teresina > 0) ops.push({ nome: "ISS — Teresina", tipo: "iss", base: "acumulado", valor: r.impostos.teresina, por_dentro: true, regiao: "capital" });
@@ -61,7 +87,10 @@ export function destinationRegion(cidade: string | null | undefined, uf: string 
 /** Same arithmetic as the database engine, for previews and tests. Returns null total when information is missing. */
 export function computeSimpleFreight(r: SimpleRule, x: { peso: number; valor: number; km: number | null; cidade: string; uf: string }) {
   let base: Decimal | null = null;
-  if (r.metodo === "faixa") {
+  const dest = cityKey({ cidade: x.cidade ?? "", uf: x.uf ?? "" });
+  const group = r.grupos?.ativo ? r.grupos.itens.find((g) => g.cidades.some((c) => cityKey(c) === dest)) : undefined;
+  if (group) base = new Decimal(group.valor);
+  else if (r.metodo === "faixa") {
     if (x.km == null) return { situacao: "aguardando_distancia" as const, total: null };
     const km = x.km;
     if (r.limites_inclusivos && !Number.isInteger(km)) return { situacao: "calculo_pendente" as const, total: null };

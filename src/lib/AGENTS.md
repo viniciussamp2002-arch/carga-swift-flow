@@ -1,0 +1,1 @@
+- City-group fixed freight compiles to one `substitui_base` fixed op per city in `toFreightRule`; engine unchanged, other cities keep the default method.

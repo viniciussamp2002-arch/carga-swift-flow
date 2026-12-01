@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { MapPin, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { emptySimpleRule, SIMPLE_RULE_NAME, toFreightRule, validateSimpleRule, type SimpleRule } from "@/lib/simple-freight";
 import { integerBandDraft, nextBandStart } from "@/lib/freight";
 import { fmtBRL } from "@/lib/format";
+import { CityGroupsDialog } from "@/components/CityGroupsDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,9 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
   const [rule, setRule] = useState<SimpleRule>(emptySimpleRule);
   useEffect(() => { const s = (current?.regras as any)?.simples; if (s) setRule({ ...emptySimpleRule(), ...s, limites_inclusivos: true, faixas: integerBandDraft(s.faixas, s.limites_inclusivos === true) }); }, [current?.id]);
   const [busy, setBusy] = useState(false);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const grupos = rule.grupos ?? { ativo: false, itens: [] };
+  const groupCities = grupos.itens.reduce((s, g) => s + g.cidades.length, 0);
   const [sim, setSim] = useState({ city: "", peso: "1000", valor: "1000" });
   const [result, setResult] = useState<any>(null);
   const others = latestPerName(versions).filter((v) => v.nome !== SIMPLE_RULE_NAME && v.ativo);
@@ -92,6 +96,12 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
         </div>}
         {rule.impostos.ativo && <p className="text-[11px] text-muted-foreground">Imposto por dentro: total = subtotal ÷ (1 − alíquota). Confirme os percentuais conforme o contrato do fornecedor.</p>}</div>
     </div>
+    <div className="space-y-2">{yesNo("Possui valor fixo por grupo de cidades?", grupos.ativo, (v) => { setRule({ ...rule, grupos: { ...grupos, ativo: v } }); if (v && !grupos.itens.length) setGroupsOpen(true); })}
+      {grupos.ativo && <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => setGroupsOpen(true)}><MapPin className="h-4 w-4 mr-1" />Configurar grupos de cidades</Button>
+        <span className="text-xs text-muted-foreground">{grupos.itens.length ? `${grupos.itens.length} grupo(s) · ${groupCities} cidade(s). Vale depois de salvar a regra.` : "Nenhum grupo configurado"}</span>
+      </div>}</div>
+    {groupsOpen && <CityGroupsDialog initial={grupos.itens} cities={cities} onClose={() => setGroupsOpen(false)} onConfirm={(itens) => { setRule({ ...rule, grupos: { ativo: true, itens } }); setGroupsOpen(false); }} />}
     {others.length > 0 && <p className="text-xs text-warning-foreground">Existe(m) {others.length} tabela(s) antiga(s) ativa(s); ao salvar, elas ficam preservadas como inativas.</p>}
     <div className="flex flex-wrap items-center gap-2">
       <Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar regra"}</Button>

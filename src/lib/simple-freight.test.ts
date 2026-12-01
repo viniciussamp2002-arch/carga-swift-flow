@@ -50,3 +50,38 @@ describe("inclusive integer distances", () => {
     expect(computeSimpleFreight(legacy, { peso: 10, valor: 100, km: 80.5, cidade: "x", uf: "PI" }).total).toBe(20);
   });
 });
+
+describe("fixed value per city group", () => {
+  const picos = { nome: "Polo Picos", valor: 350, cidades: [{ cidade: "PICOS", uf: "PI" }, { cidade: "OEIRAS", uf: "PI" }] };
+  const norte = { nome: "", valor: 500, cidades: [{ cidade: "PARNAIBA", uf: "PI" }] };
+  const r = rule({ faixas: [{ inicio: 0, fim: 600, valor: 0.1 }], grupos: { ativo: true, itens: [picos, norte] } });
+  const at = (cidade: string, km: number | null, x = r) => computeSimpleFreight(x, { peso: 1000, valor: 5000, km, cidade, uf: "PI" }).total;
+  it("a city of a group pays that group's fixed value, each group its own", () => {
+    expect(at("Picos", 310)).toBe(350);
+    expect(at("OEIRAS", 280)).toBe(350);
+    expect(at("PARNAIBA", 340)).toBe(500);
+  });
+  it("a city outside every group keeps the supplier's default method", () => { expect(at("FLORIANO", 240)).toBe(100); });
+  it("a group city needs no distance; other cities stay pending without it", () => {
+    expect(at("PICOS", null)).toBe(350);
+    expect(at("FLORIANO", null)).toBeNull();
+  });
+  it("groups switched off are ignored", () => { expect(at("PICOS", 310, { ...r, grupos: { ativo: false, itens: [picos] } })).toBe(100); });
+  it("ad valorem and tax still apply over the group's value", () => {
+    const x = { ...r, ad_valorem: { ativo: true, percentual: 1 }, impostos: { ativo: true, teresina: 2, interior: 22.5, outros: 12 } };
+    expect(computeSimpleFreight(x, { peso: 1000, valor: 5000, km: 310, cidade: "PICOS", uf: "PI" })).toMatchObject({ base: 350, subtotal: 400, total: 516.13 });
+  });
+  it("rejects a city in two groups, a group without value and a group without cities", () => {
+    const g = (itens: typeof picos[]) => validateSimpleRule({ ...r, grupos: { ativo: true, itens } });
+    expect(g([picos, norte])).toBeNull();
+    expect(g([picos, { nome: "B", valor: 200, cidades: [{ cidade: "picos ", uf: "pi" }] }])).toMatch(/PICOS|picos/);
+    expect(g([{ ...picos, valor: 0 }])).toMatch(/valor fixo/);
+    expect(g([{ ...picos, cidades: [] }])).toMatch(/cidades/);
+    expect(g([])).toMatch(/ao menos um grupo/);
+  });
+  it("compiles one base-replacing fixed tariff per city for the calculation engine", () => {
+    const ops = toFreightRule(r).operacoes.filter((o) => o.substitui_base);
+    expect(ops.map((o) => [o.cidade, o.uf, o.valor, o.tipo])).toEqual([["PICOS", "PI", 350, "fixo"], ["OEIRAS", "PI", 350, "fixo"], ["PARNAIBA", "PI", 500, "fixo"]]);
+    expect(toFreightRule({ ...r, grupos: { ativo: false, itens: [picos] } }).operacoes.some((o) => o.substitui_base)).toBe(false);
+  });
+});
