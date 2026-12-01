@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAddInboundNotes, canAddNotesToOutboundLoad, canOfficeDeliverNote, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
+import { canAddInboundNotes, inboundStatusOptions, canAddNotesToOutboundLoad, canOfficeDeliverNote, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
 const empty: LoadInspection = { numero: "TESTE", notas: 0, status: "prevista", situacao: "ativa", bloqueios: [], pode_excluir: true };
 describe("inclusão complementar em cargas de entrada", () => {
   it("permite adicionar notas à carga já recebida e ativa", () => {
@@ -11,6 +11,17 @@ describe("inclusão complementar em cargas de entrada", () => {
   it("bloqueia cargas canceladas, arquivadas ou excluídas", () => {
     for (const situacao of ["cancelada", "arquivada", "excluida"]) expect(canAddInboundNotes({ status: "recebida", situacao })).toBe(false);
     expect(canAddInboundNotes({ status: "cancelada", situacao: "ativa" })).toBe(false);
+  });
+});
+describe("status editável da carga de entrada", () => {
+  it("oferece Recebida quando a chegada já foi confirmada e todas as notas foram recebidas", () => {
+    expect(inboundStatusOptions({ data_chegada: "2026-11-30T11:01:00Z", notas_fiscais: [{ recebida: true }, { recebida: true }] })).toEqual(["prevista", "em_transito", "recebida"]);
+  });
+  it("oferece Recebida parcial quando ainda há nota pendente", () => {
+    expect(inboundStatusOptions({ data_chegada: "2026-11-30T11:01:00Z", notas_fiscais: [{ recebida: true }, { recebida: false }] })).toEqual(["prevista", "em_transito", "recebida_parcial"]);
+  });
+  it("não oferece Recebida sem chegada confirmada", () => {
+    expect(inboundStatusOptions({ data_chegada: null, notas_fiscais: [{ recebida: false }] })).toEqual(["prevista", "em_transito"]);
   });
 });
 describe("preservação de cargas", () => {

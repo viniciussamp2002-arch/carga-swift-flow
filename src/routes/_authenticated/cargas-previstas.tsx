@@ -27,7 +27,7 @@ import { hasReceivingDivergence, type ReceivingData } from "@/lib/receiving-rule
 import { useOcorrencias } from "@/components/Ocorrencias";
 import { InboundOccurrenceItems } from "@/components/InboundOccurrenceItems";
 import { LoadLifecycleActions, LoadStateFilter, LoadStateInfo } from "@/components/LoadLifecycle";
-import { canAddInboundNotes, LOAD_STATE_LABEL } from "@/lib/load-lifecycle";
+import { canAddInboundNotes, inboundStatusOptions, LOAD_STATE_LABEL } from "@/lib/load-lifecycle";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ReceivingOccurrenceDocuments } from "@/components/ReceivingOccurrenceDocuments";
 import { useSearch, useNavigate } from "@tanstack/react-router";
@@ -267,11 +267,11 @@ function CargaForm({ form, setForm }: { form: any; setForm: (f: any) => void }) 
       <F label="Status">
         <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
           <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>{["prevista", "em_transito", ...(form.id && ["recebida", "recebida_parcial"].includes(form.status) ? [form.status] : [])].map((k) => <SelectItem key={k} value={k}>{ENTRADA_STATUS_LABEL[k]}</SelectItem>)}</SelectContent>
+          <SelectContent>{inboundStatusOptions(form).map((k) => <SelectItem key={k} value={k}>{ENTRADA_STATUS_LABEL[k]}</SelectItem>)}</SelectContent>
         </Select>
       </F>
       <F label="Observações" className="col-span-2"><Textarea rows={2} value={form.observacoes ?? ""} onChange={(e) => setForm({ ...form, observacoes: e.target.value })} /></F>
-      <p className="col-span-2 text-[11px] text-muted-foreground">"Recebida" só é marcada pelo botão Confirmar Chegada.</p>
+      <p className="col-span-2 text-[11px] text-muted-foreground">"Recebida" fica disponível aqui depois que a chegada já foi confirmada pelo botão Confirmar Chegada.</p>
     </div>
   );
 }

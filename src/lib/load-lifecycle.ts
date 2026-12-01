@@ -13,6 +13,13 @@ export interface LoadInspection {
 export function canAddInboundNotes(load: { status: string; situacao: string }) {
   return load.situacao === "ativa" && ["prevista", "em_transito", "recebida_parcial", "recebida"].includes(load.status);
 }
+/** Status editáveis da carga de entrada: o recebido só volta a ser oferecido quando a chegada já foi confirmada, conforme as notas. */
+export function inboundStatusOptions(load: { data_chegada?: string | null; notas_fiscais?: { recebida?: boolean | null }[] | null }) {
+  const base = ["prevista", "em_transito"];
+  if (!load.data_chegada) return base;
+  const notas = load.notas_fiscais ?? [];
+  return [...base, notas.some(n => !n.recebida) ? "recebida_parcial" : "recebida"];
+}
 export function canEditOutboundLoad(load: { status: string; situacao: string }) {
   return load.situacao === "ativa" && load.status !== "finalizada";
 }
