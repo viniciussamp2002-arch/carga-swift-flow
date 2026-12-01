@@ -168,7 +168,15 @@ export function InformacoesFrete({ notaId }: { notaId: string }) {
         {memory.tabela != null && <FreightLine label="Tabela / versão" value={`${String(memory.tabela)}${memory.versao != null ? ` · v${String(memory.versao)}` : ""}`} />}
         {memoryNumber(memory, "distancia") != null && <FreightLine label="Quilometragem considerada" value={`${fmtNum(memoryNumber(memory, "distancia"))} km`} />}
         {faixa && <FreightLine label="Faixa de quilometragem" value={`${fmtNum(Number(faixa.inicio ?? 0))} a ${fmtNum(Number(faixa.fim ?? 0))} km`} />}
-        <FreightLine label="Peso considerado" value={fmtKg(memoryNumber(memory, "peso"))} />
+        {memoryNumber(memory, "peso_devolvido") != null && <>
+          <FreightLine label="Peso fiscal original" value={fmtKg(memoryNumber(memory, "peso_original"))} />
+          <FreightLine label="Peso devolvido" value={`− ${fmtKg(memoryNumber(memory, "peso_devolvido"))}`} />
+        </>}
+        <FreightLine label={memoryNumber(memory, "peso_devolvido") != null ? "Peso líquido para cobrança" : "Peso considerado"} value={fmtKg(memoryNumber(memory, "peso"))} />
+        {memoryNumber(memory, "total_original") != null && <>
+          <FreightLine label="Frete original (sem devolução)" value={fmtBRL(memoryNumber(memory, "total_original"))} />
+          <FreightLine label="Ajuste por devolução" value={fmtBRL(memoryNumber(memory, "ajuste_devolucao"))} />
+        </>}
         {tariff != null && <FreightLine label="Tarifa aplicada" value={rules.metodo === "percentual" ? `${fmtNum(tariff, 4)}%` : `${fmtBRL(tariff)}${rules.metodo === "kg" ? " / kg" : rules.metodo === "tonelada" ? " / ton" : rules.metodo === "faixas" ? ` / ${String(faixa?.unidade ?? "")}` : ""}`} />}
         {base != null && <FreightLine label="Frete base" value={fmtBRL(base)} />}
         {adValorem != null && adValorem !== 0 && <FreightLine label="Ad valorem" value={fmtBRL(adValorem)} />}

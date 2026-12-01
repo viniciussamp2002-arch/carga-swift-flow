@@ -6,7 +6,7 @@ import {
 export const MODULES = [
   { to: "/cargas-previstas", label: "Cargas de Entrada", icon: CalendarClock },
   { to: "/notas", label: "Notas / Depósito", icon: LayoutGrid },
-  { to: "/pedidos-rancheiro", label: "Pedidos Rancheiro", icon: ClipboardList },
+  { to: "/pedidos-rancheiro", label: "Rancheiro", icon: ClipboardList },
   { to: "/agendamentos", label: "Agendamentos", icon: CalendarCheck },
   { to: "/cargas", label: "Montagem de Cargas", icon: Truck },
   { to: "/entregas", label: "Entregas", icon: MapPin },

@@ -2982,6 +2982,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      vincular_devolucao_nota: {
+        Args: { _devolucao: string; _nota: string }
+        Returns: undefined
+      }
       vincular_documento_transporte: {
         Args: {
           _notas: string[]

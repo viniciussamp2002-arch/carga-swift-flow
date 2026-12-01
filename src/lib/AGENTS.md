@@ -1,1 +1,6 @@
 - City-group fixed freight compiles to one `substitui_base` fixed op per city in `toFreightRule`; engine unchanged, other cities keep the default method.
+- CT-e/NFS-e: one `documentos_transporte` per type+number shared via `documentos_cobranca_nota`; freight stays per note, sharing never multiplies charges.
+- Romaneios keep XML drafts in `rascunho` until `romaneio_confirmar_faturamento`; status follows the notes and the total is the sum of note freights (`romaneio.ts`), never an extra charge.
+- Return-weight discount (`fornecedores.desconta_devolucao_frete`) runs in `private.prepare_freight` per origin note; fiscal weight never changes and closed freight is not silently recalculated.
+- A note is in one plan (`planejamento_id`) or one load, never both; only `planejamento_enviar_separacao` creates the load; plan edits need no justification.
+- Depósito/Agendamentos/Rancheiro are views of the same notes (`noteArea`); all share `PlanejarButton`/`GerarCargaDialog`, never a per-tab assembly.

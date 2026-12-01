@@ -37,7 +37,7 @@ function useFinanceData(enabled: boolean) {
     queryFn: async () => {
       const fin: any[] = [];
       for (let from = 0; ; from += 1000) {
-        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id), fornecedores(nome), calculos_frete(total,memoria)").range(from, from + 999);
+        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome), calculos_frete(total,memoria)").range(from, from + 999);
         if (r.error) throw r.error; fin.push(...r.data); if (r.data.length < 1000) break;
       }
       const [c, i, p, docs] = await Promise.all([
@@ -120,7 +120,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const mine = rows.filter((r) => supplierKey(r) === supplierKeyValue);
   const pend = mine.filter((r) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined) === "pendente"; })
     .filter((r) => inPeriod(r.data_entrega, f.de, f.ate) || (!f.de && !f.ate))
-    .filter((r) => !f.busca || `${r.raw.notas_fiscais?.numero} ${alias(r.raw.notas_fiscais?.cliente, r.raw.notas_fiscais?.cnpj_destinatario)} ${r.raw.notas_fiscais?.cidade}`.toLowerCase().includes(f.busca.toLowerCase()));
+    .filter((r) => !f.busca || `${r.raw.notas_fiscais?.numero} ${alias(r.raw.notas_fiscais?.cliente, r.raw.notas_fiscais?.cnpj_destinatario)} ${r.raw.notas_fiscais?.cidade} ${r.raw.notas_fiscais?.romaneio?.numero ? `romaneio ${r.raw.notas_fiscais.romaneio.numero}` : ""}`.toLowerCase().includes(f.busca.toLowerCase()))
+    .sort((a, b) => String(a.raw.notas_fiscais?.romaneio?.numero ?? "").localeCompare(String(b.raw.notas_fiscais?.romaneio?.numero ?? ""), "pt-BR", { numeric: true }));
   const cobs = (data.cobrancas as Cobranca[]).filter((c) => supplierKey(c) === supplierKeyValue);
   const notesOf = (cid: string) => (data.items as Item[]).filter((i) => i.cobranca_id === cid && i.ativo).map((i) => { const fr = data.fin.find((x) => x.id === i.financeiro_id); return { id: i.nota_id, numero: fr?.notas_fiscais?.numero ?? "?" }; });
   const docsOf = (cid: string) => (data.items as Item[]).filter((i) => i.cobranca_id === cid && i.ativo).map((i) => data.docs.get(i.nota_id)?.numero).filter(Boolean) as string[];
@@ -147,7 +148,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <div className="flex flex-wrap gap-2 items-end mb-2">
         <div><Label className="text-[11px]">Entrega de</Label><Input aria-label="Entrega de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
         <div><Label className="text-[11px]">Entrega até</Label><Input aria-label="Entrega até" type="date" className="h-9" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} /></div>
-        <Input aria-label="Buscar NF, cliente ou cidade" className="h-9 w-64" placeholder="Buscar NF, cliente ou cidade" value={f.busca} onChange={(e) => setF({ ...f, busca: e.target.value })} />
+        <Input aria-label="Buscar NF, cliente, cidade ou romaneio" className="h-9 w-72" placeholder="Buscar NF, cliente, cidade ou romaneio" value={f.busca} onChange={(e) => setF({ ...f, busca: e.target.value })} />
         <div className="ml-auto text-sm">{sel.length} selecionada(s) · <b>{fmtBRL(selTotal)}</b>{selPending && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
         <Button disabled={!sel.length || selPending || busy} onClick={() => setSend(true)}>Marcar como enviada</Button>
       </div>
@@ -155,8 +156,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         <thead><tr><th><Checkbox aria-label="Selecionar todas" checked={pend.length > 0 && pend.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? pend.map((r) => r.id) : [])} /></th><th>NF</th><th>Cliente</th><th>Cidade / UF</th><th>Entrega</th><th className="text-right">Peso</th><th className="text-right">Valor NF</th><th>Canhoto</th><th>CT-e / NFS-e</th><th className="text-right">Frete</th><th /></tr></thead>
         <tbody>{pend.map((r) => { const n = r.raw.notas_fiscais; return <tr key={r.id}>
           <td><Checkbox aria-label={`Selecionar NF ${n?.numero}`} checked={sel.includes(r.id)} onCheckedChange={(v) => setSel((s) => v === true ? [...s, r.id] : s.filter((x) => x !== r.id))} /></td>
-          <td className="font-mono"><NotaLink id={n?.id} numero={n?.numero} /></td><td title={n?.cliente}>{alias(n?.cliente, n?.cnpj_destinatario)}</td><td>{n?.cidade}/{n?.uf}</td><td>{d(r.data_entrega)}</td>
-          <td className="text-right">{fmtNum(n?.peso, 3)}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
+          <td className="font-mono"><NotaLink id={n?.id} numero={n?.numero} />{n?.romaneio?.numero && <div className="font-sans text-[10px] text-muted-foreground">Romaneio {n.romaneio.numero}</div>}</td><td title={n?.cliente}>{alias(n?.cliente, n?.cnpj_destinatario)}</td><td>{n?.cidade}/{n?.uf}</td><td>{d(r.data_entrega)}</td>
+          <td className="text-right">{fmtNum(n?.peso, 3)}{Number(r.raw.calculos_frete?.memoria?.peso_devolvido) > 0 && <div className="text-[10px] text-muted-foreground" title="Peso original − peso devolvido">líq. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_liquido), 3)} (dev. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_devolvido), 3)})</div>}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
           <td><CanhotoButtons canhoto={canhotos.get(n?.id)} numero={n?.numero} /></td>
           <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>
           <td className="text-right">{r.calculado ? <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>

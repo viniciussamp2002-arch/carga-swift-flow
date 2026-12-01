@@ -40,7 +40,7 @@ const FILTROS = ["todos", "nao_solicitado", "solicitado", "aguardando_confirmaca
 
 function AgendamentosPage() {
   const { canWrite, canFinance, user } = useAuth();
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [marc, setMarc] = useState<Set<string>>(new Set());
   const [individual, setIndividual] = useState(false);
   const [openCarga, setOpenCarga] = useState(false);
   const [freteOpen, setFreteOpen] = useState(false);
@@ -146,12 +146,12 @@ function AgendamentosPage() {
   };
   const solicitar = (r: any) => upd.mutate({ r, campo: "status", valor: "solicitado", label: "Status" });
 
-  const selNotas = rows.filter((r: any) => sel.has(r.nota.id)).map((r: any) => r.nota);
+  const selNotas = rows.filter((r: any) => marc.has(r.nota.id)).map((r: any) => r.nota);
   const totSel = selNotas.reduce((a: { peso: number; volumes: number }, n: any) => ({ peso: a.peso + Number(n.peso ?? 0), volumes: a.volumes + Number(n.volumes ?? 0) }), { peso: 0, volumes: 0 });
-  const pickNotas = (ids: string[], on: boolean) => { const s = new Set(sel); ids.forEach((i) => (on ? s.add(i) : s.delete(i))); setSel(s); };
+  const pickNotas = (ids: string[], on: boolean) => { const s = new Set(marc); ids.forEach((i) => (on ? s.add(i) : s.delete(i))); setMarc(s); };
   function imprimir() {
-    const list = sel.size ? visible.filter((r: any) => sel.has(r.nota.id)) : visible;
-    const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${sel.size ? " selecionada(s)" : ""} | Peso: ${fmtNum(list.reduce((a: number, r: any) => a + Number(r.nota.peso ?? 0), 0), 3)} kg | Volumes: ${fmtNum(list.reduce((a: number, r: any) => a + Number(r.nota.volumes ?? 0), 0))}`],
+    const list = marc.size ? visible.filter((r: any) => marc.has(r.nota.id)) : visible;
+    const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""} | Peso: ${fmtNum(list.reduce((a: number, r: any) => a + Number(r.nota.peso ?? 0), 0), 3)} kg | Volumes: ${fmtNum(list.reduce((a: number, r: any) => a + Number(r.nota.volumes ?? 0), 0))}`],
       tableHtml(["Cliente", "Fornecedor", "Cidade", "Nota fiscal", "Data de agendamento", "Solicitado", "Peso", "Volumes", "Observação"],
         list.map((r: any) => [clienteNome(r.nota), r.nota.fornecedor ?? "", colGet.cid!(r), r.nota.numero, colGet.data!(r) || "Sem data", colGet.solic!(r), fmtNum(r.nota.peso, 3), fmtNum(r.nota.volumes), r.observacoes ?? ""]), [6, 7]));
     if (!ok) toast.error("Permita pop-ups para imprimir");
@@ -203,21 +203,21 @@ function AgendamentosPage() {
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar..." className="bg-transparent outline-none text-sm flex-1" />
         </div>
       </div>
-      {(canWrite || canFinance) && sel.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
-        <span className="font-semibold">{sel.size} nota(s) selecionada(s)</span><span>Peso <b>{fmtNum(totSel.peso, 3)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
+      {(canWrite || canFinance) && marc.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
+        <span className="font-semibold">{marc.size} nota(s) selecionada(s)</span><span>Peso <b>{fmtNum(totSel.peso, 3)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
         <div className="ml-auto flex flex-wrap gap-2">
           {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" />Consultar frete</Button>}
           {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis, sem carga e fora de planejamento" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
-            <PlanejarButton notas={selNotas} onDone={() => setSel(new Set())} /></>}
-          <Button size="sm" variant="ghost" className="h-8" onClick={() => setSel(new Set())}><X className="h-3.5 w-3.5 mr-1" />Limpar</Button>
+            <PlanejarButton notas={selNotas} onDone={() => setMarc(new Set())} /></>}
+          <Button size="sm" variant="ghost" className="h-8" onClick={() => setMarc(new Set())}><X className="h-3.5 w-3.5 mr-1" />Limpar</Button>
         </div>
       </div>}
       <ConsultaFreteDialog open={freteOpen} onOpenChange={setFreteOpen} notes={selNotas} title="Consulta de Frete — Agendamentos" />
-      <GerarCargaDialog open={openCarga} onOpenChange={(o) => { setOpenCarga(o); if (!o) setSel(new Set()); }} notaIds={[...sel]} />
+      <GerarCargaDialog open={openCarga} onOpenChange={(o) => { setOpenCarga(o); if (!o) setMarc(new Set()); }} notaIds={[...marc]} />
       <div className="bg-card border rounded-md max-h-[calc(100vh-280px)] overflow-auto">
         <table className="table-erp [&_th]:px-1.5 [&_td]:px-1.5 [&_td]:py-0.5">
           <thead><tr>
-            <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visible.length > 0 && visible.every((r: any) => sel.has(r.nota.id))} onCheckedChange={(c) => setSel(c === true ? new Set(visible.map((r: any) => r.nota.id)) : new Set())} /></th>
+            <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visible.length > 0 && visible.every((r: any) => marc.has(r.nota.id))} onCheckedChange={(c) => setMarc(c === true ? new Set(visible.map((r: any) => r.nota.id)) : new Set())} /></th>
             {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("data", "Data de Agendamento")}
             {th("solic", "Solicitado")}{th("obs", "Observação")}{th("prot", "Protocolo")}
           </tr></thead>
@@ -225,7 +225,7 @@ function AgendamentosPage() {
             {groupSchedules(visible).map((g) => g.header
               ? <tr key={g.key} className="bg-muted/60"><td colSpan={9} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
               : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} saveMany={saveMany}
-                  checked={rs.every((r) => sel.has(r.nota.id))} onCheck={(on) => pickNotas(rs.map((r) => r.nota.id), on)} />))}
+                  checked={rs.every((r) => marc.has(r.nota.id))} onCheck={(on) => pickNotas(rs.map((r) => r.nota.id), on)} />))}
             {visible.length === 0 && <tr><td colSpan={9} className="text-center text-muted-foreground py-8">
               Nenhum agendamento. Notas de clientes marcados com agendamento em Cadastros › Clientes aparecem aqui ao serem recebidas.</td></tr>}
           </tbody>
