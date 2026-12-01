@@ -8,6 +8,7 @@ import { FilterTh } from "@/components/ColumnFilter";
 import { CargaLink, NotaLink } from "@/components/Consulta";
 import { LEGACY, useRomaneios } from "@/components/Romaneios";
 import { MoverNotasDialog, RomaneioFormDialog } from "@/components/RomaneioEdit";
+import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
@@ -90,6 +91,7 @@ export function FaturamentoArea({ rom, onRom }: { rom: string; onRom: (v: string
         <thead><tr>
           <th className="w-8">{canWrite && <Checkbox aria-label="Selecionar todas as notas filtradas" checked={livres.length > 0 && livres.every((n: any) => sel.has(n.id))} onCheckedChange={(c) => setSel(c === true ? new Set(livres.map((n: any) => n.id)) : new Set())} />}</th>
           {th("nf", "Nota fiscal")}{th("cliente", "Cliente")}{th("cidade", "Cidade")}{th("peso", "Peso", "text-right")}{th("volumes", "Volumes", "text-right")}{th("valor", "Valor", "text-right")}{th("situacao", "Situação")}{th("romaneio", "Romaneio")}{th("carga", "Carga")}
+          {canWrite && <th>Ação</th>}
         </tr></thead>
         <tbody>
           {rows.map((n: any) => <tr key={n.id} className={sel.has(n.id) ? "bg-accent/40" : ""}>
@@ -99,8 +101,9 @@ export function FaturamentoArea({ rom, onRom }: { rom: string; onRom: (v: string
             <td>{get["situacao"]!(n)}</td>
             <td className={n.romaneio_id ? "font-mono font-semibold" : "text-muted-foreground"}>{get["romaneio"]!(n)}</td>
             <td>{n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—"}</td>
+            {canWrite && <td><BaixaEntregaButton nota={n} /></td>}
           </tr>)}
-          {!rows.length && <tr><td colSpan={10} className="text-center text-muted-foreground py-8">{isPending ? "Carregando…" : "Nenhuma nota faturada do Rancheiro com esses filtros."}</td></tr>}
+          {!rows.length && <tr><td colSpan={canWrite ? 11 : 10} className="text-center text-muted-foreground py-8">{isPending ? "Carregando…" : "Nenhuma nota faturada do Rancheiro com esses filtros."}</td></tr>}
         </tbody>
       </table>
     </div>

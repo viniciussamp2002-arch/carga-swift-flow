@@ -19,6 +19,7 @@ import { returnsOptions } from "@/lib/returns-data";
 import { canAddNotesToOutboundLoad } from "@/lib/load-lifecycle";
 import { cityKey } from "@/lib/planning";
 import { RomaneioFormDialog } from "@/components/RomaneioEdit";
+import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
 import { canEditRomaneio, finalizationIssues, returnIsPending, romaneioFinance, romaneioProgress, romaneioSituacao, ROMANEIO_STATUS_LABEL } from "@/lib/romaneio";
 import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
@@ -201,14 +202,15 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
       {issues.bloqueios.map((b) => <li key={b}><b>Impede a finalização:</b> {b}</li>)}{issues.avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
     {romaneio.observacoes && <p className="text-xs text-muted-foreground">{romaneio.observacoes}</p>}
     <div className="border rounded-md bg-card overflow-auto"><table className="table-erp">
-      <thead><tr><th>Nota fiscal</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Volumes</th><th>Situação da entrega</th><th>Ocorrências</th><th>Devoluções</th></tr></thead>
+      <thead><tr><th>Nota fiscal</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Volumes</th><th>Situação da entrega</th><th>Ocorrências</th><th>Devoluções</th>{canWrite && <th>Ação</th>}</tr></thead>
       <tbody>{notas.map((n) => { const ds = devs.filter((x) => x.nota_origem_id === n.id); return <tr key={n.id}>
         <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /></td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{cityKey(n)}</td>
         <td className="text-right">{fmtKg(n.peso)}</td><td className="text-right">{fmtNum(n.volumes)}</td>
         <td>{!n.recebida ? "Aguardando disponibilidade física" : NOTA_STATUS_LABEL[n.status] ?? n.status}{data.pendentes.has(n.id) && n.status !== "entregue" ? " • canhoto aguardando aprovação" : ""}</td>
         <td><OcorrenciaBadge nota={n} /></td>
         <td>{ds.length ? <span className="inline-flex flex-wrap items-center gap-1">{ds.map((x) => <span key={x.id} className="inline-flex items-center gap-1">D{x.controle}{x.numero_nf ? ` (NF ${x.numero_nf})` : ""}{canWrite ? <ReturnWeightButton devolucao={x} /> : returnIsPending(x) ? " • peso pendente" : ` • ${fmtNum(Number(x.peso_devolvido), 3)} kg`}</span>)}</span> : "—"}</td>
-      </tr>; })}{!notas.length && <tr><td colSpan={8} className="text-muted-foreground">Sem notas.</td></tr>}</tbody></table></div>
+        {canWrite && <td><BaixaEntregaButton nota={n} /></td>}
+      </tr>; })}{!notas.length && <tr><td colSpan={canWrite ? 9 : 8} className="text-muted-foreground">Sem notas.</td></tr>}</tbody></table></div>
     {canFinance && <div className="rounded-md border bg-card p-2">
       <div className="flex flex-wrap items-center gap-2 mb-2"><h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Resumo Financeiro do Romaneio</h4>
         {(fin.devolucoesPendentes > 0 || fin.pendentes > 0 || fin.desatualizadas > 0) && <span className="rounded border border-warning/50 bg-warning/15 px-1.5 text-xs"><AlertTriangle className="inline h-3 w-3 mr-1" />Cálculo ainda não consolidado{fin.devolucoesPendentes ? ` • ${fin.devolucoesPendentes} devolução(ões) sem peso conferido` : ""}{fin.desatualizadas ? ` • ${fin.desatualizadas} nota(s) com frete já fechado sem o ajuste da devolução` : ""}</span>}
