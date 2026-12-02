@@ -1,5 +1,5 @@
 import { pageHead } from "@/lib/page-head";
-import { OcorrenciaBadge, OcorrenciaGrupoBadge, useOcorrencias } from "@/components/Ocorrencias";
+import { OcorrenciaBadge, useOcorrencias } from "@/components/Ocorrencias";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +26,7 @@ import { occurrenceState } from "@/lib/occurrence-rules";
 import { importGroupKey } from "@/lib/nfe-rules";
 import { fitOneLine, groupedNumberWidth } from "@/lib/print-fit";
 import { useClientAliases } from "@/hooks/useClientAliases";
-import { CargaLink, NotaLink, NotaLinks } from "@/components/Consulta";
+import { CargaLink } from "@/components/Consulta";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { EMPTY_VALUE } from "@/lib/column-filters";
 import { canAddNotesToOutboundLoad, canOfficeDeliverNote, notesRemovableFromOutboundLoad } from "@/lib/load-lifecycle";
@@ -73,7 +73,7 @@ let displayClient = (n: any): string => n.cliente ?? "";
 const COLS: ColDef[] = [
   { key: "data_chegada", label: "Recebimento", width: 120, get: (n) => n.data_chegada ?? "", render: (n) => <span title={permanencia(n.data_chegada, hojeTeresina())}>{fmtDate(n.data_chegada ? n.data_chegada + "T12:00:00" : null)} <span className="text-[10px] text-muted-foreground">· {permanencia(n.data_chegada, hojeTeresina()).replace("Recebida hoje", "hoje").replace(/ dias? no depósito/, "d").replace("Sem data de recebimento", "")}</span></span>, edit: { field: "data_chegada", type: "date" } },
   { key: "transporte", label: "Transporte", width: 130, options: true, get: (n) => n.entrada?.numero_transporte ?? "", render: (n) => n.entrada?.numero_transporte || "—" },
-  { key: "transportadora", label: "Transportadora", width: 180, options: true, get: (n) => n.entrada?.transportadora ?? "" },
+  { key: "transportadora", label: "Transportadora", width: 180, options: true, get: (n) => n.entrada?.transportadora ?? "", render: (n) => <span className="block truncate" title={n.entrada?.transportadora}>{n.entrada?.transportadora || "—"}</span> },
   { key: "numero", label: "Nº NF", width: 110, get: (n) => (n.numeros_agrupados?.length ? n.numeros_agrupados.join(", ") : n.numero) },
   { key: "fornecedor", label: "Fornecedor", width: 180, get: (n) => n.fornecedor ?? "", options: true },
   { key: "cliente", label: "Cliente", width: 200, get: (n) => displayClient(n), render: (n) => <span title={n.cliente}>{displayClient(n)}</span>, edit: { field: "cliente", type: "text" } },
@@ -511,7 +511,7 @@ function NotasPage() {
             {n.numeros_agrupados.map((num: string) => <div key={num}>{num}</div>)}</PopoverContent>
         </Popover>
       );
-    } else if (col.key === "numero") content = <NotaLink id={n.id} numero={n.numero} />;
+    } else if (col.key === "numero") content = <OcorrenciaBadge nota={n} variant="number" />;
     else content = col.render ? col.render(n) : (String(col.get(n)) || "—");
     if (col.key === "numero") content = <>{content}{n.observacoes ? <span title={n.observacoes} aria-label="Tem observação" className="ml-1 inline-block h-2 w-2 rounded-full bg-primary align-middle" /> : null}</>;
     return (
@@ -527,7 +527,7 @@ function NotasPage() {
   }
 
   function GroupCell({ ns, col, totals }: { ns: any[]; col: ColDef; totals: { peso: number; volumes: number; valor: number } }) {
-    if (col.key === "numero") return <><NotaLinks notas={ns.map((n) => ({ id: n.id, numero: n.numero }))} /><OcorrenciaGrupoBadge notas={ns} /></>;
+    if (col.key === "numero") return <span className="inline-flex max-w-full flex-wrap gap-x-1">{ns.map((n, i) => <span key={n.id}><OcorrenciaBadge nota={n} variant="number" />{i < ns.length - 1 ? "," : ""}</span>)}</span>;
     if (col.key === "peso") return fmtNum(totals.peso, 3);
     if (col.key === "volumes") return fmtNum(totals.volumes);
     if (col.key === "valor") return fmtBRL(totals.valor);
@@ -718,7 +718,8 @@ function NotasPage() {
 
       <div className="bg-card border rounded-md overflow-hidden">
         <div className="max-h-[calc(100vh-280px)] overflow-auto outline-none" tabIndex={0} onKeyDown={onKey}>
-          <table className="table-erp" style={{ tableLayout: "fixed", width: "max-content", minWidth: "100%" }}>
+          <table className="table-erp" style={{ tableLayout: "fixed", width: 36 + cols.reduce((total, col) => total + (view.widths[col.key] ?? col.width), 0), minWidth: "100%" }}>
+            <colgroup><col style={{ width: 36 }} />{cols.map(col => <col key={col.key} style={{ width: view.widths[col.key] ?? col.width }} />)}</colgroup>
             <thead>
               <tr>
                 <th style={{ width: 36 }}>
@@ -743,15 +744,15 @@ function NotasPage() {
                 const expanded = expandedGroups.has(key);
                 const totals = sum(ns);
                 const individualRows = ns.map((n: any) => (
-                  <tr key={n.id} aria-selected={selected.has(n.id)} className={occurrenceMap.has(n.id) ? "occurrence-row" : selected.has(n.id) ? "!bg-primary/10" : ""}>
+                  <tr key={n.id} aria-selected={selected.has(n.id)} className={selected.has(n.id) ? "!bg-primary/10" : ""}>
                     <td><input type="checkbox" checked={selected.has(n.id)} disabled={!canWrite && !canFinance} onChange={() => toggle(n.id)} /></td>
                     {cols.map((c) => Cell({ n, col: c }))}
                   </tr>
                 ));
                 if (!grouped) return individualRows;
-                return [<tr key={key} aria-selected={ns.every(n => selected.has(n.id))} className={ns.some(n=>occurrenceMap.has(n.id))?"occurrence-row":ns.every(n => selected.has(n.id)) ? "!bg-primary/10" : ""}>
+                return [<tr key={key} aria-selected={ns.every(n => selected.has(n.id))} className={ns.every(n => selected.has(n.id)) ? "!bg-primary/10" : ""}>
                   <td><input type="checkbox" aria-label={`Selecionar grupo ${displayClient(ns[0])}`} disabled={!canWrite && !canFinance} checked={ns.every(n => selected.has(n.id))} onChange={e => { const next = new Set(selected); ns.forEach(n => e.target.checked ? next.add(n.id) : next.delete(n.id)); setSelected(next); }} /></td>
-                  {cols.map((c) => <td key={c.key} className={`${c.align === "right" ? "text-right" : ""} ${c.key === "numero" ? "font-mono" : ""}`} style={{ maxWidth: c.key === "numero" ? undefined : view.widths[c.key] ?? c.width }}>{GroupCell({ ns, col: c, totals })}</td>)}
+                  {cols.map((c) => <td key={c.key} className={`${c.align === "right" ? "text-right" : ""} ${c.key === "numero" ? "font-mono !whitespace-normal" : "overflow-hidden text-ellipsis"}`} style={{ maxWidth: view.widths[c.key] ?? c.width }}>{GroupCell({ ns, col: c, totals })}</td>)}
                 </tr>];
               })}
               {filtered.length === 0 && (

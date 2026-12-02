@@ -29,6 +29,7 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-occurrence: var(--occurrence);
   --color-info: var(--info);
   --color-transit: var(--transit);
   --color-transit-border: var(--transit-border);
@@ -57,6 +58,7 @@
 
 :root {
   --occurrence-row: #FFF1F2;
+  --occurrence: oklch(0.60 0.17 50);
   --radius: 0.375rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.20 0.03 250);
@@ -103,6 +105,7 @@
 
 .dark {
   --occurrence-row: oklch(0.27 0.045 20);
+  --occurrence: oklch(0.78 0.16 50);
   --background: oklch(0.16 0.02 250);
   --foreground: oklch(0.95 0.01 240);
   --card: oklch(0.20 0.02 250);

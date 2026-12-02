@@ -138,3 +138,7 @@
 
 ## Valor fixo por grupo de cidades — 30/11/2026
 - [x] Regra de frete do fornecedor: "Possui valor fixo por grupo de cidades?" com janela pop-up para montar grupos (nome, valor fixo por nota e cidades), sem repetir cidade entre grupos; demais cidades seguem o método padrão.
+
+## Ajustes Depósito — 02/12/2026
+- [x] Transportadora com reticências e nome completo ao apontar; colunas com largura fixa.
+- [x] Ocorrência destacada apenas no número da NF, inclusive nos grupos, abrindo a consulta compartilhada sem botão duplicado nem cor na linha inteira.

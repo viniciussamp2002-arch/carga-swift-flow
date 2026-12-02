@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { NotaLink } from "@/components/Consulta";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,12 +45,13 @@ export function OcorrenciaGrupoBadge({ notas }: { notas: Nota[] }) {
   return <span className="inline-flex flex-wrap gap-1 ml-2">{affected.map(n => <OcorrenciaBadge key={n.id} nota={n} showNumber />)}</span>;
 }
 
-export function OcorrenciaBadge({ nota, showNumber = false, allowCreate = false, etapa = "recebimento" }: { nota: Nota; showNumber?: boolean; allowCreate?: boolean; etapa?: string }) {
+export function OcorrenciaBadge({ nota, showNumber = false, allowCreate = false, etapa = "recebimento", variant = "badge" }: { nota: Nota; showNumber?: boolean; allowCreate?: boolean; etapa?: string; variant?: "badge" | "number" }) {
   const map = useOcorrencias();
   const { canWrite } = useAuth();
   const [open, setOpen] = useState(false);
   const [create, setCreate] = useState(false);
   const list = map.get(nota.id) ?? [];
+  if (variant === "number") return <span title={list.length ? occurrenceState(list) : undefined}><NotaLink id={nota.id} numero={nota.numero} className={list.length ? "text-occurrence font-semibold hover:!text-occurrence" : ""} /></span>;
   if (!list.length && !(allowCreate && canWrite)) return null;
   const pending = list.some(o => o.status !== "resolvida");
   return <>
