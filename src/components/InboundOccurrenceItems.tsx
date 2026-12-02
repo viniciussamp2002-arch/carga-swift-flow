@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { Fragment, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,9 +16,10 @@ import { toast } from "sonner";
 
 export function InboundOccurrenceItems({ notes, transporte, etapa = "recebimento", readOnly = false }: { notes: ReceivingNote[]; transporte?: string; etapa?: string; readOnly?: boolean }) {
   const map = useOcorrencias();
+  const supplierName = useSupplierNames();
   const { canWrite } = useAuth();
   const [expanded, setExpanded] = useState<string | null>(null);
-  return <div className="overflow-auto"><table className="table-erp"><thead><tr><th>NF</th><th>Fornecedor</th><th>Cliente</th><th>Ocorrências</th></tr></thead><tbody>{notes.map(n => <Fragment key={n.id}><tr className={map.has(n.id) ? "occurrence-row" : ""} onClick={() => setExpanded(expanded === n.id ? null : n.id)}><td><Button variant="ghost" size="sm" aria-expanded={expanded === n.id}>{expanded === n.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}NF {n.numero}</Button></td><td>{n.fornecedor}</td><td>{n.cliente}</td><td><OcorrenciaBadge nota={n} etapa={etapa} />{!map.has(n.id) && "Sem ocorrência"}</td></tr>{expanded === n.id && <tr><td colSpan={4}><ProductItems note={n} transporte={transporte} etapa={etapa} writable={canWrite && !readOnly} /></td></tr>}</Fragment>)}</tbody></table></div>;
+  return <div className="overflow-auto"><table className="table-erp"><thead><tr><th>NF</th><th>Fornecedor</th><th>Cliente</th><th>Ocorrências</th></tr></thead><tbody>{notes.map(n => <Fragment key={n.id}><tr className={map.has(n.id) ? "occurrence-row" : ""} onClick={() => setExpanded(expanded === n.id ? null : n.id)}><td><Button variant="ghost" size="sm" aria-expanded={expanded === n.id}>{expanded === n.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}NF {n.numero}</Button></td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td>{n.cliente}</td><td><OcorrenciaBadge nota={n} etapa={etapa} />{!map.has(n.id) && "Sem ocorrência"}</td></tr>{expanded === n.id && <tr><td colSpan={4}><ProductItems note={n} transporte={transporte} etapa={etapa} writable={canWrite && !readOnly} /></td></tr>}</Fragment>)}</tbody></table></div>;
 }
 function ProductItems({ note, transporte, etapa, writable }: { note: ReceivingNote; transporte?: string; etapa: string; writable: boolean }) {
   const items = Array.isArray(note.itens_xml) ? note.itens_xml as NFeItem[] : [];

@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Decimal from "decimal.js";
@@ -36,6 +37,7 @@ function palletSlices(data: WorkspaceData, itemId: string) {
 /** "Dar Baixa no Estoque": partial or total exit by modality; records a numbered receipt and never goes below zero. */
 export function WriteOffButton({ data, picked, done }: { data: WorkspaceData; picked: string[]; done: () => void }) {
   const qc = useQueryClient();
+  const supplierName = useSupplierNames();
   const [open, setOpen] = useState(false);
   const [mod, setMod] = useState("coleta");
   const [dados, setDados] = useState<Record<string, string>>({});
@@ -80,7 +82,7 @@ export function WriteOffButton({ data, picked, done }: { data: WorkspaceData; pi
       toast.success(`Baixa registrada — comprovante ${ref}`);
       if (mod === "coleta" || mod === "retirada") {
         const items = itens.map((i) => ({ ...i }));
-        downloadBlob(await pickupReceiptPdf({ coleta: ref, fornecedor: dados["fornecedor"] ?? "", motorista: dados["motorista"] ?? dados["responsavel"] ?? "", placa: dados["placa"] ?? "", conferente: dados["conferente"] ?? dados["funcao"] ?? "", data: (dados["data"] ?? "").split("-").reverse().join("/"), observacoes: dados["observacoes"] ?? "" }, items, totalsByUnit(items)), `comprovante-${ref}.pdf`);
+        downloadBlob(await pickupReceiptPdf({ coleta: ref, fornecedor: supplierName(dados["fornecedor"]), motorista: dados["motorista"] ?? dados["responsavel"] ?? "", placa: dados["placa"] ?? "", conferente: dados["conferente"] ?? dados["funcao"] ?? "", data: (dados["data"] ?? "").split("-").reverse().join("/"), observacoes: dados["observacoes"] ?? "" }, items, totalsByUnit(items)), `comprovante-${ref}.pdf`);
       }
       setOpen(false); done();
       await qc.invalidateQueries({ queryKey: returnsOptions.queryKey }); qc.invalidateQueries({ queryKey: ["devolucao-coletas"] });
@@ -91,7 +93,7 @@ export function WriteOffButton({ data, picked, done }: { data: WorkspaceData; pi
     <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}><DialogContent className="max-w-3xl max-h-[90vh] overflow-auto">
       <DialogHeader><DialogTitle>Dar baixa no estoque de devoluções</DialogTitle></DialogHeader>
       <div><Label>Modalidade</Label><select aria-label="Modalidade da baixa" className="h-9 w-full border rounded px-2 bg-background" value={mod} onChange={(e) => setMod(e.target.value)}>{Object.entries(WRITE_OFF_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-      <div className="grid sm:grid-cols-3 gap-2">{(WRITE_OFF_FIELDS[mod] ?? []).map((f) => <div key={f.key}><Label className="text-[11px]">{f.label}{f.required ? " *" : ""}</Label><Input aria-label={f.label} type={f.type ?? "text"} className="h-9" value={dados[f.key] ?? ""} onChange={(e) => setDados({ ...dados, [f.key]: e.target.value })} /></div>)}</div>
+      <div className="grid sm:grid-cols-3 gap-2">{(WRITE_OFF_FIELDS[mod] ?? []).map((f) => <div key={f.key}><Label className="text-[11px]">{f.label}{f.required ? " *" : ""}</Label><Input aria-label={f.label} type={f.type ?? "text"} className="h-9" value={f.key === "fornecedor" ? supplierName(dados[f.key]) : dados[f.key] ?? ""} onChange={(e) => setDados({ ...dados, [f.key]: e.target.value })} /></div>)}</div>
       {mod === "refaturamento" && <p className="text-xs text-muted-foreground">Registre a baixa somente quando a mercadoria sair fisicamente.</p>}
       <table className="table-erp w-full"><thead><tr><th>NF dev. / origem</th><th>Produto</th><th>Lote</th><th>Classif.</th><th className="text-right">Disponível</th><th>Quantidade da baixa</th></tr></thead><tbody>
         {picked.map((id) => { const i = itemInfo(data, id); return <tr key={id}><td>{i.nfDev} / {i.nfOrig}</td><td>{i.codigo} · {i.produto}</td><td>{i.lote || "—"}</td><td>{i.classif}</td><td className="text-right">{fmtNum(avail(id), 3)} {i.unidade}</td>
@@ -105,11 +107,12 @@ export function WriteOffButton({ data, picked, done }: { data: WorkspaceData; pi
 /** Numbered receipts of every write-off, with reprint and later upload of the signed copy. */
 export function CollectionsTab() {
   const qc = useQueryClient();
+  const supplierName = useSupplierNames();
   const { data = [] } = useQuery({ queryKey: ["devolucao-coletas"], queryFn: async () => { const r = await supabase.from("devolucao_coletas").select("*").order("numero", { ascending: false }); if (r.error) throw r.error; return r.data; } });
   const [busy, setBusy] = useState<string | null>(null);
   async function reprint(c: any) {
     const d = c.dados ?? {}; const items = (c.itens ?? []) as PickupItem[];
-    downloadBlob(await pickupReceiptPdf({ coleta: `C${c.numero}`, fornecedor: d.fornecedor ?? "", motorista: d.motorista ?? d.responsavel ?? "", placa: d.placa ?? "", conferente: d.conferente ?? d.funcao ?? "", data: String(d.data ?? "").split("-").reverse().join("/"), observacoes: d.observacoes ?? "" }, items, totalsByUnit(items)), `comprovante-C${c.numero}.pdf`);
+    downloadBlob(await pickupReceiptPdf({ coleta: `C${c.numero}`, fornecedor: supplierName(d.fornecedor), motorista: d.motorista ?? d.responsavel ?? "", placa: d.placa ?? "", conferente: d.conferente ?? d.funcao ?? "", data: String(d.data ?? "").split("-").reverse().join("/"), observacoes: d.observacoes ?? "" }, items, totalsByUnit(items)), `comprovante-C${c.numero}.pdf`);
   }
   async function attach(c: any, file: File) {
     setBusy(c.id);
@@ -123,7 +126,7 @@ export function CollectionsTab() {
   }
   async function open(path: string) { const s = await supabase.storage.from("ocorrencias").createSignedUrl(path, 600); if (s.data) window.open(s.data.signedUrl, "_blank"); else toast.error("Não foi possível abrir"); }
   return <div className="overflow-auto"><table className="table-erp min-w-max"><thead><tr><th>Comprovante</th><th>Modalidade</th><th>Data</th><th>Fornecedor / destinatário</th><th>Itens</th><th>Total</th><th>Assinado</th><th /></tr></thead><tbody>
-    {data.map((c: any) => { const d = c.dados ?? {}; const items = (c.itens ?? []) as PickupItem[]; return <tr key={c.id}><td>C{c.numero}</td><td>{WRITE_OFF_LABEL[c.modalidade] ?? c.modalidade}</td><td>{String(d.data ?? "").split("-").reverse().join("/") || fmtDateTime(c.created_at)}</td><td>{d.fornecedor || d.destinatario || d.comprador || d.responsavel || "—"}</td><td>{items.length}</td><td>{totalsByUnit(items)}</td>
+    {data.map((c: any) => { const d = c.dados ?? {}; const items = (c.itens ?? []) as PickupItem[]; return <tr key={c.id}><td>C{c.numero}</td><td>{WRITE_OFF_LABEL[c.modalidade] ?? c.modalidade}</td><td>{String(d.data ?? "").split("-").reverse().join("/") || fmtDateTime(c.created_at)}</td><td>{supplierName(d.fornecedor) || d.destinatario || d.comprador || d.responsavel || "—"}</td><td>{items.length}</td><td>{totalsByUnit(items)}</td>
       <td>{(c.anexos ?? []).length ? (c.anexos as string[]).map((p, i) => <button key={p} className="underline mr-1" onClick={() => open(p)}>via {i + 1}</button>) : <span className="text-muted-foreground">Pendente</span>}</td>
       <td className="whitespace-nowrap"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => reprint(c)}><Printer className="h-3 w-3 mr-1" />Reimprimir</Button>
         <label className="ml-2 text-xs underline cursor-pointer inline-flex items-center gap-1"><Paperclip className="h-3 w-3" />{busy === c.id ? "Enviando…" : "Anexar assinado"}<input type="file" accept=".pdf,.jpg,.jpeg,.png" className="sr-only" disabled={busy === c.id} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) attach(c, f); }} /></label></td></tr>; })}

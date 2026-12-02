@@ -12,7 +12,7 @@ import { fmtKg, fmtNum } from "@/lib/format";
 import { canPlanNotes, nextPlanNumber, planTotals, type PlanNote } from "@/lib/planning";
 
 export type Planejamento = { id: string; numero: string; identificacao: string; observacoes: string; sequencia: string[]; created_at: string; created_by_nome: string | null; notas: PlanNote[] };
-const NOTE_COLS = "id,numero,cliente,cnpj_destinatario,fornecedor,cidade,uf,peso,volumes,status,carga_id,recebida,planejamento_id,romaneio_id,romaneio:romaneio_id(numero)";
+const NOTE_COLS = "id,numero,cliente,cnpj_destinatario,fornecedor,cnpj_emissor,cidade,uf,peso,volumes,status,carga_id,recebida,planejamento_id,romaneio_id,romaneio:romaneio_id(numero)";
 
 /** Active plans with their reserved notes. Plans never own notes: the note row just points at its plan. */
 export function usePlanejamentos(enabled = true) {

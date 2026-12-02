@@ -5,3 +5,4 @@
 - A note is in one plan (`planejamento_id`) or one load, never both; only `planejamento_enviar_separacao` creates the load; plan edits need no justification.
 - Depósito/Agendamentos/Rancheiro are views of the same notes (`noteArea`); all share `PlanejarButton`/`GerarCargaDialog`, never a per-tab assembly.
 - Default screen sequences live in `default-order.ts` and apply only while no column sort is chosen; "Em planejamento" is a display label derived from `planejamento_id`, never a stored status.
+- Supplier labels use `supplier-display` and `useSupplierNames` only for presentation; preserve fiscal names, IDs, grouping keys and saved snapshots to avoid changing operational identity.

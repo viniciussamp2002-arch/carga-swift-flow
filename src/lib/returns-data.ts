@@ -18,7 +18,7 @@ export const returnsOptions = queryOptions({ queryKey: ["returns-workspace"], qu
     all(supabase.from("devolucao_alocacoes").select("*").order("created_at")),
     all(supabase.from("devolucao_movimentos").select("*").order("created_at")),
     all(supabase.from("devolucao_reservas").select("*").order("created_at")),
-    all(supabase.from("notas_fiscais").select("id,numero,chave_nfe,fornecedor,cliente,cidade,uf,itens_xml").order("numero")),
+    all(supabase.from("notas_fiscais").select("id,numero,chave_nfe,fornecedor,cnpj_emissor,cliente,cidade,uf,itens_xml").order("numero")),
     all(supabase.from("profiles").select("id,nome").order("nome")),
     all(supabase.from("fornecedores").select("id,nome").order("nome")),
     all(supabase.from("motoristas").select("id,nome").order("nome")),

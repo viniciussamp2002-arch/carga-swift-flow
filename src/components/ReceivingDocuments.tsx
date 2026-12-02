@@ -1,3 +1,6 @@
+import { supplierLabelFromNotes } from "@/lib/supplier-display";
+import { useSupplierNames } from "@/hooks/useSupplierNames";
+import { receivingDisplaySnapshot } from "@/lib/supplier-snapshots";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -122,6 +125,7 @@ function ReceivingForm({
 }) {
   const { user, canReceive: authorized, isAdmin } = useAuth();
   const canWrite = authorized && !readOnly;
+  const supplierName = useSupplierNames();
   const qc = useQueryClient();
   const defaults = initialReceivingData(load, notes, user?.email || "");
   const [form, setForm] = useState<ReceivingData>(() =>
@@ -269,7 +273,7 @@ function ReceivingForm({
     issued: string,
     download = false,
   ) {
-    const blob = await receivingPdf(data, kind, version, responsible, issued);
+    const blob = await receivingPdf(receivingDisplaySnapshot(data, supplierName, notes), kind, version, responsible, issued);
     const url = URL.createObjectURL(blob);
     const name = `${kind}-${data.transporte || load.id}-v${version}.pdf`;
     if (download) {
@@ -428,7 +432,7 @@ function ReceivingForm({
         </span>
       </div>
       <p className="text-sm">
-        <b>Fornecedores:</b> {defaults.fornecedores.join(" · ") || "—"}
+        <b>Fornecedores:</b> {defaults.fornecedores.map(f => supplierLabelFromNotes(f, notes, supplierName)).join(" · ") || "—"}
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {txt("transporte", "Número do transporte")}

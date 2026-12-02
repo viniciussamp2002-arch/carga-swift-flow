@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,6 +57,7 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
 function NotaResumo({ id }: { id: string }) {
   const { canFinance, canWrite } = useAuth();
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
   const { data: n, isPending } = useQuery({
     queryKey: ["consulta-nota", id],
     queryFn: async () => {
@@ -86,7 +88,7 @@ function NotaResumo({ id }: { id: string }) {
     <Sec title="Informações gerais">
       <div className="grid sm:grid-cols-2 gap-1">
         <KV k="Chave de acesso" v={<span className="font-mono text-xs">{n.chave_nfe ?? "—"}</span>} />
-        <KV k="Fornecedor" v={n.fornecedor} />
+        <KV k="Fornecedor" v={supplierName(n.fornecedor, n.cnpj_emissor)} />
         <KV k="Cliente" v={nome} />
         {nome !== n.cliente && <KV k="Razão social original" v={n.cliente} />}
         <KV k="Cidade / UF" v={`${n.cidade}/${n.uf ?? ""}`} />

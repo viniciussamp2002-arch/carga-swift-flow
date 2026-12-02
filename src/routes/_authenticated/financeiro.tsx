@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -54,6 +55,7 @@ function useFinanceData(enabled: boolean) {
 
 function Finance() {
   const { canFinance } = useAuth();
+  const supplierName = useSupplierNames();
   const [month, setMonth] = useState(today().slice(0, 7));
   const [supplier, setSupplier] = useState<string | null>(null);
   const [reports, setReports] = useState(false);
@@ -65,14 +67,14 @@ function Finance() {
   const { from, to } = monthRange(month);
   const cards = supplierFinanceCards(rows, data.items, data.cobrancas, data.pagamentos, from, to);
   if (reports) return <Reports rows={rows} data={data} back={() => setReports(false)} />;
-  if (supplier) { const card = cards.find((c) => c.key === supplier); return <SupplierArea supplierKeyValue={supplier} nome={card?.nome ?? "Fornecedor"} rows={rows} data={data} back={() => setSupplier(null)} />; }
+  if (supplier) { const card = cards.find((c) => c.key === supplier); return <SupplierArea supplierKeyValue={supplier} nome={supplierName(card?.nome ?? "Fornecedor", null, card?.key)} rows={rows} data={data} back={() => setSupplier(null)} />; }
   return <div>
     <PageHeader title="Financeiro" subtitle="Entrega confirmada → Pendentes de envio → Enviadas para cobrança → Pagas"
       actions={<><div className="flex items-center gap-1"><Label className="text-xs">Pagamentos do mês</Label><Input aria-label="Mês dos pagamentos" type="month" className="h-9 w-40" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
         <Button variant="outline" onClick={() => setReports(true)}>Relatórios</Button></>} />
     <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {cards.map((c) => <button key={c.key} type="button" onClick={() => setSupplier(c.key)} className="text-left bg-card border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow flex flex-col gap-2">
-        <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{c.nome}</div>
+        <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{supplierName(c.nome, null, c.key)}</div>
         <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Pendentes de envio</div><div className="flex justify-between"><span>{c.pendNotas} NF</span><b>{fmtBRL(c.pendValor)}</b></div>
           {c.pendCalculo > 0 && <div className="text-[11px] text-warning-foreground">{c.pendCalculo} NF com cálculo pendente (não somadas)</div>}</div>
         <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Enviadas para cobrança</div><div className="flex justify-between"><span>{c.envNotas} NF</span><b>{fmtBRL(c.envSaldo)}</b></div></div>
@@ -227,10 +229,11 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
 }
 
 function Reports({ rows, data, back }: { rows: (FinRow & { raw: any })[]; data: Data; back: () => void }) {
+  const supplierName = useSupplierNames();
   const [f, setF] = useState({ fornecedor: "all", base: "entrega" as "entrega" | "envio" | "pagamento", de: "", ate: "", situacao: "all" });
   const cobById = new Map(data.cobrancas.map((c: any) => [c.id, c]));
   const itemByFin = new Map((data.items as Item[]).filter((i) => i.ativo).map((i) => [i.financeiro_id, i]));
-  const suppliers = [...new Map(rows.map((r) => [supplierKey(r), r.fornecedor_nome])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const suppliers = [...new Map(rows.map((r) => [supplierKey(r), supplierName(r.fornecedor_nome, r.raw.notas_fiscais?.cnpj_emissor, r.fornecedor_id)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const lines = rows.flatMap((r) => {
     const it = itemByFin.get(r.id); const c: any = it ? cobById.get(it.cobranca_id) : undefined;
     const st = financeStage(r, it, c); if (!st) return [];
@@ -247,7 +250,7 @@ function Reports({ rows, data, back }: { rows: (FinRow & { raw: any })[]; data: 
   const sum = (fn: (l: typeof lines[number]) => number) => lines.reduce((s, l) => s + fn(l), 0);
   const tot = { notas: lines.length, pend: sum((l) => (l.st === "pendente" && l.r.calculado ? l.r.valor_frete : 0)), env: sum((l) => (l.st !== "pendente" ? l.r.valor_frete : 0)), rec: sum((l) => l.recebido) };
   const ST: Record<string, string> = { pendente: "Pendente de envio", enviada: "Enviada", paga: "Paga" };
-  const table = lines.map((l) => { const n = l.r.raw.notas_fiscais; return [l.r.fornecedor_nome, n?.numero ?? "", n?.cliente ?? "", d(l.r.data_entrega), l.c ? `#${l.c.numero}` : "—", d(l.c?.enviada_em), d(l.lastPay), l.r.calculado ? fmtBRL(l.r.valor_frete) : "Cálculo pendente", fmtBRL(l.recebido), ST[l.st] ?? l.st, data.docs.get(n?.id)?.numero ?? ""]; });
+  const table = lines.map((l) => { const n = l.r.raw.notas_fiscais; return [supplierName(l.r.fornecedor_nome, n?.cnpj_emissor, l.r.fornecedor_id), n?.numero ?? "", n?.cliente ?? "", d(l.r.data_entrega), l.c ? `#${l.c.numero}` : "—", d(l.c?.enviada_em), d(l.lastPay), l.r.calculado ? fmtBRL(l.r.valor_frete) : "Cálculo pendente", fmtBRL(l.recebido), ST[l.st] ?? l.st, data.docs.get(n?.id)?.numero ?? ""]; });
   const headers = ["Fornecedor", "NF", "Cliente", "Entrega", "Cobrança", "Envio", "Pagamento", "Frete", "Recebido", "Situação", "CT-e/NFS-e"];
   const summary = `${tot.notas} notas · Pendente de envio ${fmtBRL(tot.pend)} · Enviado ${fmtBRL(tot.env)} · Recebido ${fmtBRL(tot.rec)} · Saldo a receber ${fmtBRL(tot.env - tot.rec)}`;
   return <div>

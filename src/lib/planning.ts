@@ -3,7 +3,7 @@ import { clientGroupKey } from "./client-display";
 import type { MapGroup } from "./load-layout";
 
 export type PlanNote = {
-  id: string; numero: string; cliente?: string | null; cnpj_destinatario?: string | null; fornecedor?: string | null;
+  id: string; numero: string; cliente?: string | null; cnpj_destinatario?: string | null; fornecedor?: string | null; cnpj_emissor?: string | null;
   cidade?: string | null; uf?: string | null; peso?: number | string | null; volumes?: number | string | null;
   planejamento_id?: string | null; romaneio_id?: string | null; romaneio?: { numero: string } | null;
 };

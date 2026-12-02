@@ -149,3 +149,6 @@
 - [x] Cargas Montadas: filtros por coluna, ordem separação/carregamento → em rota → finalizada, clique na linha abre, um único menu Ações.
 - [x] Agendamentos: coluna Carga com link direto para a carga.
 - [x] Entregas em Rota: uma linha por carga que expande as notas, menu Ações por nota, sem coluna Status e sem Entregas concluídas (reversão de aprovação movida para Notas Entregues).
+
+## Nomes de fornecedores — 02/12/2026
+- [x] Usar nome fantasia em telas, consultas, filtros e impressões, sem mudar dados fiscais; razão social quando vazio. Conferidos cadastro, NF 2563604, consulta, busca, impressão, entrada e mapa de saída; sem publicação.

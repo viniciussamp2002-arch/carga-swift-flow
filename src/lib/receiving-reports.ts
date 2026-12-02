@@ -67,7 +67,7 @@ export const receivingReportsOptions = queryOptions({
         all((from) =>
           supabase
             .from("notas_fiscais")
-            .select("id,numero,fornecedor,carga_entrada_id")
+            .select("id,numero,fornecedor,cnpj_emissor,carga_entrada_id")
             .order("id")
             .range(from, from + 999),
         ),

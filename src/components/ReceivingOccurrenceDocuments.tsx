@@ -1,3 +1,5 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
+import { occurrenceDisplaySnapshot } from "@/lib/supplier-snapshots";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,12 +28,14 @@ export function ReceivingOccurrenceDocuments({
   readOnly?: boolean;
 }) {
   const map = useOcorrencias();
+  const supplierName = useSupplierNames();
   const { canReceive } = useAuth();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const [supplement, setSupplement] = useState<Record<string, string>>({});
   const all = notes.flatMap((n) => map.get(n.id) || []);
+  const issuers = new Map(all.map(o => [o.id, notes.find(n => n.id === o.nota_id)?.cnpj_emissor]));
   const ids = receivingOccurrenceIds(all, load.id);
   const rows = all.filter((o) => ids.includes(o.id));
   const reports = useQuery({
@@ -72,7 +76,7 @@ export function ReceivingOccurrenceDocuments({
   ].filter((k): k is string => typeof k === "string");
   async function display(report: OccurrenceReport) {
     const blob = await occurrencePdf(
-      report.dados as unknown as OccurrenceSnapshot,
+      occurrenceDisplaySnapshot(report.dados as unknown as OccurrenceSnapshot, supplierName, issuers),
       report.registrado_por_nome || "",
       report.created_at,
     );
@@ -119,7 +123,7 @@ export function ReceivingOccurrenceDocuments({
         }),
     } as OccurrenceSnapshot;
     try {
-      const blob = await occurrencePdf(snapshot, "", new Date().toISOString());
+      const blob = await occurrencePdf(occurrenceDisplaySnapshot(snapshot, supplierName, issuers), "", new Date().toISOString());
       if (preview) URL.revokeObjectURL(preview.url);
       setPreview({ url: URL.createObjectURL(blob), name: `ocorrencia-${load.numero_transporte}.pdf` });
       setDraft(selected);

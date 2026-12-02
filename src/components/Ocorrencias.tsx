@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,7 +18,7 @@ import { AlertTriangle, Paperclip, Plus } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
 export { OC_TIPO_LABEL, OC_STATUS_LABEL } from "@/lib/occurrence-rules";
 type Occurrence = Database["public"]["Tables"]["ocorrencias"]["Row"];
-type Nota = { id: string; numero?: string; chave_nfe?: string | null; carga_entrada_id?: string | null; carga_id?: string | null; cliente?: string; fornecedor?: string };
+type Nota = { id: string; numero?: string; chave_nfe?: string | null; carga_entrada_id?: string | null; carga_id?: string | null; cliente?: string; cnpj_emissor?: string | null; fornecedor?: string };
 
 export function useOcorrencias() {
   const { canWrite, canReceive } = useAuth();
@@ -127,6 +128,7 @@ function OcorrenciasDetalhe({ nota, list, etapa, onClose }: { nota: Nota; list: 
 
 export function RegistrarOcorrencia({ nota, transporte, cargaEntradaId, etapa = "recebimento", item, quantidadeAfetada, onClose }: { nota: Nota; transporte?: string; cargaEntradaId?: string; etapa?: string; item?: NFeItem; quantidadeAfetada?: number; onClose: () => void }) {
   const { user } = useAuth();
+  const supplierName = useSupplierNames();
   const qc = useQueryClient();
   const idRef = useRef(crypto.randomUUID());
   const uploaded = useRef<string[]>([]);
@@ -157,7 +159,7 @@ export function RegistrarOcorrencia({ nota, transporte, cargaEntradaId, etapa = 
   return <Dialog open onOpenChange={o => !o && !mut.isPending && onClose()}><DialogContent className="max-w-lg max-h-[90vh] overflow-auto"><DialogHeader><DialogTitle>Registrar ocorrência</DialogTitle></DialogHeader>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <Field label="Nota fiscal"><Input value={nota.numero ?? ""} disabled /></Field><Field label="Transporte"><Input value={transporte ?? ""} disabled /></Field>
-      <Field label="Cliente"><Input value={nota.cliente ?? ""} disabled /></Field><Field label="Fornecedor"><Input value={nota.fornecedor ?? ""} disabled /></Field>
+      <Field label="Cliente"><Input value={nota.cliente ?? ""} disabled /></Field><Field label="Fornecedor"><Input value={supplierName(nota.fornecedor, nota.cnpj_emissor)} disabled /></Field>
       {item && <><Field label="Código do produto"><Input value={item.codigo} disabled /></Field><Field label="Produto"><Input value={item.descricao} disabled /></Field><Field label="Quantidade na NF"><Input value={`${fmtNum(item.quantidade)} ${unitLabel(item.unidade)}`} disabled /></Field></>}
       <Field label="Etapa"><Select value={f.etapa} onValueChange={v => setF({ ...f, etapa: v })}><SelectTrigger aria-label="Etapa da operação"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(OC_ETAPA_LABEL).map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></Field>
       <Field label="Tipo"><Select value={f.tipo} onValueChange={v => setF({ ...f, tipo: v })}><SelectTrigger aria-label="Tipo de ocorrência"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(OC_TIPO_LABEL).map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></Field>

@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { resultadoEntrega } from "@/lib/deadline-rules";
 import { NotaLink, CargaLink } from "@/components/Consulta";
 import { useClientAliases } from "@/hooks/useClientAliases";
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/notas-entregues")({
 
 function NotasEntreguesPage() {
   const aliasName = useClientAliases();
+  const supplierName = useSupplierNames();
   const canhotos = useCanhotosAprovados();
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
@@ -53,11 +55,11 @@ function NotasEntreguesPage() {
     for (const n of notas) {
       const cnpj = (n.cnpj_emissor ?? "").replace(/\D/g, "");
       const key = cnpj || n.fornecedor;
-      if (!m.has(key)) m.set(key, { key, nome: n.fornecedor || "Sem fornecedor", cnpj, notas: [] });
+      if (!m.has(key)) m.set(key, { key, nome: supplierName(n.fornecedor, n.cnpj_emissor) || "Sem fornecedor", cnpj, notas: [] });
       m.get(key)!.notas.push(n);
     }
     return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome));
-  }, [notas]);
+  }, [notas, supplierName]);
   const atual = grupos.find(g => g.key === aba) ?? grupos[0];
   const s = q.trim().toLowerCase();
   const lista = (atual?.notas ?? []).filter((n) => !s || [n.numero, n.cliente, n.cidade].some((v) => String(v ?? "").toLowerCase().includes(s)));

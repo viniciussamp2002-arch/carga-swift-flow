@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -25,13 +26,14 @@ import { ChevronDown, ChevronRight, GripVertical, Merge, Plus, Printer, Send, Tr
 export function PlanningBoard({ focus }: { focus?: string | undefined }) {
   const { canWrite } = useAuth();
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
   const name = (n: PlanNote) => alias(n.cliente ?? "", n.cnpj_destinatario ?? null);
   const { data: planos = [], isPending } = usePlanejamentos();
   const [open, setOpen] = useState<Set<string>>(new Set(focus ? [focus] : []));
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [novo, setNovo] = useState(false);
   useEffect(() => { if (focus) setOpen((s) => new Set(s).add(focus)); }, [focus]);
-  const print = (list: Planejamento[]) => { if (!list.length) return; if (!printPlans(list, name)) toast.error("Permita pop-ups para imprimir"); };
+  const print = (list: Planejamento[]) => { if (!list.length) return; if (!printPlans(list, name, supplierName)) toast.error("Permita pop-ups para imprimir"); };
   const toggle = (set: Set<string>, id: string) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); return s; };
 
   return <div>
@@ -76,6 +78,7 @@ function SortableCity({ id, disabled, children }: { id: string; disabled: boolea
 
 function PlanDetail({ plano, outros, name, canWrite }: { plano: Planejamento; outros: Planejamento[]; name: (n: PlanNote) => string; canWrite: boolean }) {
   const qc = useQueryClient();
+  const supplierName = useSupplierNames();
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [destino, setDestino] = useState("");
   const [juntar, setJuntar] = useState("");
@@ -142,7 +145,7 @@ function PlanDetail({ plano, outros, name, canWrite }: { plano: Planejamento; ou
           <table className="table-erp"><tbody>{c.clientes.map((cl) => { const ids = cl.notas.map((n) => n.id); return <tr key={cl.key}>
             <td className="w-8">{canWrite && <Checkbox aria-label={`Selecionar cliente ${cl.nome}`} checked={allOf(ids)} onCheckedChange={(v) => pick(ids, v === true)} />}</td>
             <td className="w-[26%] font-medium">{cl.nome}{cl.romaneios.length > 0 && <span className="ml-1 rounded border px-1 text-[10px] font-semibold">Romaneio {cl.romaneios.join(", ")}</span>}</td>
-            <td className="w-[18%] text-muted-foreground">{cl.fornecedores.join(", ") || "—"}</td>
+            <td className="w-[18%] text-muted-foreground">{[...new Set(cl.notas.map(n => supplierName(n.fornecedor, n.cnpj_emissor)).filter(Boolean))].join(", ") || "—"}</td>
             <td><span className="inline-flex flex-wrap gap-x-2 gap-y-0.5 font-mono">{cl.notas.map((n) => <label key={n.id} className="inline-flex items-center gap-1">
               {canWrite && <input type="checkbox" aria-label={`Selecionar NF ${n.numero}`} checked={sel.has(n.id)} onChange={(e) => pick([n.id], e.target.checked)} />}<NotaLink id={n.id} numero={n.numero} /></label>)}</span></td>
             <td className="w-28 text-right">{fmtKg(cl.peso)}</td><td className="w-20 text-right">{fmtNum(cl.volumes)}</td>

@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
 import { NotaLink } from "@/components/Consulta";
 import { useClientAliases } from "@/hooks/useClientAliases";
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/_authenticated/ocorrencias")({
 
 function OccurrencesPage() {
   const aliasName = useClientAliases();
+  const supplierName = useSupplierNames();
   const map = useOcorrencias();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("todos");
@@ -26,7 +28,7 @@ function OccurrencesPage() {
   const { data: notes = [], isPending, error } = useQuery({ queryKey: ["ocorrencias-notas"], queryFn: async () => {
     const all = [];
     for (let from = 0; ; from += 1000) {
-      const result = await supabase.from("notas_fiscais").select("id, numero, cliente, cnpj_destinatario, fornecedor, chave_nfe, carga_entrada_id, carga_id, cargas_entrada(numero_transporte), cargas(numero)").order("id").range(from, from + 999);
+      const result = await supabase.from("notas_fiscais").select("id, numero, cliente, cnpj_destinatario, fornecedor, cnpj_emissor, chave_nfe, carga_entrada_id, carga_id, cargas_entrada(numero_transporte), cargas(numero)").order("id").range(from, from + 999);
       if (result.error) throw result.error;
       all.push(...(result.data ?? []));
       if (!result.data || result.data.length < 1000) break;
@@ -37,7 +39,7 @@ function OccurrencesPage() {
   const rows = Array.from(map.values()).flat().filter(o => {
     const n = byId.get(o.nota_id);
     return (status === "todos" || status === o.status) && (stage === "todas" || stage === o.etapa) &&
-      (!search.trim() || [n?.numero, n?.cliente, n?.fornecedor, o.descricao, o.resolucao].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
+      (!search.trim() || [n?.numero, n?.cliente, supplierName(n?.fornecedor, n?.cnpj_emissor), n?.fornecedor, o.descricao, o.resolucao].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
   });
   return <div>
     <PageHeader title="Ocorrências" subtitle={`${rows.length} ocorrência(s)`} />

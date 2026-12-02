@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Map as MapIcon, Route as RouteIcon, Paperclip } from "lucide-react";
@@ -32,6 +33,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   const { canWrite } = useAuth();
   const qc = useQueryClient();
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
   const nome = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const savedLayout: MapGroup[] = Array.isArray(carga.mapa_layout) ? carga.mapa_layout : [];
   const [mode, setMode] = useState<MapMode>((carga.mapa_modo as MapMode) ?? "individual");
@@ -48,7 +50,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   const ocMap = useOcorrencias();
   // Open occurrences of this load's notes: printed in the map's occurrences box and flagged in the sequence.
   const occs = useMemo(() => mapOccurrences(notas.flatMap((n) => ocMap.get(n.id) ?? []), layout.flatMap((g) => g.notas).map((id) => notas.find((n) => n.id === id)).filter(Boolean), OC_TIPO_LABEL), [ocMap, notas, layout]);
-  const rows = useMemo(() => layoutRows(layout, notas, occs.notas), [layout, notas, occs]);
+  const rows = useMemo(() => layoutRows(layout, notas.map(n => ({ ...n, fornecedor: supplierName(n.fornecedor, n.cnpj_emissor) })), occs.notas), [layout, notas, occs, supplierName]);
   const byId = new Map(notas.map((n) => [n.id, n]));
   const save = useMutation({
     mutationFn: async () => { const r = await supabase.rpc("salvar_mapa_carga", { _id: carga.id, _dados: { modo: mode, layout } as any }); if (r.error) throw r.error; },

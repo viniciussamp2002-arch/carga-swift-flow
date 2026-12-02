@@ -1,3 +1,5 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
+import { receivingDisplaySnapshot, occurrenceDisplaySnapshot } from "@/lib/supplier-snapshots";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -74,6 +76,7 @@ function Filter({
 }
 function ReceivingReportsPage() {
   const { data } = useSuspenseQuery(receivingReportsOptions);
+  const supplierName = useSupplierNames();
   const qc = useQueryClient();
   const { isAdmin, canReceive } = useAuth();
   const [tab, setTab] = useState("recibos");
@@ -101,6 +104,7 @@ function ReceivingReportsPage() {
   const [busy, setBusy] = useState(false);
   const loads = new Map(data.loads.map((l) => [l.id, l]));
   const notes = new Map(data.notes.map((n) => [n.id, n]));
+  const issuers = new Map(data.occurrences.map(o => [o.id, notes.get(o.nota_id)?.cnpj_emissor]));
   const signedIds = signedOccurrenceIds(data.links, data.attachments);
   const cancelled = new Set(data.cancellations.map((c) => c.recibo_id));
   const period = (date: string) => {
@@ -161,7 +165,7 @@ function ReceivingReportsPage() {
         period(o.data_ocorrencia) &&
         includes(o.load?.transportadora, carrier) &&
         includes(o.load?.numero_transporte, transport) &&
-        includes(o.note?.fornecedor, supplier) &&
+        includes(supplierName(o.note?.fornecedor, o.note?.cnpj_emissor), supplier) &&
         includes(o.note?.numero, nf) &&
         (type === "todos" || o.tipo === type) &&
         (state === "todos" || o.status === state) &&
@@ -186,7 +190,7 @@ function ReceivingReportsPage() {
           fmtDateTime(o.data_ocorrencia),
           o.load?.numero_transporte || "—",
           o.note?.numero || "—",
-          o.note?.fornecedor || "—",
+          supplierName(o.note?.fornecedor, o.note?.cnpj_emissor) || "—",
           o.produto_codigo || "—",
           o.produto_descricao || "—",
           o.quantidade == null ? "—" : `${fmtNum(o.quantidade, 3)} ${o.unidade || ""}`,
@@ -267,7 +271,7 @@ function ReceivingReportsPage() {
       qc.invalidateQueries({ queryKey: ["receiving-reports"] });
     }
     const blob = await occurrencePdf(
-      report.dados as unknown as OccurrenceSnapshot,
+      occurrenceDisplaySnapshot(report.dados as unknown as OccurrenceSnapshot, supplierName, issuers),
       report.registrado_por_nome || "",
       report.created_at,
     );
@@ -283,7 +287,7 @@ function ReceivingReportsPage() {
         values.reduce<Record<string, number>>((m, s) => ({ ...m, [s]: (m[s] || 0) + 1 }), {}),
       ).sort((a, b) => b[1] - a[1]);
     return {
-      suppliers: counts(occurrences.map((o) => o.note?.fornecedor || "Não informado")),
+      suppliers: counts(occurrences.map((o) => supplierName(o.note?.fornecedor, o.note?.cnpj_emissor) || "Não informado")),
       types: counts(occurrences.map((o) => OC_TIPO_LABEL[o.tipo])),
       months: counts(occurrences.map((o) => o.data_ocorrencia.slice(0, 7))),
     };
@@ -505,7 +509,7 @@ function ReceivingReportsPage() {
                               });
                               await show(
                                 await receivingPdf(
-                                  receipt.snapshot,
+                                  receivingDisplaySnapshot(receipt.snapshot, supplierName, data.notes),
                                   "recibo",
                                   receipt.versao,
                                   receipt.registrado_por_nome || "",
@@ -530,7 +534,7 @@ function ReceivingReportsPage() {
                             if (tab === "recibos")
                               downloadBlob(
                                 await receivingPdf(
-                                  receipt.snapshot,
+                                  receivingDisplaySnapshot(receipt.snapshot, supplierName, data.notes),
                                   "recibo",
                                   receipt.versao,
                                   receipt.registrado_por_nome || "",
@@ -643,7 +647,7 @@ function ReceivingReportsPage() {
                       if (r)
                         await show(
                           await receivingPdf(
-                            r.snapshot,
+                            receivingDisplaySnapshot(r.snapshot, supplierName, data.notes),
                             "recibo",
                             r.versao,
                             r.registrado_por_nome || "",

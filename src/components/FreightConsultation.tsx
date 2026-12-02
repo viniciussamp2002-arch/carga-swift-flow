@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Calculator, ChevronDown, Printer } from "lucide-react";
@@ -33,6 +34,10 @@ function useFinances(noteIds: string[], enabled = true) {
     enabled: enabled && noteIds.length > 0,
     queryFn: () => financesFor([...new Set(noteIds)]),
   });
+}
+
+function displaySummary(summary: FreightSummary, name: ReturnType<typeof useSupplierNames>): FreightSummary {
+  return { ...summary, fornecedores: summary.fornecedores.map(g => ({ ...g, fornecedor: name(g.fornecedor, summary.notes.find(n => g.noteIds.includes(n.id))?.cnpj_emissor) })), notes: summary.notes.map(n => ({ ...n, fornecedor: name(n.fornecedor, n.cnpj_emissor) })) };
 }
 
 function pendingText(summary: FreightSummary) {
@@ -86,7 +91,9 @@ function GeneralTotals({ summary }: { summary: FreightSummary }) {
   </div>;
 }
 
-function FreightSummaryBody({ title, meta, summary, expenses, onOpenNote }: { title: string; meta: string[]; summary: FreightSummary; expenses?: LoadExpenses; onOpenNote?: () => void }) {
+function FreightSummaryBody({ title, meta, summary: originalSummary, expenses, onOpenNote }: { title: string; meta: string[]; summary: FreightSummary; expenses?: LoadExpenses; onOpenNote?: () => void }) {
+  const supplierName = useSupplierNames();
+  const summary = displaySummary(originalSummary, supplierName);
   return <div className="space-y-3">
     <GeneralTotals summary={summary} />
     {summary.pendentes > 0 && <p role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning-foreground"><AlertTriangle className="inline h-4 w-4 mr-1" />{pendingText(summary)}. O total apresentado é parcial e não trata pendências como zero.</p>}
@@ -192,9 +199,10 @@ export function InformacoesFrete({ notaId }: { notaId: string }) {
 }
 
 export function ResumoFinanceiroCarga({ carga, notas }: { carga: any; notas: FreightNote[] }) {
+  const supplierName = useSupplierNames();
   const { canFinance } = useAuth();
   const finances = useFinances(notas.map(note => note.id), canFinance);
-  const summary = useMemo(() => buildFreightSummary(notas, finances.data ?? []), [notas, finances.data]);
+  const summary = useMemo(() => displaySummary(buildFreightSummary(notas, finances.data ?? []), supplierName), [notas, finances.data, supplierName]);
   const expenses = useMemo(() => loadOperationalExpenses(carga, notas, summary.total), [carga, notas, summary.total]);
   if (!canFinance) return null;
   const meta = [`Carga #${carga.numero}`, `Motorista: ${carga.motoristas?.nome ?? "—"}`, `Veículo / placa: ${carga.placa || carga.veiculos?.placa || "—"}${carga.veiculos?.modelo ? ` · ${carga.veiculos.modelo}` : ""}`, `Data: ${carga.data_prevista_saida ? String(carga.data_prevista_saida).split("-").reverse().join("/") : "—"}`, `Status: ${CARGA_STATUS_LABEL[carga.status] ?? carga.status ?? "—"}`, `Entregas: ${summary.entregues} entregues · ${summary.naoEntregues} não entregues`];

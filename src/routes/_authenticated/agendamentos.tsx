@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { NotaLinks } from "@/components/Consulta";
@@ -69,19 +70,20 @@ function AgendamentosPage() {
   });
 
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
   const clienteNome = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const filtered = useMemo(() => {
     const t = busca.trim().toLowerCase();
     return rows.filter((r: any) => (visao === "historico" ? isDelivered(r.nota.status) : !isDelivered(r.nota.status)) && (filtro === "todos" || r.status === filtro) &&
-      (!t || [r.nota.numero, clienteNome(r.nota), r.nota.cliente, r.nota.fornecedor, r.nota.cidade, r.protocolo].some((v) => String(v ?? "").toLowerCase().includes(t))));
-  }, [rows, filtro, busca, visao, alias]);
+      (!t || [r.nota.numero, clienteNome(r.nota), r.nota.cliente, supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), r.nota.fornecedor, r.nota.cidade, r.protocolo].some((v) => String(v ?? "").toLowerCase().includes(t))));
+  }, [rows, filtro, busca, visao, alias, supplierName]);
   const entrega = (r: any) => {
     const e = (r.nota.entregas ?? []).filter((x: any) => x.resultado === "entregue").sort((a: any, b: any) => b.data_evento.localeCompare(a.data_evento))[0];
     return e?.data_evento ?? null;
   };
 
   const colGet: Record<string, (r: any) => string> = {
-    nf: (r) => String(r.nota.numero ?? ""), forn: (r) => r.nota.fornecedor ?? "", cli: (r) => clienteNome(r.nota) ?? "",
+    nf: (r) => String(r.nota.numero ?? ""), forn: (r) => supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), cli: (r) => clienteNome(r.nota) ?? "",
     cid: (r) => `${r.nota.cidade ?? ""}/${r.nota.uf ?? ""}`, data: (r) => r.data_agendada ? fmtDate(r.data_agendada + "T12:00") : "",
     prot: (r) => r.protocolo ?? "", st: (r) => AG_STATUS_LABEL[r.status] ?? "", ent: (r) => REC_CLIENTE_LABEL[r.status_recebimento] ?? "",
   };
@@ -93,7 +95,7 @@ function AgendamentosPage() {
     const base = applyColumnFilters(filtered, colF, colGet);
     return sort ? sortRows(base, sort, colGet, { peso: (r: any) => Number(r.nota.peso ?? 0), data: (r: any) => Date.parse(r.data_agendada ?? "9999-12-31"), rec: (r: any) => Date.parse(r.nota.data_chegada ?? "9999-12-31") })
       : [...base].sort((a: any, b: any) => (a.data_agendada ?? "9999").localeCompare(b.data_agendada ?? "9999"));
-  }, [filtered, colF, sort, alias]);
+  }, [filtered, colF, sort, alias, supplierName]);
   const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(filtered, colF, colGet, k)} filters={colF} setFilters={setColF} sort={sort} setSort={setSort} />;
   const base = rows.filter((r: any) => (visao === "historico") === isDelivered(r.nota.status));
   const contagem = (s: string) => s === "todos" ? base.length : base.filter((r: any) => r.status === s).length;
@@ -160,7 +162,7 @@ function AgendamentosPage() {
     const uniq = (vs: string[]) => [...new Set(vs.filter(Boolean))].join(" / ");
     const rowsOut = lines.map((rs) => {
       const st = triState(rs.map((r) => !!r.solicitado));
-      return [clienteNome(rs[0].nota), rs[0].nota.fornecedor ?? "", uniq(rs.map((r) => colGet.cid!(r))), rs.map((r) => r.nota.numero).join(", "), colGet.data!(rs[0]) || "Sem data",
+      return [clienteNome(rs[0].nota), supplierName(rs[0].nota.fornecedor, rs[0].nota.cnpj_emissor), uniq(rs.map((r) => colGet.cid!(r))), rs.map((r) => r.nota.numero).join(", "), colGet.data!(rs[0]) || "Sem data",
         st === true ? "Sim" : st === false ? "Não" : "Parcial", fmtNum(sum(rs, "peso"), 3), fmtNum(sum(rs, "volumes")), uniq(rs.map((r) => r.observacoes ?? ""))];
     });
     const widths = widenColumn([20, 16, 13, 8, 9, 7, 8, 6, 13], 3, rowsOut.map((r) => String(r[3])));
@@ -171,7 +173,7 @@ function AgendamentosPage() {
 
   function exportar() {
     const ws = XLSX.utils.json_to_sheet(filtered.map((r: any) => ({
-      "Nº NF": r.nota.numero, Fornecedor: r.nota.fornecedor, Cliente: clienteNome(r.nota),
+      "Nº NF": r.nota.numero, Fornecedor: supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), Cliente: clienteNome(r.nota),
       CNPJ: r.nota.cnpj_destinatario, "Cidade/UF": `${r.nota.cidade}/${r.nota.uf ?? ""}`, Peso: r.nota.peso, Volumes: r.nota.volumes,
       Valor: r.nota.valor, Recebimento: r.nota.data_chegada ,
       "Data agendada": r.data_agendada, Horário: r.horario, Protocolo: r.protocolo, Status: AG_STATUS_LABEL[r.status],
@@ -252,6 +254,7 @@ function AgendamentosPage() {
 }
 
 function GroupRow({ rows, canWrite, nome, saveMany, checked, onCheck }: { rows: any[]; canWrite: boolean; nome: string; saveMany: (rows: any[], patch: Record<string, any>, label: string) => Promise<void>; checked: boolean; onCheck: (on: boolean) => void }) {
+  const supplierName = useSupplierNames();
   const n = rows[0].nota;
   const notas = rows.map((r) => ({ id: r.nota.id, numero: r.nota.numeros_agrupados?.length ? r.nota.numeros_agrupados.join(" + ") : r.nota.numero }));
   const obs = [...new Set(rows.map((r) => r.observacoes ?? ""))];
@@ -288,7 +291,7 @@ function GroupRow({ rows, canWrite, nome, saveMany, checked, onCheck }: { rows: 
   return <tr className={checked ? "!bg-primary/10" : ""}>
     <td><Checkbox aria-label={`Selecionar NF ${notas.map((x) => x.numero).join(", ")}`} checked={checked} onCheckedChange={(v) => onCheck(v === true)} /></td>
     <td title={n.cliente} className="font-semibold">{nome}</td>
-    <td>{n.fornecedor}</td>
+    <td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td>
     <td>{n.cidade}{n.uf && `/${n.uf}`}</td>
     <td className="font-mono"><NotaLinks notas={notas} />
       {(planos.length > 0 || romaneios.length > 0) && <div className="font-sans text-[10px] text-muted-foreground">

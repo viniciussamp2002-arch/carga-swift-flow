@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
 import { OcorrenciaBadge, useOcorrencias } from "@/components/Ocorrencias";
 import { createFileRoute } from "@tanstack/react-router";
@@ -113,6 +114,9 @@ const DEFAULT_VIEW: View = { order: COLS.map((c) => c.key), hidden: [], widths: 
 function NotasPage() {
   const { canWrite, canFinance, user } = useAuth();
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
+  const localCols = COLS.map(c => c.key === "fornecedor" ? { ...c, get: (n: any) => supplierName(n.fornecedor, n.cnpj_emissor) } : c);
+  const colMap = Object.fromEntries(localCols.map(c => [c.key, c]));
   displayClient = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const { q } = Route.useSearch() ?? {};
   const qc = useQueryClient();
@@ -152,8 +156,8 @@ function NotasPage() {
       const raw = localStorage.getItem(viewKey);
       if (raw) {
         const v = JSON.parse(raw) as View;
-        const saved = v.order.filter((k) => COL_MAP[k]);
-        const order = [...saved, ...COLS.map((c) => c.key).filter((k) => !saved.includes(k))];
+        const saved = v.order.filter((k) => colMap[k]);
+        const order = [...saved, ...localCols.map((c) => c.key).filter((k) => !saved.includes(k))];
         const place = (key: string, after: string) => {
           const at = order.indexOf(after);
           order.splice(order.indexOf(key), 1);
@@ -167,7 +171,7 @@ function NotasPage() {
     } catch { /* ignore */ }
   }, [viewKey]);
   const saveView = (v: View) => { setView(v); localStorage.setItem(viewKey, JSON.stringify(v)); };
-  const cols = view.order.filter((k) => !view.hidden.includes(k)).map((k) => COL_MAP[k]);
+  const cols = view.order.filter((k) => !view.hidden.includes(k)).map((k) => colMap[k]);
 
   const occurrenceMap = useOcorrencias();
   const { data: fiscalNotes = [] } = useQuery({
@@ -195,13 +199,13 @@ function NotasPage() {
   const notas = useMemo(() => fiscalNotes.filter((n) => noteArea(n, rancheiro) === "deposito").map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro]);
   const foraDoDeposito = fiscalNotes.length - notas.length;
 
-  const cellValue = (n: any, k: string) => String(COL_MAP[k]?.get(n) ?? "").trim() || EMPTY_VALUE;
+  const cellValue = (n: any, k: string) => String(colMap[k]?.get(n) ?? "").trim() || EMPTY_VALUE;
   const matchesColumnFilter = (n: any, k: string, vals: string[]) => {
-    if (!vals?.length || !COL_MAP[k]) return true;
+    if (!vals?.length || !colMap[k]) return true;
     if (k === "ocorrencias" && vals.includes("Histórico de ocorrência") && n.ocorrencia_estado !== "Sem ocorrência") return true;
     return vals.includes(cellValue(n, k));
   };
-  const matchesSearch = (n: any, term: string) => !term || COLS.some((c) => String(c.get(n)).toLowerCase().includes(term));
+  const matchesSearch = (n: any, term: string) => !term || localCols.some((c) => String(c.get(n)).toLowerCase().includes(term));
 
   /** Quantas notas cada opção do filtro devolve: busca, prazo e demais filtros, sem o filtro da própria coluna. */
   const optionsFor = (k: string) => {
@@ -222,7 +226,7 @@ function NotasPage() {
     if (sortKey === "fluxo" || !sortKey) rows = sortNotasFluxo(rows);
     else if (sortDir) {
       const dir = sortDir === "asc" ? 1 : -1;
-      const g = COL_MAP[sortKey].get;
+      const g = colMap[sortKey].get;
       rows = [...rows].sort((a, b) => {
         const va = g(a), vb = g(b);
         if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
@@ -230,7 +234,7 @@ function NotasPage() {
       });
     }
     return rows;
-  }, [notas, filters, sortKey, sortDir, busca, hoje]);
+  }, [notas, filters, sortKey, sortDir, busca, hoje, supplierName]);
   const prazoCount = useMemo(() => { const c: Record<Prazo, number> = { no_prazo: 0, proximo: 0, vencido: 0, sem_previsao: 0 };
     baseFiltered.forEach((n: any) => { c[classificarPrazo(n.previsao_entrega, hoje).prazo]++; }); return c; }, [baseFiltered, hoje]);
   const filtered = useMemo(() => prazoFiltro ? baseFiltered.filter((n: any) => classificarPrazo(n.previsao_entrega, hoje).prazo === prazoFiltro) : baseFiltered, [baseFiltered, prazoFiltro, hoje]);
@@ -392,7 +396,7 @@ function NotasPage() {
   function printTable() {
     const esc = (v: any) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
     const fmt = (v: any) => typeof v === "number" ? v.toLocaleString("pt-BR") : v;
-    const filtros = [busca.trim() && `Busca: ${busca.trim()}`, ...Object.entries(filters).filter(([, v]) => v.length).map(([k, v]) => `${COL_MAP[k]?.label ?? k}: ${v.join(", ")}`)].filter(Boolean).join(" | ") || "Nenhum";
+    const filtros = [busca.trim() && `Busca: ${busca.trim()}`, ...Object.entries(filters).filter(([, v]) => v.length).map(([k, v]) => `${colMap[k]?.label ?? k}: ${v.join(", ")}`)].filter(Boolean).join(" | ") || "Nenhum";
     // The print follows the screen: grouped view prints one row per import group, on a fixed column grid.
     const grouped = modoXml === "agrupada";
     const groups = new Map<string, any[]>();
@@ -441,7 +445,7 @@ function NotasPage() {
   function startResize(e: React.MouseEvent, key: string) {
     e.preventDefault(); e.stopPropagation();
     const startX = e.clientX;
-    const startW = view.widths[key] ?? COL_MAP[key].width;
+    const startW = view.widths[key] ?? colMap[key].width;
     let w = startW;
     const move = (ev: MouseEvent) => {
       w = Math.max(50, startW + ev.clientX - startX);
@@ -465,7 +469,7 @@ function NotasPage() {
   async function onKey(e: React.KeyboardEvent) {
     if (editing || !active) return;
     const n = notas.find((x: any) => x.id === active.id);
-    const col = COL_MAP[active.key];
+    const col = colMap[active.key];
     if (!n || !col) return;
     if ((e.ctrlKey || e.metaKey) && e.key === "c") {
       await navigator.clipboard.writeText(String(col.get(n)));
@@ -659,7 +663,7 @@ function NotasPage() {
             {view.order.map((k) => (
               <DropdownMenuCheckboxItem key={k} checked={!view.hidden.includes(k)} onSelect={(e) => e.preventDefault()}
                 onCheckedChange={(c) => saveView({ ...view, hidden: c ? view.hidden.filter((h) => h !== k) : [...view.hidden, k] })}>
-                {COL_MAP[k].label}
+                {colMap[k].label}
               </DropdownMenuCheckboxItem>
             ))}
             <DropdownMenuSeparator />

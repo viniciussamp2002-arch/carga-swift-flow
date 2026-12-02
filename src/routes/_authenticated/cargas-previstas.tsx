@@ -1,3 +1,5 @@
+import { supplierLabelFromNotes } from "@/lib/supplier-display";
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
@@ -78,7 +80,7 @@ function CargasEntradaPage() {
     queryKey: ["cargas-entrada"],
     queryFn: async () => {
       const { data, error } = await supabase.from("cargas_entrada")
-        .select("*, notas_fiscais(peso, volumes, valor, recebida, fornecedor)").order("created_at", { ascending: false });
+        .select("*, notas_fiscais(peso, volumes, valor, recebida, fornecedor, cnpj_emissor)").order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -90,13 +92,15 @@ function CargasEntradaPage() {
   const [freteOpen, setFreteOpen] = useState(false);
   const [printColumns, setPrintColumns] = useState<string[]>(DEFAULT_INBOUND_PRINT_COLUMNS);
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
   const [visao, setVisao] = useState<"fornecedor" | "todas">("fornecedor");
   const [fornCard, setFornCard] = useState<string | null>(null);
   const stateBase = cargas.filter(c => (statusF === "__all__" || c.status === statusF) && (stateF === "todas" || c.situacao === stateF));
   const base = fornCard ? stateBase.filter((c: any) => inboundSuppliers(c).includes(fornCard)) : stateBase;
   const cards = supplierCards(stateBase);
+  const supplierLabel = (value: string) => supplierLabelFromNotes(value, stateBase.flatMap(c => c.notas_fiscais), supplierName);
   const get: Record<string, (c: any) => string> = {
-    transp: (c) => c.numero_transporte ?? "", transportadora: (c) => c.transportadora ?? "", forn: (c) => c.fornecedor ?? "",
+    transp: (c) => c.numero_transporte ?? "", transportadora: (c) => c.transportadora ?? "", forn: (c) => supplierLabelFromNotes(c.fornecedor, c.notas_fiscais ?? [], supplierName),
     mot: (c) => [c.motorista, c.placa].filter(Boolean).join(" • "), carreg: (c) => fmtDate(c.data_carregamento && c.data_carregamento + "T12:00") ?? "",
     prev: (c) => fmtDate(c.previsao_chegada && c.previsao_chegada + "T12:00") ?? "", cheg: (c) => fmtDateTime(c.data_chegada) ?? "",
     notas: (c) => String(sum(c.notas_fiscais ?? []).notas), peso: (c) => fmtNum(sum(c.notas_fiscais ?? []).peso, 3), vol: (c) => fmtNum(sum(c.notas_fiscais ?? []).volumes),
@@ -111,15 +115,15 @@ function CargasEntradaPage() {
     if (!list.length || !printColumns.length) return;
     setPrinting(true);
     try {
-      const { data: ns, error } = await supabase.from("notas_fiscais").select("id,carga_entrada_id,grupo_importacao,numero,fornecedor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor").in("carga_entrada_id", list.map((c: any) => c.id)).order("numero");
+      const { data: ns, error } = await supabase.from("notas_fiscais").select("id,carga_entrada_id,grupo_importacao,numero,fornecedor,cnpj_emissor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor").in("carga_entrada_id", list.map((c: any) => c.id)).order("numero");
       if (error) throw error;
       let body = ""; const all = new Map<string, any>();
       for (const c of list) {
-        const notas = [...new Map((ns ?? []).filter((n) => n.carga_entrada_id === c.id).map((n) => [n.id, { ...n, cliente: alias(n.cliente, n.cnpj_destinatario) }])).values()];
+        const notas = [...new Map((ns ?? []).filter((n) => n.carga_entrada_id === c.id).map((n) => [n.id, { ...n, cliente: alias(n.cliente, n.cnpj_destinatario), fornecedor: supplierName(n.fornecedor, n.cnpj_emissor) }])).values()];
         notas.forEach((n) => all.set(n.id, n));
         const t = sum(notas);
         // Notes imported together (same import group) print on one line, as in the grouped view.
-        const printed = inboundPrintData(printColumns, c, notas, (n) => importGroupKey(n));
+        const printed = inboundPrintData(printColumns, { ...c, fornecedor: supplierLabelFromNotes(c.fornecedor, (ns ?? []).filter(n => n.carga_entrada_id === c.id), supplierName) }, notas, (n) => importGroupKey(n));
         const widths = printed.fit == null ? printed.widths : widenColumn(printed.widths, printed.fit, printed.rows.map((r) => String(r[printed.fit!] ?? "")));
         body += `<h2>Carga ${esc(c.numero_transporte || "—")} — ${esc(ENTRADA_STATUS_LABEL[c.status] ?? c.status)}${c.situacao !== "ativa" ? ` (${esc(LOAD_STATE_LABEL[c.situacao])})` : ""}</h2>`
           + tableHtml(printed.headers, printed.rows, printed.right, widths, printed.fit)
@@ -177,12 +181,12 @@ function CargasEntradaPage() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button size="sm" variant={visao === "fornecedor" ? "default" : "outline"} onClick={() => { setVisao("fornecedor"); setFornCard(null); }}>Por fornecedor</Button>
         <Button size="sm" variant={visao === "todas" ? "default" : "outline"} onClick={() => setVisao("todas")}>Todas as cargas</Button>
-        {fornCard && visao === "todas" && <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">Fornecedor: <b>{fornCard}</b><button aria-label="Remover filtro de fornecedor" onClick={() => setFornCard(null)}>✕</button></span>}
+        {fornCard && visao === "todas" && <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">Fornecedor: <b>{supplierLabel(fornCard)}</b><button aria-label="Remover filtro de fornecedor" onClick={() => setFornCard(null)}>✕</button></span>}
       </div>
       {visao === "fornecedor" ? <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {cards.map((k) => <button key={k.fornecedor} type="button" onClick={() => { setFornCard(k.fornecedor); setVisao("todas"); }}
           className={`text-left border rounded-lg p-3 flex flex-col gap-2 shadow-sm hover:shadow-md transition-shadow ${k.transito ? "bg-transit border-transit-border" : "bg-card"}`}>
-          <div className="text-lg font-bold leading-tight line-clamp-2 min-h-[2.75rem]">{k.fornecedor}</div>
+          <div className="text-lg font-bold leading-tight line-clamp-2 min-h-[2.75rem]">{supplierLabel(k.fornecedor)}</div>
           <div className="grid grid-cols-3 gap-1 text-center">
             <div><div className={`text-[15px] leading-tight tabular-nums ${k.transito ? "font-bold" : "font-medium"}`}>{k.transito}</div><div className="text-[10px] uppercase text-muted-foreground">Em trânsito</div></div>
             <div><div className="text-[15px] leading-tight font-medium tabular-nums">{k.recebidas}</div><div className="text-[10px] uppercase text-muted-foreground">Recebidas</div></div>
@@ -203,7 +207,7 @@ function CargasEntradaPage() {
             {rows.map((c: any) => { const t = sum(c.notas_fiscais ?? []); return (
               <tr key={c.id} className={`cursor-pointer ${sel.has(c.id) ? "bg-accent/40" : ""}`} onClick={() => setOpenId(c.id)}>
                 <td onClick={e => e.stopPropagation()}><Checkbox aria-label={`Selecionar carga ${c.numero_transporte}`} checked={sel.has(c.id)} onCheckedChange={(v) => { const s = new Set(sel); if (v === true) s.add(c.id); else s.delete(c.id); setSel(s); }} /></td>
-                <td className="font-semibold">{c.numero_transporte || "—"}</td><td>{c.transportadora || "—"}</td><td>{c.fornecedor || "—"}</td>
+                <td className="font-semibold">{c.numero_transporte || "—"}</td><td>{c.transportadora || "—"}</td><td>{supplierLabelFromNotes(c.fornecedor, c.notas_fiscais ?? [], supplierName) || "—"}</td>
                 <td>{[c.motorista, c.placa].filter(Boolean).join(" • ") || "—"}</td>
                 <td>{fmtDate(c.data_carregamento && c.data_carregamento + "T12:00")}</td><td>{fmtDate(c.previsao_chegada && c.previsao_chegada + "T12:00")}</td>
                 <td>{fmtDateTime(c.data_chegada)}</td>
@@ -240,6 +244,7 @@ function F({ label, children, className = "" }: { label: string; children: React
 }
 
 function FornecedorSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const supplierName = useSupplierNames();
   const { data: lista = [] } = useQuery({
     queryKey: ["fornecedores-lista"],
     queryFn: async () => (await supabase.from("fornecedores").select("id,nome,cnpj").order("nome")).data ?? [],
@@ -249,7 +254,7 @@ function FornecedorSelect({ value, onChange }: { value: string; onChange: (v: st
   return (
     <Select value={value || undefined} onValueChange={onChange}>
       <SelectTrigger><SelectValue placeholder={lista.length ? "Selecione o fornecedor" : "Nenhum fornecedor cadastrado — importe um XML"} /></SelectTrigger>
-      <SelectContent>{nomes.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}</SelectContent>
+      <SelectContent>{nomes.map((n) => <SelectItem key={n} value={n}>{supplierName(n)}</SelectItem>)}</SelectContent>
     </Select>
   );
 }
@@ -279,6 +284,7 @@ function CargaForm({ form, setForm }: { form: any; setForm: (f: any) => void }) 
 
 function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (c: any) => void }) {
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
   const occurrenceMap = useOcorrencias();
   const { canWrite, canFinance } = useAuth();
   const qc = useQueryClient();
@@ -351,7 +357,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
     if (!p.lines.length) { toast.error("Nenhuma nota desta carga possui produtos armazenados. Recupere-os com o XML original."); return; }
     setGerandoPicklist(true);
     try {
-      const blob = await picklistPdf({ transporte: data.numero_transporte ?? "", fornecedor: data.fornecedor ?? "", transportadora: data.transportadora ?? "", motorista: data.motorista ?? "", placa: data.placa ?? "", notas: notas.length, emitidoEm: fmtDateTime(new Date().toISOString()) }, p);
+      const blob = await picklistPdf({ transporte: data.numero_transporte ?? "", fornecedor: supplierLabelFromNotes(data.fornecedor, notas, supplierName), transportadora: data.transportadora ?? "", motorista: data.motorista ?? "", placa: data.placa ?? "", notas: notas.length, emitidoEm: fmtDateTime(new Date().toISOString()) }, p);
       downloadBlob(blob, `picklist-${data.numero_transporte || "carga"}.pdf`);
       if (p.semItens.length) toast.warning(`${p.semItens.length} nota(s) sem produtos armazenados ficaram fora do picklist: ${p.semItens.join(", ")}`);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível gerar o picklist"); } finally { setGerandoPicklist(false); }
@@ -378,7 +384,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
           <LoadStateInfo load={data} />
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
             <div><span className="text-muted-foreground">Transportadora:</span> {data.transportadora || "—"}</div>
-            <div><span className="text-muted-foreground">Fornecedor:</span> {data.fornecedor || "—"}</div>
+            <div><span className="text-muted-foreground">Fornecedor:</span> {supplierLabelFromNotes(data.fornecedor, notas, supplierName) || "—"}</div>
             <div><span className="text-muted-foreground">Motorista:</span> {data.motorista || "—"} {data.placa && `• ${data.placa}`}</div>
             <div><span className="text-muted-foreground">Previsão:</span> {fmtDate(data.previsao_chegada && data.previsao_chegada + "T12:00")}</div>
             {data.data_chegada && <div className="col-span-2"><span className="text-muted-foreground">Recebida em:</span> {fmtDateTime(data.data_chegada)} por {data.recebido_por_nome || "—"}</div>}
@@ -426,7 +432,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <tbody>
                 {notas.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id) ? "occurrence-row" : ""}>
                   {canFinance && <td><Checkbox aria-label={`Selecionar NF ${n.numero} para consultar frete`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
-                  <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td>{n.fornecedor}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
+                  <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
                   <td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td>
                   <td>{n.recebida ? "Sim" : "Não"}</td>
                   <td>{acoes(n)}</td>
@@ -448,7 +454,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                     <table className="table-erp"><thead><tr>{canFinance && <th></th>}<th>Nº NF</th><th>Chave de acesso</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th></th></tr></thead>
                       <tbody>{g.ns.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id)?"occurrence-row":""}>
                         {canFinance && <td><Checkbox aria-label={`Selecionar NF ${n.numero} para consultar frete`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
-                        <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td className="font-mono text-[10px]">{n.chave_nfe || "—"}</td><td>{n.fornecedor}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
+                        <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td className="font-mono text-[10px]">{n.chave_nfe || "—"}</td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
                         <td>{n.cidade}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td><td>{acoes(n)}</td>
                       </tr>)}</tbody></table>
                   </td></tr>,

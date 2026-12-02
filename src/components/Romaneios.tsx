@@ -1,3 +1,4 @@
+import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,6 +74,7 @@ export function useRomaneios() {
 export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
   const { canWrite, canFinance } = useAuth();
   const alias = useClientAliases();
+  const supplierName = useSupplierNames();
   const occ = useOcorrencias();
   const { data, isPending } = useRomaneios();
   const [busca, setBusca] = useState(""); const [de, setDe] = useState(""); const [ate, setAte] = useState(""); const [sit, setSit] = useState("");
@@ -103,7 +105,7 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
   const toggle = (set: Set<string>, id: string) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); return s; };
 
   function imprimir(list: any[]) {
-    const body = list.map((l) => `<h2>${l.id === LEGACY ? "Notas sem romaneio" : `ROMANEIO ${esc(l.numero)}`} — Rancheiro${l.data ? ` — ${d(l.data)}` : ""}</h2>
+    const body = list.map((l) => `<h2>${l.id === LEGACY ? "Notas sem romaneio" : `ROMANEIO ${esc(l.numero)}`} — ${esc(supplierName(l.fornecedor || l.notas[0]?.fornecedor || "Rancheiro"))}${l.data ? ` — ${d(l.data)}` : ""}</h2>
       <p>Cidades: ${esc([...new Set(l.notas.map(cityKey))].join(", ") || "—")}</p>
       <table class="fixed"><colgroup><col style="width:14%"><col style="width:40%"><col style="width:24%"><col style="width:12%"><col style="width:10%"></colgroup>
       <thead><tr><th>Nota fiscal</th><th>Cliente</th><th>Cidade</th><th class="r">Peso (kg)</th><th class="r">Volumes</th></tr></thead><tbody>
@@ -232,6 +234,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
 /** Returns of a romaneio reuse the Notas de Devolução module: same records, same creation form, plus the returned weight. */
 function DevolucaoRomaneioDialog({ romaneio, devs, alias, onClose }: { romaneio: any; devs: any[]; alias: (c: string, cnpj: string | null) => string; onClose: () => void }) {
   const qc = useQueryClient();
+  const supplierName = useSupplierNames();
   const { data } = useQuery(returnsOptions);
   const [nota, setNota] = useState<string>(romaneio.notas[0]?.id ?? "");
   const [nova, setNova] = useState(false);
@@ -253,7 +256,7 @@ function DevolucaoRomaneioDialog({ romaneio, devs, alias, onClose }: { romaneio:
       <div><Label className="text-[11px]">Nota fiscal de origem (do romaneio)</Label><select className={sel} value={nota} onChange={(e) => setNota(e.target.value)}>{romaneio.notas.map((n: any) => <option key={n.id} value={n.id}>NF {n.numero} · {alias(n.cliente, n.cnpj_destinatario)} · {cityKey(n)}</option>)}</select></div>
       <div className="flex flex-wrap gap-2 items-end">
         <Button disabled={!data || !origem} onClick={() => setNova(true)}>Cadastrar nova devolução</Button>
-        <div className="flex-1 min-w-[220px]"><Label className="text-[11px]">Ou vincular devolução já cadastrada (sem nota de origem)</Label><select className={sel} value={vinc} onChange={(e) => setVinc(e.target.value)}><option value="">{soltas.length ? "Selecione…" : "Nenhuma devolução sem nota de origem"}</option>{soltas.map((r: any) => <option key={r.id} value={r.id}>D{r.controle} · {r.numero_nf || "sem NF"} · {r.fornecedor || "—"} · {r.cliente || "—"}</option>)}</select></div>
+        <div className="flex-1 min-w-[220px]"><Label className="text-[11px]">Ou vincular devolução já cadastrada (sem nota de origem)</Label><select className={sel} value={vinc} onChange={(e) => setVinc(e.target.value)}><option value="">{soltas.length ? "Selecione…" : "Nenhuma devolução sem nota de origem"}</option>{soltas.map((r: any) => <option key={r.id} value={r.id}>D{r.controle} · {r.numero_nf || "sem NF"} · {supplierName(r.fornecedor) || "—"} · {r.cliente || "—"}</option>)}</select></div>
         <Button variant="outline" disabled={!vinc || !nota} onClick={vincular}>Vincular</Button>
       </div>
       <p className="text-xs text-muted-foreground">Depois de cadastrar, informe o peso devolvido (pelo XML da NF de devolução ou manualmente). Sem o peso conferido, a cobrança da nota fica bloqueada.</p>
@@ -273,6 +276,7 @@ function pedidoRefs(xml: string): string[] {
 /** Romaneio preparation: number/date, pedidos, XMLs of the invoices issued outside the system, then "Confirmar Faturamento". Can be saved and resumed. */
 export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { romaneio: any | null; pedidos: any[]; onClose: (done: boolean) => void }) {
   const qc = useQueryClient();
+  const supplierName = useSupplierNames();
   const rasc = romaneio?.rascunho ?? {};
   const [id, setId] = useState<string | null>(romaneio?.id ?? null);
   const [numero, setNumero] = useState<string>(romaneio?.numero ?? "");
@@ -315,7 +319,7 @@ export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { r
   const toggle = (chave: string, pid: string, on: boolean) => { const s = new Set(links[chave] ?? []); if (on) s.add(pid); else s.delete(pid); setLinks({ ...links, [chave]: s }); };
   const alertas = (n: XmlNota) => {
     const a: string[] = []; const e = existente(n);
-    if (!/rancheiro/i.test(n.fornecedor)) a.push(`Emitente "${n.fornecedor}" não parece ser o Rancheiro`);
+    if (!/rancheiro/i.test(n.fornecedor)) a.push(`Emitente "${supplierName(n.fornecedor, n.cnpj_emissor)}" não parece ser o Rancheiro`);
     const ps = pedidos.filter((p) => links[n.chave_nfe]?.has(p.id));
     if (ps.some((p) => digits(p.cnpj) && digits(p.cnpj) !== digits(n.cnpj_destinatario))) a.push("CNPJ do destinatário diferente do pedido");
     if (ps.some((p) => p.cidade && p.cidade.toLowerCase() !== n.cidade.toLowerCase())) a.push("Cidade diferente do pedido");
@@ -376,7 +380,7 @@ export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { r
       {notas.map((n) => { const a = alertas(n); return <div key={n.chave_nfe} className="border rounded-md p-2">
         <div className="flex flex-wrap justify-between gap-2"><b>NF {n.numero} • {n.cliente} • {n.cidade}/{n.uf}{n.grupo_importacao ? " • agrupada por cliente" : ""}</b>
           <Button size="sm" variant="ghost" className="h-6" aria-label={`Remover XML da NF ${n.numero}`} onClick={() => setNotas(notas.filter((x) => x.chave_nfe !== n.chave_nfe))}><X className="h-3 w-3" /></Button></div>
-        <div className="text-xs text-muted-foreground">Chave {n.chave_nfe} • Emitente {n.fornecedor} • CNPJ dest. {n.cnpj_destinatario} • Emissão {d(n.data_emissao)} • {fmtNum(n.peso, 3)} kg • {n.volumes} vol • {fmtBRL(n.valor)} • {n.itens_xml.length} produto(s){n.pedidosRef.length ? ` • Pedido no XML: ${n.pedidosRef.join(", ")}` : " • sem número de pedido no XML"}</div>
+        <div className="text-xs text-muted-foreground">Chave {n.chave_nfe} • Emitente {supplierName(n.fornecedor, n.cnpj_emissor)} • CNPJ dest. {n.cnpj_destinatario} • Emissão {d(n.data_emissao)} • {fmtNum(n.peso, 3)} kg • {n.volumes} vol • {fmtBRL(n.valor)} • {n.itens_xml.length} produto(s){n.pedidosRef.length ? ` • Pedido no XML: ${n.pedidosRef.join(", ")}` : " • sem número de pedido no XML"}</div>
         <div className="mt-1 flex flex-wrap gap-3 text-xs"><span className="font-semibold">Vincular aos pedidos:</span>{abertos.map((p) => <label key={p.id} className="flex items-center gap-1"><Checkbox checked={links[n.chave_nfe]?.has(p.id) ?? false} onCheckedChange={(c) => toggle(n.chave_nfe, p.id, c === true)} />{p.numero_pedido}{digits(p.cnpj) && digits(p.cnpj) === digits(n.cnpj_destinatario) ? " (mesmo CNPJ)" : ""}</label>)}</div>
         {a.length > 0 && <ul className="mt-1 text-xs text-warning-foreground bg-warning/15 rounded p-1 list-disc pl-5">{a.map((x) => <li key={x}>{x}</li>)}</ul>}
       </div>; })}
