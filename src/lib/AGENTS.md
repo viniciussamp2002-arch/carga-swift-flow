@@ -4,3 +4,4 @@
 - Return-weight discount (`fornecedores.desconta_devolucao_frete`) runs in `private.prepare_freight` per origin note; fiscal weight never changes and closed freight is not silently recalculated.
 - A note is in one plan (`planejamento_id`) or one load, never both; only `planejamento_enviar_separacao` creates the load; plan edits need no justification.
 - Depósito/Agendamentos/Rancheiro are views of the same notes (`noteArea`); all share `PlanejarButton`/`GerarCargaDialog`, never a per-tab assembly.
+- Default screen sequences live in `default-order.ts` and apply only while no column sort is chosen; "Em planejamento" is a display label derived from `planejamento_id`, never a stored status.

@@ -4,7 +4,10 @@ import { useClientAliases } from "@/hooks/useClientAliases";
 import { pageHead } from "@/lib/page-head";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { DepositoTabs } from "@/components/DepositoTabs";
@@ -21,6 +24,14 @@ export const Route = createFileRoute("/_authenticated/notas-entregues")({
 function NotasEntreguesPage() {
   const aliasName = useClientAliases();
   const canhotos = useCanhotosAprovados();
+  const { isAdmin } = useAuth();
+  const qc = useQueryClient();
+  async function reverter(n: any) {
+    const motivo = window.prompt(`Justificativa para reverter a aprovação da NF ${n.numero}`);
+    if (!motivo) return;
+    const r = await supabase.rpc("reverter_aprovacao", { _id: canhotos.get(n.id).id, _motivo: motivo });
+    if (r.error) toast.error(r.error.message); else { toast.success("Aprovação revertida"); qc.invalidateQueries(); }
+  }
   const [q, setQ] = useState("");
   const [aba, setAba] = useState<string>("");
   const { data: notas = [] } = useQuery({
@@ -72,7 +83,7 @@ function NotasEntreguesPage() {
         {atual?.cnpj && <p className="text-xs text-muted-foreground mb-2">CNPJ {atual.cnpj}</p>}
         <div className="bg-card border rounded-md overflow-x-auto">
           <table className="table-erp">
-            <thead><tr><th>Canhoto</th><th>NF</th><th>Cliente</th><th>Cidade</th><th>Modalidade</th><th>Carga</th><th>Motorista</th><th>Placa</th><th>Entregue em</th><th>Prazo</th><th className="text-right">Peso</th><th className="text-right">Valor</th></tr></thead>
+            <thead><tr><th>Canhoto</th><th>NF</th><th>Cliente</th><th>Cidade</th><th>Modalidade</th><th>Carga</th><th>Motorista</th><th>Placa</th><th>Entregue em</th><th>Prazo</th><th className="text-right">Peso</th><th className="text-right">Valor</th>{isAdmin && <th />}</tr></thead>
             <tbody>
               {lista.map((n) => (
                 <tr key={n.id}>
@@ -87,9 +98,10 @@ function NotasEntreguesPage() {
                   <td>{dataEntrega(n) ? fmtDate(dataEntrega(n)) : "—"}</td>
                   <td title={n.previsao_entrega_original ? `Primeira previsão: ${fmtDate(n.previsao_entrega_original + "T12:00:00")}` : undefined}>{resultadoEntrega(n.previsao_entrega_na_baixa ?? n.previsao_entrega, dataEntrega(n))}</td>
                   <td className="text-right">{fmtKg(n.peso)}</td><td className="text-right">{fmtBRL(n.valor)}</td>
+                  {isAdmin && <td>{canhotos.has(n.id) && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => reverter(n)}>Reverter aprovação</Button>}</td>}
                 </tr>
               ))}
-              {lista.length === 0 && <tr><td colSpan={12} className="text-center py-6 text-muted-foreground">Nenhuma nota encontrada</td></tr>}
+              {lista.length === 0 && <tr><td colSpan={13} className="text-center py-6 text-muted-foreground">Nenhuma nota encontrada</td></tr>}
             </tbody>
           </table>
         </div>

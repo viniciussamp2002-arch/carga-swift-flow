@@ -1,18 +1,22 @@
 import { pageHead } from "@/lib/page-head";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { MoreHorizontal, Pencil, FolderOpen, ArrowRightCircle, X } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/StatusBadge";
 import { CARGA_STATUS_LABEL, fmtDate, fmtKg, fmtNum } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FilterTh } from "@/components/ColumnFilter";
+import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
+import { sortCargasFluxo } from "@/lib/default-order";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useState } from "react";
-import { LoadLifecycleActions, LoadStateFilter } from "@/components/LoadLifecycle";
-import { LOAD_STATE_LABEL } from "@/lib/load-lifecycle";
-import { EditarCargaButton } from "@/components/OutboundLoadActions";
+import { LoadActionDialog, LoadLifecycleItems, LoadStateFilter } from "@/components/LoadLifecycle";
+import { LOAD_STATE_LABEL, canEditOutboundLoad, type LoadAction } from "@/lib/load-lifecycle";
+import { EditarCargaDialog } from "@/components/OutboundLoadActions";
 import { PlanningBoard } from "@/components/PlanningBoard";
 import { usePlanejamentos } from "@/components/Planning";
 
@@ -35,6 +39,10 @@ function CargasPage() {
   const { canWrite } = useAuth();
   const qc = useQueryClient();
   const [stateF, setStateF] = useState("ativa");
+  const [cf, setCf] = useState<ColFilters>({});
+  const [sort, setSort] = useState<ColSort>(null);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [lifecycle, setLifecycle] = useState<{ id: string; action: LoadAction } | null>(null);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: planos = [] } = usePlanejamentos(!nested);
@@ -74,7 +82,18 @@ function CargasPage() {
   });
 
   if (nested) return <Outlet />;
-  const rows = cargas.filter(c => stateF === "todas" || c.situacao === stateF);
+  const totals = (c: any) => (c.notas_fiscais ?? []).reduce((t: { peso: number; vol: number }, n: any) => ({ peso: t.peso + Number(n.peso || 0), vol: t.vol + Number(n.volumes || 0) }), { peso: 0, vol: 0 });
+  const get: Record<string, (c: any) => string> = {
+    num: (c) => `#${c.numero}`, data: (c) => fmtDate(c.created_at) ?? "", mot: (c) => c.motoristas?.nome ?? "", vei: (c) => c.veiculos?.placa ?? "",
+    notas: (c) => String(c.notas_fiscais?.length ?? 0), peso: (c) => fmtKg(totals(c).peso), vol: (c) => fmtNum(totals(c).vol),
+    status: (c) => CARGA_STATUS_LABEL[c.status] ?? c.status, sit: (c) => LOAD_STATE_LABEL[c.situacao] ?? c.situacao,
+  };
+  const numeric: Record<string, (c: any) => number> = { num: (c) => Number(c.numero), data: (c) => Date.parse(c.created_at), notas: (c) => c.notas_fiscais?.length ?? 0, peso: (c) => totals(c).peso, vol: (c) => totals(c).vol };
+  const base = cargas.filter(c => stateF === "todas" || c.situacao === stateF);
+  const filteredRows = applyColumnFilters(base, cf, get);
+  const rows = sort ? sortRows(filteredRows, sort, get, numeric) : sortCargasFluxo(filteredRows);
+  const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(base, cf, get, k)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
+  const open = (id: string) => navigate({ to: "/cargas/$id", params: { id } });
   const aba = search.aba ?? (planos.length ? "planejamentos" : "montadas");
   const tab = (k: "planejamentos" | "montadas", label: string) => <button type="button" role="tab" aria-selected={aba === k}
     className={`px-3 py-2 text-sm font-semibold whitespace-nowrap border-b-2 ${aba === k ? "border-brand-accent text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
@@ -82,7 +101,7 @@ function CargasPage() {
   return (
     <div>
       <PageHeader title="Montagem de Cargas" subtitle={aba === "planejamentos" ? `${planos.length} planejamento(s) ativo(s) • organização preliminar, sem carga oficial` : `${rows.length} carga(s)`}
-        actions={aba === "montadas" ? <LoadStateFilter value={stateF} onChange={setStateF} /> : undefined} />
+        actions={aba === "montadas" ? <div className="flex items-center gap-2">{(hasActiveFilters(cf) || sort) && <Button size="sm" variant="ghost" className="h-9" onClick={() => { setCf({}); setSort(null); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}<LoadStateFilter value={stateF} onChange={setStateF} /></div> : undefined} />
       <div role="tablist" className="mb-3 flex gap-1 border-b">{tab("planejamentos", `Planejamentos (${planos.length})`)}{tab("montadas", "Cargas Montadas")}</div>
       {aba === "planejamentos" ? <PlanningBoard focus={search.p} /> :
       <div className="bg-card border rounded-md overflow-hidden">
@@ -90,59 +109,52 @@ function CargasPage() {
           <table className="table-erp">
             <thead>
               <tr>
-                <th>#</th><th>Data</th><th>Motorista</th><th>Veículo</th>
-                <th className="text-right">Notas</th>
-                <th className="text-right">Peso</th>
-                <th className="text-right">Volumes</th>
-                <th>Status</th>
-                <th>Situação</th>
-                <th>Ações</th>
+                {th("num", "Carga")}{th("data", "Data")}{th("mot", "Motorista")}{th("vei", "Veículo")}
+                {th("notas", "Notas", "text-right")}{th("peso", "Peso", "text-right")}{th("vol", "Volumes", "text-right")}
+                {th("status", "Status")}{th("sit", "Situação")}
+                <th className="w-12 text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((c: any) => {
-                const totPeso = c.notas_fiscais?.reduce((s: number, n: any) => s + Number(n.peso || 0), 0) ?? 0;
-                const totVol = c.notas_fiscais?.reduce((s: number, n: any) => s + Number(n.volumes || 0), 0) ?? 0;
+                const t = totals(c);
+                const podeStatus = canWrite && c.situacao === "ativa" && c.status !== "finalizada";
+                const proximos = Object.entries(CARGA_STATUS_LABEL).filter(([v]) => v !== c.status && (c.status !== "em_rota" || v === "finalizada"));
                 return (
-                  <tr key={c.id}>
-                    <td className="font-mono font-semibold">#{c.numero}</td>
+                  <tr key={c.id} className="cursor-pointer" title="Clique para abrir a carga" onClick={() => open(c.id)}>
+                    <td className="font-mono font-semibold"><Link to="/cargas/$id" params={{ id: c.id }} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>#{c.numero}</Link></td>
                     <td>{fmtDate(c.created_at)}</td>
                     <td>{c.motoristas?.nome ?? "—"}</td>
                     <td className="font-mono">{c.veiculos?.placa ?? "—"}</td>
                     <td className="text-right">{c.notas_fiscais?.length ?? 0}</td>
-                    <td className="text-right">{fmtKg(totPeso)}</td>
-                    <td className="text-right">{fmtNum(totVol)}</td>
+                    <td className="text-right">{fmtKg(t.peso)}</td>
+                    <td className="text-right">{fmtNum(t.vol)}</td>
                     <td><StatusBadge className={STATUS_COLOR[c.status]}>{CARGA_STATUS_LABEL[c.status]}</StatusBadge></td>
                     <td>{LOAD_STATE_LABEL[c.situacao]}</td>
-                    <td className="flex gap-1.5">
-                      <Link to="/cargas/$id" params={{ id: c.id }}>
-                        <Button size="sm" variant="outline" className="h-7 text-xs">Abrir</Button>
-                      </Link>
-                      <EditarCargaButton carga={c} />
-                      <LoadLifecycleActions id={c.id} kind="saida" state={c.situacao} status={c.status} />
-                      {canWrite && c.situacao === "ativa" && c.status !== "finalizada" && (
-                        <Select onValueChange={(v) => updStatus.mutate({ id: c.id, status: v, numero: c.numero })}>
-                          <SelectTrigger className="h-7 text-xs w-32">
-                            <SelectValue placeholder="Avançar..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(CARGA_STATUS_LABEL).filter(([v]) => c.status !== "em_rota" || v === "finalizada").map(([v, l]) => (
-                              <SelectItem key={v} value={v}>{l}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
+                    <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Ações da carga #${c.numero}`} title="Ações"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => open(c.id)}><FolderOpen className="h-4 w-4" />Abrir</DropdownMenuItem>
+                          {canWrite && canEditOutboundLoad(c) && <DropdownMenuItem onSelect={() => setEditing(c)}><Pencil className="h-4 w-4" />Editar</DropdownMenuItem>}
+                          {podeStatus && <><DropdownMenuSeparator /><DropdownMenuLabel className="text-xs text-muted-foreground">Mudar status</DropdownMenuLabel>
+                            {proximos.map(([v, l]) => <DropdownMenuItem key={v} onSelect={() => updStatus.mutate({ id: c.id, status: v, numero: c.numero })}><ArrowRightCircle className="h-4 w-4" />{l}</DropdownMenuItem>)}</>}
+                          {canWrite && c.situacao !== "excluida" && <><DropdownMenuSeparator /><LoadLifecycleItems kind="saida" state={c.situacao} status={c.status} onPick={(action) => setLifecycle({ id: c.id, action })} /></>}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </td>
                   </tr>
                 );
               })}
               {rows.length === 0 && (
-                <tr><td colSpan={10} className="text-center text-muted-foreground py-8">Nenhuma carga nesta situação</td></tr>
+                <tr><td colSpan={10} className="text-center text-muted-foreground py-8">Nenhuma carga encontrada</td></tr>
               )}
             </tbody>
           </table>
         </div>
       </div>}
+      {editing && <EditarCargaDialog carga={editing} onClose={() => setEditing(null)} />}
+      {lifecycle && <LoadActionDialog id={lifecycle.id} kind="saida" action={lifecycle.action} onClose={() => setLifecycle(null)} />}
     </div>
   );
 }

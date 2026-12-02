@@ -27,17 +27,23 @@ export function LoadLifecycleActions({ id, kind, state, status, onDone }: { id: 
   const { canWrite } = useAuth();
   const [action, setAction] = useState<LoadAction | null>(null);
   if (!canWrite || state === "excluida") return null;
-  const undoBlocked = kind === "saida" && !canUndoOutboundLoad({ status: status ?? "", situacao: state });
   return <>
     <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="outline" className="h-8 w-8" aria-label="Ações da carga" title="Ações da carga"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-      {state === "ativa" && <DropdownMenuItem onSelect={() => setAction("cancelar")}><Ban className="h-4 w-4" />Cancelar carga</DropdownMenuItem>}
-      {state !== "arquivada" && <DropdownMenuItem onSelect={() => setAction("arquivar")}><Archive className="h-4 w-4" />Arquivar carga</DropdownMenuItem>}
-      <DropdownMenuItem className="text-destructive" disabled={undoBlocked} title={undoBlocked ? "Cargas em rota ou finalizadas não podem ser desfeitas" : undefined} onSelect={() => setAction("excluir")}><Trash2 className="h-4 w-4" />{kind === "saida" && !undoBlocked ? "Excluir carga e liberar notas" : "Excluir carga"}</DropdownMenuItem>
+      <LoadLifecycleItems kind={kind} state={state} status={status} onPick={setAction} />
     </DropdownMenuContent></DropdownMenu>
     {action && <LoadActionDialog id={id} kind={kind} action={action} onClose={() => setAction(null)} onDone={onDone} />}
   </>;
 }
-function LoadActionDialog({ id, kind, action, onClose, onDone }: { id: string; kind: LoadKind; action: LoadAction; onClose: () => void; onDone?: () => void }) {
+/** Cancel / archive / delete entries, reusable inside any row menu. */
+export function LoadLifecycleItems({ kind, state, status, onPick }: { kind: LoadKind; state: string; status?: string | undefined; onPick: (action: LoadAction) => void }) {
+  const undoBlocked = kind === "saida" && !canUndoOutboundLoad({ status: status ?? "", situacao: state });
+  return <>
+    {state === "ativa" && <DropdownMenuItem onSelect={() => onPick("cancelar")}><Ban className="h-4 w-4" />Cancelar carga</DropdownMenuItem>}
+    {state !== "arquivada" && <DropdownMenuItem onSelect={() => onPick("arquivar")}><Archive className="h-4 w-4" />Arquivar carga</DropdownMenuItem>}
+    <DropdownMenuItem className="text-destructive" disabled={undoBlocked} title={undoBlocked ? "Cargas em rota ou finalizadas não podem ser desfeitas" : undefined} onSelect={() => onPick("excluir")}><Trash2 className="h-4 w-4" />{kind === "saida" && !undoBlocked ? "Excluir carga e liberar notas" : "Excluir carga"}</DropdownMenuItem>
+  </>;
+}
+export function LoadActionDialog({ id, kind, action, onClose, onDone }: { id: string; kind: LoadKind; action: LoadAction; onClose: () => void; onDone?: () => void }) {
   const qc = useQueryClient();
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);

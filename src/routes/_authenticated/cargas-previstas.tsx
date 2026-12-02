@@ -32,6 +32,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { ReceivingOccurrenceDocuments } from "@/components/ReceivingOccurrenceDocuments";
 import { useSearch, useNavigate } from "@tanstack/react-router";
 import { FilterTh } from "@/components/ColumnFilter";
+import { sortByDataCarregamento } from "@/lib/default-order";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
 import { esc, openReport, tableHtml, widenColumn } from "@/lib/print-report";
 import { Printer, Columns3 } from "lucide-react";
@@ -103,7 +104,7 @@ function CargasEntradaPage() {
   };
   const numeric: Record<string, (c: any) => number> = { notas: (c) => sum(c.notas_fiscais ?? []).notas, peso: (c) => sum(c.notas_fiscais ?? []).peso, vol: (c) => sum(c.notas_fiscais ?? []).volumes, valor: (c) => sum(c.notas_fiscais ?? []).valor,
     carreg: (c) => Date.parse(c.data_carregamento ?? "9999-12-31"), prev: (c) => Date.parse(c.previsao_chegada ?? "9999-12-31"), cheg: (c) => Date.parse(c.data_chegada ?? "9999-12-31") };
-  const rows = sortRows(applyColumnFilters(base, cf, get), sort, get, numeric);
+  const rows = sort ? sortRows(applyColumnFilters(base, cf, get), sort, get, numeric) : sortByDataCarregamento(applyColumnFilters(base, cf, get) as any[], "desc");
   const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(base, cf, get, k)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
   async function imprimirCargas() {
     const list = rows.filter((c: any) => sel.has(c.id));

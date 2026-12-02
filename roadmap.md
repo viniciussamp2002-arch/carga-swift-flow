@@ -142,3 +142,10 @@
 ## Ajustes Depósito — 02/12/2026
 - [x] Transportadora com reticências e nome completo ao apontar; colunas com largura fixa.
 - [x] Ocorrência destacada apenas no número da NF, inclusive nos grupos, abrindo a consulta compartilhada sem botão duplicado nem cor na linha inteira.
+
+## Sequências padrão e telas mais limpas — 02/12/2026
+- [x] Depósito: ordem inicial disponível → em planejamento → separação → em rota; nota reservada em planejamento mostra "Em planejamento".
+- [x] Cargas de Entrada: ordem inicial pela data de carregamento, mais recentes primeiro (confirmado pelo dono).
+- [x] Cargas Montadas: filtros por coluna, ordem separação/carregamento → em rota → finalizada, clique na linha abre, um único menu Ações.
+- [x] Agendamentos: coluna Carga com link direto para a carga.
+- [x] Entregas em Rota: uma linha por carga que expande as notas, menu Ações por nota, sem coluna Status e sem Entregas concluídas (reversão de aprovação movida para Notas Entregues).

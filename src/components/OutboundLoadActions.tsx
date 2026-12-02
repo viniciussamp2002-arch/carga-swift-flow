@@ -18,14 +18,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 export function EditarCargaButton({ carga }: { carga: any }) {
   const { canWrite } = useAuth();
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [motorista, setMotorista] = useState("");
-  const [veiculo, setVeiculo] = useState("");
-  const [data, setData] = useState("");
-  const [obs, setObs] = useState("");
-  const [conferente, setConferente] = useState("");
-  const [placa, setPlaca] = useState("");
+  if (!canWrite || !canEditOutboundLoad(carga)) return null;
+  return <>
+    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen(true)}><Pencil className="h-3.5 w-3.5 mr-1" />Editar</Button>
+    {open && <EditarCargaDialog carga={carga} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+/** Edit dialog on its own, so a row menu can open it without rendering a button per row. */
+export function EditarCargaDialog({ carga, onClose }: { carga: any; onClose: () => void }) {
+  const qc = useQueryClient();
+  const open = true;
+  const setOpen = (value: boolean) => { if (!value) onClose(); };
+  const [motorista, setMotorista] = useState<string>(carga.motorista_id ?? "");
+  const [veiculo, setVeiculo] = useState<string>(carga.veiculo_id ?? "");
+  const [data, setData] = useState<string>(carga.data_prevista_saida ?? "");
+  const [obs, setObs] = useState<string>(carga.observacoes ?? "");
+  const [conferente, setConferente] = useState<string>(carga.conferente ?? "");
+  const [placa, setPlaca] = useState<string>(carga.placa ?? "");
   const { data: motoristas = [], isPending: loadingMotoristas } = useQuery({
     queryKey: ["edicao-carga-motoristas"], enabled: open,
     queryFn: async () => (await supabase.from("motoristas").select("id,nome,situacao").eq("ativo", true).order("nome")).data ?? [],
@@ -51,19 +62,8 @@ export function EditarCargaButton({ carga }: { carga: any }) {
     },
     onError: (error: Error) => toast.error(error.message),
   });
-  if (!canWrite || !canEditOutboundLoad(carga)) return null;
-  function openDialog() {
-    setMotorista(carga.motorista_id ?? "");
-    setVeiculo(carga.veiculo_id ?? "");
-    setData(carga.data_prevista_saida ?? "");
-    setObs(carga.observacoes ?? "");
-    setConferente(carga.conferente ?? "");
-    setPlaca(carga.placa ?? "");
-    setOpen(true);
-  }
   const loading = loadingMotoristas || loadingVeiculos;
-  return <>
-    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={openDialog}><Pencil className="h-3.5 w-3.5 mr-1" />Editar</Button>
+  return (
     <Dialog open={open} onOpenChange={(value) => { if (!mutation.isPending) setOpen(value); }}>
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>Editar carga #{carga.numero}</DialogTitle></DialogHeader>
@@ -93,7 +93,7 @@ export function EditarCargaButton({ carga }: { carga: any }) {
         <DialogFooter><Button variant="outline" onClick={() => setOpen(false)} disabled={mutation.isPending}>Cancelar</Button><Button disabled={!motorista || !veiculo || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? "Salvando..." : "Salvar alterações"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
-  </>;
+  );
 }
 
 export function RemoverNotaCargaButton({ carga, nota }: { carga: any; nota: any }) {

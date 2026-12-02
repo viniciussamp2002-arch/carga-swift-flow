@@ -1,26 +1,28 @@
 import { pageHead } from "@/lib/page-head";
-import { NotaLink, CargaLink } from "@/components/Consulta";
+import { CargaLink } from "@/components/Consulta";
 import { useClientAliases } from "@/hooks/useClientAliases";
-import { OcorrenciaBadge } from "@/components/Ocorrencias";
+import { OcorrenciaBadge, RegistrarOcorrencia } from "@/components/Ocorrencias";
+import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
+import { canOfficeDeliverNote } from "@/lib/load-lifecycle";
+import { groupNotasByCarga } from "@/lib/default-order";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
-import { StatusBadge } from "@/components/StatusBadge";
-import { NOTA_STATUS_COLOR, NOTA_STATUS_LABEL, fmtKg } from "@/lib/format";
+import { NOTA_STATUS_LABEL, fmtKg } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Check, X, RotateCcw } from "lucide-react";
+import { X, RotateCcw, MoreHorizontal, ChevronDown, ChevronRight, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { z } from "zod";
 import { ComprovantesPendentes } from "@/components/ComprovantesPendentes";
-import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
 import { fmtDate, fmtNum, fmtBRL } from "@/lib/format";
 
 const searchSchema = z.object({ carga: z.string().optional() }).optional();
@@ -32,81 +34,87 @@ export const Route = createFileRoute("/_authenticated/entregas")({
 
 function EntregasPage() {
   const aliasName = useClientAliases();
-  const { canWrite } = useAuth();
+  const { canWrite, user } = useAuth();
   const search = Route.useSearch();
-  const [cargaFilter, setCargaFilter] = useState(search?.carga ?? "all");
+  const [abertas, setAbertas] = useState<Set<string>>(new Set(search?.carga ? [search.carga] : []));
   const [dlg, setDlg] = useState<{ open: boolean; tipo: "entregue" | "nao_entregue" | "devolvida"; nota: any | null }>({ open: false, tipo: "entregue", nota: null });
-
-  const { data: cargas = [] } = useQuery({
-    queryKey: ["cargas-rota"],
-    queryFn: async () => (await supabase.from("cargas").select("id,numero,status").eq("situacao", "ativa").eq("status", "em_rota").order("numero", { ascending: false })).data ?? [],
-  });
+  const [baixa, setBaixa] = useState<any | null>(null);
+  const [ocorrencia, setOcorrencia] = useState<any | null>(null);
 
   const { data: notas = [] } = useQuery({
-    queryKey: ["entregas-notas", cargaFilter],
-    queryFn: async () => {
-      let q = supabase.from("notas_fiscais").select("*, cargas:carga_id!inner(numero, situacao)").eq("cargas.situacao", "ativa").eq("status", "em_rota");
-      if (cargaFilter !== "all") q = q.eq("carga_id", cargaFilter);
-      return (await q.order("cidade")).data ?? [];
-    },
+    queryKey: ["entregas-notas"],
+    queryFn: async () => (await supabase.from("notas_fiscais")
+      .select("*, cargas:carga_id!inner(numero, situacao, status, data_saida, motoristas:motorista_id(nome), veiculos:veiculo_id(placa))")
+      .eq("cargas.situacao", "ativa").eq("status", "em_rota").order("cidade")).data ?? [],
   });
+  const grupos = groupNotasByCarga(notas);
+  const toggle = (id: string) => setAbertas((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   return (
     <div>
       <CargasEmMontagem />
-      <PageHeader
-        title="Entregas em Rota"
-        subtitle={`${notas.length} nota(s) aguardando entrega`}
-        actions={
-          <Select value={cargaFilter} onValueChange={setCargaFilter}>
-            <SelectTrigger className="h-9 w-48"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as cargas em rota</SelectItem>
-              {cargas.map((c: any) => <SelectItem key={c.id} value={c.id}>Carga #{c.numero}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        }
-      />
-      <div className="bg-card border rounded-md overflow-hidden">
+      <PageHeader title="Entregas em Rota" subtitle={`${grupos.length} carga(s) em rota • ${notas.length} nota(s) aguardando entrega`} />
+      <div className="bg-card border rounded-md overflow-x-auto">
         <table className="table-erp">
           <thead>
             <tr>
-              <th>Carga</th><th>NF</th><th>Cliente</th><th>Cidade</th>
-              <th className="text-right">Peso</th><th>Status</th><th>Ações</th>
+              <th className="w-8" /><th>Carga</th><th>Motorista</th><th>Placa</th><th>Destinos</th>
+              <th className="text-right">Notas</th><th className="text-right">Peso</th>
             </tr>
           </thead>
           <tbody>
-            {notas.map((n: any) => (
-              <tr key={n.id}>
-                <td><CargaLink id={n.carga_id} numero={n.cargas?.numero} /></td>
-                <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} allowCreate etapa="tentativa_entrega" /></td>
-                <td title={n.cliente}>{aliasName(n.cliente, n.cnpj_destinatario)}</td>
-                <td>{n.cidade}/{n.uf}</td>
-                <td className="text-right">{fmtKg(n.peso)}</td>
-                <td><StatusBadge className={NOTA_STATUS_COLOR[n.status]}>{NOTA_STATUS_LABEL[n.status]}</StatusBadge></td>
-                <td>
-                  {canWrite && (
-                    <div className="flex gap-1.5">
-                      <Button size="sm" variant="outline" className="h-7 text-xs"
-                        onClick={() => setDlg({ open: true, tipo: "nao_entregue", nota: n })}>
-                        <X className="h-3 w-3 mr-1" />Não entregue
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-xs text-destructive border-destructive/40"
-                        onClick={() => setDlg({ open: true, tipo: "devolvida", nota: n })}>
-                        <RotateCcw className="h-3 w-3 mr-1" />Devolver
-                      </Button>
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {notas.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">Nenhuma entrega em rota</td></tr>}
+            {grupos.map((g) => {
+              const aberta = abertas.has(g.id);
+              const c = g.notas[0]?.cargas;
+              return <Fragment key={g.id}>
+                <tr className="cursor-pointer" aria-expanded={aberta} title={aberta ? "Clique para recolher" : "Clique para ver as notas da carga"} onClick={() => toggle(g.id)}>
+                  <td>{aberta ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</td>
+                  <td className="font-mono font-semibold" onClick={(e) => e.stopPropagation()}><CargaLink id={g.id} numero={g.numero} /></td>
+                  <td>{c?.motoristas?.nome ?? "—"}</td>
+                  <td className="font-mono">{c?.veiculos?.placa ?? "—"}</td>
+                  <td className="max-w-[320px] truncate" title={g.cidades.join(", ")}>{g.cidades.join(", ")}</td>
+                  <td className="text-right">{g.notas.length}</td>
+                  <td className="text-right">{fmtKg(g.peso)}</td>
+                </tr>
+                {aberta && <tr className="hover:!bg-transparent"><td colSpan={7} className="!p-0">
+                  <div className="border-l-4 border-primary/40 bg-muted/30 px-3 py-2">
+                    <table className="table-erp">
+                      <thead><tr><th>NF</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="w-12 text-right">Ações</th></tr></thead>
+                      <tbody>
+                        {g.notas.map((n: any) => (
+                          <tr key={n.id}>
+                            <td className="font-mono"><OcorrenciaBadge nota={n} variant="number" /></td>
+                            <td title={n.cliente}>{aliasName(n.cliente, n.cnpj_destinatario)}</td>
+                            <td>{n.cidade}/{n.uf}</td>
+                            <td className="text-right">{fmtKg(n.peso)}</td>
+                            <td className="text-right">
+                              {canWrite && <DropdownMenu>
+                                <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Ações da NF ${n.numero}`} title="Ações"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem disabled={!canOfficeDeliverNote(n)} onSelect={() => setBaixa(n)}><CheckCircle2 className="h-4 w-4" />Dar baixa de entrega</DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setOcorrencia(n)}><AlertTriangle className="h-4 w-4" />Registrar ocorrência</DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => setDlg({ open: true, tipo: "nao_entregue", nota: n })}><X className="h-4 w-4" />Não entregue</DropdownMenuItem>
+                                  <DropdownMenuItem className="text-destructive" onSelect={() => setDlg({ open: true, tipo: "devolvida", nota: n })}><RotateCcw className="h-4 w-4" />Devolver</DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </td></tr>}
+              </Fragment>;
+            })}
+            {grupos.length === 0 && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">Nenhuma carga em rota</td></tr>}
           </tbody>
         </table>
       </div>
       {canWrite && <ComprovantesPendentes />}
-      <EntregasConcluidas />
       <EntregaDialog state={dlg} onClose={() => setDlg({ ...dlg, open: false })} />
+      {baixa && user && <BaixaDiretaDialog nota={baixa} open userId={user.id} onClose={() => setBaixa(null)} />}
+      {ocorrencia && <RegistrarOcorrencia nota={ocorrencia} etapa="tentativa_entrega" onClose={() => setOcorrencia(null)} />}
     </div>
   );
 }
@@ -176,40 +184,6 @@ function EntregaDialog({ state, onClose }: any) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function EntregasConcluidas() {
-  const aliasName = useClientAliases();
-  const {isAdmin}=useAuth();
-  const qc=useQueryClient();
-  const canhotos = useCanhotosAprovados();
-  const { data = [] } = useQuery({
-    queryKey: ["entregas-concluidas"],
-    queryFn: async () => (await supabase.from("entregas").select("id,data_evento,nota_id,notas_fiscais:nota_id(id,numero,cliente,cnpj_destinatario,cidade,uf,fornecedor,status),cargas:carga_id(numero)")
-      .eq("resultado", "entregue").order("data_evento", { ascending: false }).limit(200)).data ?? [],
-  });
-  return (
-    <div className="mt-6">
-      <h2 className="text-base font-bold mb-2">Entregas concluídas <span className="text-muted-foreground font-normal text-sm">(últimas {data.length})</span></h2>
-      <div className="bg-card border rounded-md overflow-x-auto">
-        <table className="table-erp">
-          <thead><tr><th>Canhoto</th><th>NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th>Carga</th><th>Entregue em</th><th/></tr></thead>
-          <tbody>
-            {data.map((e: any) => (
-              <tr key={e.id}>
-                <td><CanhotoButtons canhoto={canhotos.get(e.nota_id)} numero={e.notas_fiscais?.numero ?? ""} /></td>
-                <td className="font-mono"><NotaLink id={e.notas_fiscais?.id ?? e.nota_id} numero={e.notas_fiscais?.numero} /></td><td>{e.notas_fiscais?.fornecedor}</td>
-                <td>{aliasName(e.notas_fiscais?.cliente, e.notas_fiscais?.cnpj_destinatario)}</td><td>{e.notas_fiscais?.cidade}/{e.notas_fiscais?.uf}</td>
-                <td>{e.cargas?.numero ? `#${e.cargas.numero}` : "—"}</td><td>{fmtDate(e.data_evento)}</td>
-                <td>{isAdmin&&canhotos.has(e.nota_id)&&<Button size="sm" variant="outline" onClick={async()=>{const motivo=window.prompt("Justificativa para reverter a aprovação");if(!motivo)return;const r=await supabase.rpc("reverter_aprovacao",{_id:canhotos.get(e.nota_id).id,_motivo:motivo});if(r.error)toast.error(r.error.message);else{toast.success("Aprovação revertida");qc.invalidateQueries();}}}>Reverter aprovação</Button>}</td>
-              </tr>
-            ))}
-            {data.length === 0 && <tr><td colSpan={7} className="text-center py-6 text-muted-foreground">Nenhuma entrega concluída</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </div>
   );
 }
 

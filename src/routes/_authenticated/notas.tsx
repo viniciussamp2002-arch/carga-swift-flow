@@ -24,6 +24,7 @@ import { NOTA_STATUS_LABEL, NOTA_STATUS_COLOR, fmtKg, fmtNum, fmtDate, fmtBRL } 
 import { lerXmls } from "@/lib/nfe-import";
 import { occurrenceState } from "@/lib/occurrence-rules";
 import { importGroupKey } from "@/lib/nfe-rules";
+import { EM_PLANEJAMENTO_LABEL, isEmPlanejamento, sortNotasFluxo } from "@/lib/default-order";
 import { fitOneLine, groupedNumberWidth } from "@/lib/print-fit";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { CargaLink } from "@/components/Consulta";
@@ -89,7 +90,7 @@ const COLS: ColDef[] = [
       return <span className={PRAZO_CLASS[c.prazo]} title={c.texto}>
         {n.previsao_entrega ? `${fmtDate(n.previsao_entrega + "T12:00:00")} · ` : ""}{c.texto === "No prazo" ? `${c.dias}d` : c.texto}
         {diverge && <AlertTriangle aria-label="Previsão depois do agendamento confirmado" className="inline h-3 w-3 ml-1 text-destructive" />}</span>; } },
-  { key: "status", label: "Status", width: 110, get: (n) => NOTA_STATUS_LABEL[n.status] ?? n.status, options: true, render: (n) => <StatusBadge className={NOTA_STATUS_COLOR[n.status]}>{NOTA_STATUS_LABEL[n.status]}</StatusBadge> },
+  { key: "status", label: "Status", width: 110, get: (n) => isEmPlanejamento(n) ? EM_PLANEJAMENTO_LABEL : NOTA_STATUS_LABEL[n.status] ?? n.status, options: true, render: (n) => isEmPlanejamento(n) ? <StatusBadge className="bg-primary/10 text-primary border-primary/30">{EM_PLANEJAMENTO_LABEL}</StatusBadge> : <StatusBadge className={NOTA_STATUS_COLOR[n.status]}>{NOTA_STATUS_LABEL[n.status]}</StatusBadge> },
   { key: "carga", label: "Carga", width: 100, options: true, get: (n) => n.cargas?.numero ? `#${n.cargas.numero}` : "", render: (n) => n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—" },
   { key: "planejamento", label: "Planejamento", width: 120, options: true, get: (n) => n.planejamento?.numero ? `Plan. ${n.planejamento.numero}` : "",
     render: (n) => n.planejamento?.numero ? <Link to="/cargas" search={{ aba: "planejamentos", p: n.planejamento_id }} className="underline decoration-dotted underline-offset-2 hover:text-primary" title="Nota reservada neste planejamento">Plan. {n.planejamento.numero}</Link> : "—" },
@@ -135,8 +136,8 @@ function NotasPage() {
   const [prevObs, setPrevObs] = useState("");
   const [hoje, setHoje] = useState(() => hojeTeresina());
   useEffect(() => { const t = setInterval(() => setHoje(hojeTeresina()), 60000); return () => clearInterval(t); }, []);
-  const [sortKey, setSortKey] = useState<string | null>("data_chegada");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [sortKey, setSortKey] = useState<string | null>("fluxo");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [busca, setBusca] = useState(q ?? "");
   const [page, setPage] = useState(0);
@@ -218,7 +219,8 @@ function NotasPage() {
     const term = busca.trim().toLowerCase();
     let rows = notas.filter((n: any) => matchesSearch(n, term)
       && Object.entries(filters).every(([k, v]) => matchesColumnFilter(n, k, v)));
-    if (sortKey && sortDir) {
+    if (sortKey === "fluxo" || !sortKey) rows = sortNotasFluxo(rows);
+    else if (sortDir) {
       const dir = sortDir === "asc" ? 1 : -1;
       const g = COL_MAP[sortKey].get;
       rows = [...rows].sort((a, b) => {
@@ -552,7 +554,7 @@ function NotasPage() {
             onSort={(dir) => { setSortKey(col.key); setSortDir(dir); }}
             extra={(close) => <div className="mt-2 border-t pt-2 flex gap-1">
               <Button size="sm" variant="ghost" className="h-7 flex-1" onClick={() => { saveView({ ...view, hidden: [...view.hidden, col.key] }); close(); }}><EyeOff className="h-3 w-3 mr-1" />Ocultar coluna</Button>
-              {isSorted && <Button size="sm" variant="ghost" className="h-7" onClick={() => { setSortKey(null); setSortDir(null); close(); }}><X className="h-3 w-3 mr-1" />Sem ordem</Button>}
+              {isSorted && <Button size="sm" variant="ghost" className="h-7" onClick={() => { setSortKey("fluxo"); setSortDir("asc"); close(); }}><X className="h-3 w-3 mr-1" />Sem ordem</Button>}
             </div>} />
         </div>
         <span onMouseDown={(e) => startResize(e, col.key)} className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-primary/40" />
@@ -643,10 +645,11 @@ function NotasPage() {
         </DropdownMenu>}
         <select aria-label="Ordenar" className="h-9 rounded-md border bg-card px-2 text-sm" value={`${sortKey}:${sortDir}`}
           onChange={(e) => { const [k, d] = e.target.value.split(":"); setSortKey(k || null); setSortDir((d as SortDir) || null); }}>
+          <option value="fluxo:asc">Sequência: disponível → planejamento → separação → em rota</option>
           <option value="previsao_entrega:asc">Previsão mais próxima / maior atraso</option>
           <option value="data_chegada:asc">Recebimento mais antigo</option>
           <option value="data_chegada:desc">Recebimento mais recente</option>
-          {!["previsao_entrega:asc", "data_chegada:asc", "data_chegada:desc"].includes(`${sortKey}:${sortDir}`) && <option value={`${sortKey}:${sortDir}`}>Ordenação da coluna</option>}
+          {!["fluxo:asc", "previsao_entrega:asc", "data_chegada:asc", "data_chegada:desc"].includes(`${sortKey}:${sortDir}`) && <option value={`${sortKey}:${sortDir}`}>Ordenação da coluna</option>}
         </select>
         {hasFilters && <Button size="sm" variant="ghost" className="h-9" onClick={() => { setFilters({}); setBusca(""); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}
         <DropdownMenu>
