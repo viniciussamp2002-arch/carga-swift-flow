@@ -32,7 +32,7 @@ export function CityGroupsDialog({ initial, cities, onClose, onConfirm }: { init
     <DialogContent className="max-w-2xl max-h-[90vh] overflow-auto">
       <DialogHeader>
         <DialogTitle>Valor fixo por grupo de cidades</DialogTitle>
-        <DialogDescription>Notas destinadas a uma cidade do grupo pagam o valor fixo do grupo. As demais cidades continuam no método de cálculo do fornecedor.</DialogDescription>
+        <DialogDescription>Notas destinadas a uma cidade do grupo pagam o frete do método de cálculo mais o valor fixo do grupo. O imposto incide sobre a soma. As demais cidades pagam só o método de cálculo.</DialogDescription>
       </DialogHeader>
       <div className="space-y-2">
         {groups.map((g, i) => {
@@ -52,7 +52,7 @@ export function CityGroupsDialog({ initial, cities, onClose, onConfirm }: { init
             {open === i && <div className="border-t p-3 space-y-3">
               <div className="grid sm:grid-cols-2 gap-2">
                 <div><Label className="text-[11px]">Nome do grupo (opcional)</Label><Input aria-label={`Nome do grupo ${i + 1}`} className="h-9" placeholder={`Grupo ${i + 1}`} value={g.nome} onChange={(e) => patch(i, { nome: e.target.value })} /></div>
-                <div><Label className="text-[11px]">Valor fixo por nota fiscal (R$)</Label><Input aria-label={`Valor fixo do grupo ${i + 1}`} type="number" min="0" step="0.01" className="h-9" value={g.valor || ""} onChange={(e) => patch(i, { valor: Number(e.target.value) })} /></div>
+                <div><Label className="text-[11px]">Valor fixo somado por nota fiscal (R$)</Label><Input aria-label={`Valor fixo do grupo ${i + 1}`} type="number" min="0" step="0.01" className="h-9" value={g.valor || ""} onChange={(e) => patch(i, { valor: Number(e.target.value) })} /></div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Input aria-label={`Buscar cidade do grupo ${i + 1}`} className="h-9 flex-1 min-w-40" placeholder="Buscar cidade" value={search} onChange={(e) => setSearch(e.target.value)} />

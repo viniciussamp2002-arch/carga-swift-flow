@@ -56,20 +56,21 @@ describe("fixed value per city group", () => {
   const norte = { nome: "", valor: 500, cidades: [{ cidade: "PARNAIBA", uf: "PI" }] };
   const r = rule({ faixas: [{ inicio: 0, fim: 600, valor: 0.1 }], grupos: { ativo: true, itens: [picos, norte] } });
   const at = (cidade: string, km: number | null, x = r) => computeSimpleFreight(x, { peso: 1000, valor: 5000, km, cidade, uf: "PI" }).total;
-  it("a city of a group pays that group's fixed value, each group its own", () => {
-    expect(at("Picos", 310)).toBe(350);
-    expect(at("OEIRAS", 280)).toBe(350);
-    expect(at("PARNAIBA", 340)).toBe(500);
+  it("a group city pays the band freight plus its group's fixed value, never the fixed value alone", () => {
+    expect(at("Picos", 310)).toBe(450);
+    expect(at("OEIRAS", 280)).toBe(450);
+    expect(at("PARNAIBA", 340)).toBe(600);
   });
-  it("a city outside every group keeps the supplier's default method", () => { expect(at("FLORIANO", 240)).toBe(100); });
-  it("a group city needs no distance; other cities stay pending without it", () => {
-    expect(at("PICOS", null)).toBe(350);
-    expect(at("FLORIANO", null)).toBeNull();
-  });
+  it("a city outside every group pays only the supplier's default method", () => { expect(at("FLORIANO", 240)).toBe(100); });
+  it("a group city still needs its distance for the band freight", () => { expect(at("PICOS", null)).toBeNull(); });
   it("groups switched off are ignored", () => { expect(at("PICOS", 310, { ...r, grupos: { ativo: false, itens: [picos] } })).toBe(100); });
-  it("ad valorem and tax still apply over the group's value", () => {
+  it("ad valorem and tax apply over band freight plus the group's value", () => {
     const x = { ...r, ad_valorem: { ativo: true, percentual: 1 }, impostos: { ativo: true, teresina: 2, interior: 22.5, outros: 12 } };
-    expect(computeSimpleFreight(x, { peso: 1000, valor: 5000, km: 310, cidade: "PICOS", uf: "PI" })).toMatchObject({ base: 350, subtotal: 400, total: 516.13 });
+    expect(computeSimpleFreight(x, { peso: 1000, valor: 5000, km: 310, cidade: "PICOS", uf: "PI" })).toMatchObject({ base: 100, fixo_grupo: 350, subtotal: 500, total: 645.16 });
+  });
+  it("rounds each step to two decimals: 101,7 kg × 257,92/t = 26,23; + 40,13 = 66,36; ÷ 0,98 = 67,71", () => {
+    const x = rule({ unidade: "tonelada", faixas: [{ inicio: 0, fim: 41, valor: 257.92 }], impostos: { ativo: true, teresina: 2, interior: 22.5, outros: 12 }, grupos: { ativo: true, itens: [{ nome: "CAPITAL", valor: 40.13, cidades: [{ cidade: "TERESINA", uf: "PI" }] }] } });
+    expect(computeSimpleFreight(x, { peso: 101.7, valor: 3040, km: 0, cidade: "TERESINA", uf: "PI" })).toMatchObject({ base: 26.23, fixo_grupo: 40.13, subtotal: 66.36, imposto: 1.35, total: 67.71 });
   });
   it("rejects a city in two groups, a group without value and a group without cities", () => {
     const g = (itens: typeof picos[]) => validateSimpleRule({ ...r, grupos: { ativo: true, itens } });
@@ -79,9 +80,15 @@ describe("fixed value per city group", () => {
     expect(g([{ ...picos, cidades: [] }])).toMatch(/cidades/);
     expect(g([])).toMatch(/ao menos um grupo/);
   });
-  it("compiles one base-replacing fixed tariff per city for the calculation engine", () => {
-    const ops = toFreightRule(r).operacoes.filter((o) => o.substitui_base);
+  it("compiles one additive fixed charge per city, before ad valorem and tax, with step rounding on", () => {
+    const x = { ...r, ad_valorem: { ativo: true, percentual: 1 }, impostos: { ativo: true, teresina: 2, interior: 22.5, outros: 12 } };
+    const rules = toFreightRule(x);
+    const ops = rules.operacoes.filter((o) => o.cidade);
     expect(ops.map((o) => [o.cidade, o.uf, o.valor, o.tipo])).toEqual([["PICOS", "PI", 350, "fixo"], ["OEIRAS", "PI", 350, "fixo"], ["PARNAIBA", "PI", 500, "fixo"]]);
-    expect(toFreightRule({ ...r, grupos: { ativo: false, itens: [picos] } }).operacoes.some((o) => o.substitui_base)).toBe(false);
+    expect(rules.operacoes.some((o) => o.substitui_base)).toBe(false);
+    expect(rules.operacoes.slice(0, 3).every((o) => o.tipo === "fixo")).toBe(true);
+    expect(rules.metodo).toBe("faixas");
+    expect(rules.arredondar_etapas).toBe(true);
+    expect(toFreightRule({ ...r, grupos: { ativo: false, itens: [picos] } }).operacoes.some((o) => o.cidade)).toBe(false);
   });
 });

@@ -407,6 +407,13 @@
       "when": 1796150876955,
       "tag": "0057_romaneios_editaveis_sem_xml",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796179460827,
+      "tag": "0058_frete_arredonda_etapas_e_recalculo_calculadas",
+      "breakpoints": true
     }
   ]
 }

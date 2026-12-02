@@ -2906,6 +2906,10 @@ export type Database = {
         Args: { _motivo: string; _nota: string }
         Returns: string
       }
+      recalcular_fretes_calculados: {
+        Args: { _fornecedor: string }
+        Returns: Json
+      }
       recalcular_fretes_pendentes: {
         Args: { _fornecedor: string }
         Returns: Json

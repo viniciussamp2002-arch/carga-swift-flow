@@ -3,7 +3,7 @@ import type { FreightOperation, FreightRule } from "./freight";
 
 /** Supplier freight rule as the office configures it; compiled into the versioned engine format. */
 export type SimpleBand = { inicio: number; fim: number; valor: number };
-/** Cities that pay one fixed value per note instead of the supplier's default method. */
+/** Cities that pay one fixed value per note on top of the supplier's default method. */
 export type CityRef = { cidade: string; uf: string };
 export type CityGroup = { nome: string; valor: number; cidades: CityRef[] };
 export const cityKey = (c: CityRef) => `${c.cidade.trim().toLowerCase()}|${c.uf.trim().toUpperCase()}`;
@@ -62,15 +62,15 @@ export function validateSimpleRule(r: SimpleRule): string | null {
 /** Engine format: base → ad valorem on NF value → tax "por dentro" on the subtotal, by destination region. */
 export function toFreightRule(r: SimpleRule): FreightRule & { simples: SimpleRule } {
   const ops: FreightOperation[] = [];
-  // One base-replacing fixed tariff per city: the engine swaps the default method for it at that destination.
-  if (r.grupos?.ativo) for (const [i, g] of r.grupos.itens.entries()) for (const c of g.cidades) ops.push({ nome: `Valor fixo — ${groupLabel(g, i)}`, tipo: "fixo", base: "acumulado", valor: g.valor, cidade: c.cidade.trim(), uf: c.uf.trim().toUpperCase(), substitui_base: true });
+  // One additive fixed charge per city, first in the order so ad valorem and tax apply over base + fixed value.
+  if (r.grupos?.ativo) for (const [i, g] of r.grupos.itens.entries()) for (const c of g.cidades) ops.push({ nome: `Valor fixo — ${groupLabel(g, i)}`, tipo: "fixo", base: "acumulado", valor: g.valor, cidade: c.cidade.trim(), uf: c.uf.trim().toUpperCase() });
   if (r.ad_valorem.ativo) ops.push({ nome: "Ad valorem", tipo: "percentual", base: "nf", valor: r.ad_valorem.percentual });
   if (r.impostos.ativo) {
     if (r.impostos.teresina > 0) ops.push({ nome: "ISS — Teresina", tipo: "iss", base: "acumulado", valor: r.impostos.teresina, por_dentro: true, regiao: "capital" });
     if (r.impostos.interior > 0) ops.push({ nome: "ICMS — Interior do Piauí", tipo: "icms", base: "acumulado", valor: r.impostos.interior, por_dentro: true, regiao: "interior" });
     if (r.impostos.outros > 0) ops.push({ nome: "ICMS — Outros estados", tipo: "icms", base: "acumulado", valor: r.impostos.outros, por_dentro: true, regiao: "interestadual" });
   }
-  const base = { limites_inclusivos: r.limites_inclusivos === true, minimo: 0, base_percentual: "nf" as const, base_contratual: 0, operacoes: ops, simples: r };
+  const base = { limites_inclusivos: r.limites_inclusivos === true, arredondar_etapas: true, minimo: 0, base_percentual: "nf" as const, base_contratual: 0, operacoes: ops, simples: r };
   if (r.metodo === "faixa") return { ...base, metodo: "faixas", tarifa: 0, faixas: [...r.faixas].sort((a, b) => a.inicio - b.inicio).map((b) => ({ inicio: b.inicio, fim: b.fim, unidade: r.unidade, tarifa: b.valor })) };
   if (r.metodo === "percentual") return { ...base, metodo: "percentual", tarifa: r.percentual, faixas: [] };
   return { ...base, metodo: "fixo", tarifa: r.fixo, faixas: [] };
@@ -84,13 +84,11 @@ export function destinationRegion(cidade: string | null | undefined, uf: string 
   return "interestadual";
 }
 
-/** Same arithmetic as the database engine, for previews and tests. Returns null total when information is missing. */
+/** Same arithmetic as the database engine for rules saved now (every step rounded to 2 decimals), for previews and tests. Returns null total when information is missing. */
 export function computeSimpleFreight(r: SimpleRule, x: { peso: number; valor: number; km: number | null; cidade: string; uf: string }) {
-  let base: Decimal | null = null;
-  const dest = cityKey({ cidade: x.cidade ?? "", uf: x.uf ?? "" });
-  const group = r.grupos?.ativo ? r.grupos.itens.find((g) => g.cidades.some((c) => cityKey(c) === dest)) : undefined;
-  if (group) base = new Decimal(group.valor);
-  else if (r.metodo === "faixa") {
+  const round2 = (d: Decimal) => d.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  let base: Decimal;
+  if (r.metodo === "faixa") {
     if (x.km == null) return { situacao: "aguardando_distancia" as const, total: null };
     const km = x.km;
     if (r.limites_inclusivos && !Number.isInteger(km)) return { situacao: "calculo_pendente" as const, total: null };
@@ -99,11 +97,15 @@ export function computeSimpleFreight(r: SimpleRule, x: { peso: number; valor: nu
     base = r.unidade === "kg" ? new Decimal(x.peso).times(b.valor) : new Decimal(x.peso).div(1000).times(b.valor);
   } else if (r.metodo === "percentual") base = new Decimal(x.valor).times(r.percentual).div(100);
   else base = new Decimal(r.fixo);
-  const adv = r.ad_valorem.ativo ? new Decimal(x.valor).times(r.ad_valorem.percentual).div(100) : new Decimal(0);
-  const subtotal = base.plus(adv);
+  base = round2(base);
+  // The group's fixed value is added to the method's freight, never replaces it.
+  const dest = cityKey({ cidade: x.cidade ?? "", uf: x.uf ?? "" });
+  const group = r.grupos?.ativo ? r.grupos.itens.find((g) => g.cidades.some((c) => cityKey(c) === dest)) : undefined;
+  const fixo = round2(new Decimal(group?.valor ?? 0));
+  const adv = r.ad_valorem.ativo ? round2(new Decimal(x.valor).times(r.ad_valorem.percentual).div(100)) : new Decimal(0);
+  const subtotal = base.plus(fixo).plus(adv);
   const region = destinationRegion(x.cidade, x.uf);
   const rate = !r.impostos.ativo ? 0 : region === "capital" ? r.impostos.teresina : region === "interior" ? r.impostos.interior : r.impostos.outros;
-  const total = rate > 0 ? subtotal.div(new Decimal(1).minus(new Decimal(rate).div(100))) : subtotal;
-  const round = (d: Decimal) => d.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
-  return { situacao: "pre_calculado" as const, base: round(base), ad_valorem: round(adv), subtotal: round(subtotal), imposto: round(total.minus(subtotal)), aliquota: rate, regiao: region, total: round(total) };
+  const imposto = rate > 0 ? round2(subtotal.div(new Decimal(1).minus(new Decimal(rate).div(100))).minus(subtotal)) : new Decimal(0);
+  return { situacao: "pre_calculado" as const, base: base.toNumber(), fixo_grupo: fixo.toNumber(), ad_valorem: adv.toNumber(), subtotal: subtotal.toNumber(), imposto: imposto.toNumber(), aliquota: rate, regiao: region, total: subtotal.plus(imposto).toNumber() };
 }

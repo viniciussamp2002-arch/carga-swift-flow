@@ -50,7 +50,7 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
     const r = await supabase.rpc("simular_frete_cidade", { _regras: toFreightRule(rule) as any, _cidade: sim.city, _peso: Number(sim.peso), _valor: Number(sim.valor) });
     if (r.error) toast.error(r.error.message); else setResult(r.data);
   }
-  const [recalc, setRecalc] = useState<{ total: number; calculadas: number; pendentes: number; motivos: Record<string, number> } | null>(null);
+  const [recalc, setRecalc] = useState<{ total: number; calculadas: number; pendentes: number; motivos: Record<string, number>; calculadasAntes?: boolean } | null>(null);
   async function recalculatePending() {
     setBusy(true);
     try {
@@ -64,6 +64,21 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
       qc.invalidateQueries();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   }
+  async function recalculateCalculated() {
+    if (!window.confirm("Recalcular com a regra salva as notas deste fornecedor que já têm frete calculado?\n\nNotas conferidas, faturadas ou em cobrança não mudam.")) return;
+    setBusy(true);
+    try {
+      const r = await supabase.rpc("recalcular_fretes_calculados", { _fornecedor: fornecedorId });
+      if (r.error) throw r.error;
+      const d = r.data as any;
+      setRecalc({ ...d, calculadasAntes: true });
+      if (d.total === 0) toast.info("Nenhuma nota já calculada em aberto para este fornecedor.");
+      else if (d.pendentes === 0) toast.success(`${d.calculadas} nota(s) recalculada(s) com a regra atual.`);
+      else toast.warning(`${d.calculadas} nota(s) recalculada(s); ${d.pendentes} ficaram pendentes.`);
+      qc.invalidateQueries();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  }
+  const legacyGroups = !!current && Array.isArray((current.regras as any)?.operacoes) && (current.regras as any).operacoes.some((o: any) => o?.substitui_base === true && String(o?.nome ?? "").startsWith("Valor fixo — "));
   const setBand = (i: number, patch: Partial<SimpleRule["faixas"][number]>) => setRule({ ...rule, faixas: rule.faixas.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   return <section className="space-y-3 border-t pt-4">
     <div className="flex flex-wrap items-baseline gap-2"><h2 className="font-bold">Regra de Cálculo do Frete</h2>
@@ -99,17 +114,19 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
     <div className="space-y-2">{yesNo("Possui valor fixo por grupo de cidades?", grupos.ativo, (v) => { setRule({ ...rule, grupos: { ...grupos, ativo: v } }); if (v && !grupos.itens.length) setGroupsOpen(true); })}
       {grupos.ativo && <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => setGroupsOpen(true)}><MapPin className="h-4 w-4 mr-1" />Configurar grupos de cidades</Button>
-        <span className="text-xs text-muted-foreground">{grupos.itens.length ? `${grupos.itens.length} grupo(s) · ${groupCities} cidade(s). Vale depois de salvar a regra.` : "Nenhum grupo configurado"}</span>
-      </div>}</div>
+        <span className="text-xs text-muted-foreground">{grupos.itens.length ? `${grupos.itens.length} grupo(s) · ${groupCities} cidade(s). O valor é somado ao frete do método de cálculo. Vale depois de salvar a regra.` : "Nenhum grupo configurado"}</span>
+      </div>}
+      {grupos.ativo && legacyGroups && <p role="alert" className="text-xs text-warning-foreground">A versão salva ainda troca o frete pelo valor fixo do grupo. Clique em Salvar regra para o valor fixo passar a ser somado ao frete.</p>}</div>
     {groupsOpen && <CityGroupsDialog initial={grupos.itens} cities={cities} onClose={() => setGroupsOpen(false)} onConfirm={(itens) => { setRule({ ...rule, grupos: { ativo: true, itens } }); setGroupsOpen(false); }} />}
     {others.length > 0 && <p className="text-xs text-warning-foreground">Existe(m) {others.length} tabela(s) antiga(s) ativa(s); ao salvar, elas ficam preservadas como inativas.</p>}
     <div className="flex flex-wrap items-center gap-2">
       <Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar regra"}</Button>
       <Button variant="outline" disabled={busy || !current} onClick={recalculatePending}><RefreshCw className="h-4 w-4 mr-1" />Recalcular notas pendentes</Button>
-      <span className="text-[11px] text-muted-foreground">Usa a regra salva e só calcula notas ainda sem valor de frete. Fretes já calculados ou cobrados não mudam.</span>
+      <Button variant="outline" disabled={busy || !current} onClick={recalculateCalculated}><RefreshCw className="h-4 w-4 mr-1" />Recalcular notas já calculadas</Button>
+      <span className="text-[11px] text-muted-foreground">Os dois usam a regra salva. O primeiro só calcula notas ainda sem valor de frete; o segundo refaz as que já têm valor. Notas conferidas, faturadas ou em cobrança nunca mudam.</span>
     </div>
     {recalc && <div role="status" aria-label="Resultado do recálculo" className="text-sm border-l-4 border-brand-accent pl-3">
-      <p className="font-semibold">{recalc.total === 0 ? "Nenhuma nota pendente de cálculo." : `${recalc.calculadas} de ${recalc.total} nota(s) pendente(s) calculada(s).`}</p>
+      <p className="font-semibold">{recalc.calculadasAntes ? (recalc.total === 0 ? "Nenhuma nota já calculada em aberto." : `${recalc.calculadas} de ${recalc.total} nota(s) já calculada(s) recalculada(s).`) : recalc.total === 0 ? "Nenhuma nota pendente de cálculo." : `${recalc.calculadas} de ${recalc.total} nota(s) pendente(s) calculada(s).`}</p>
       {Object.entries(recalc.motivos ?? {}).map(([m, q]) => <p key={m}>{q} nota(s) continuam pendentes: {m}</p>)}
     </div>}
     <div className="border-t pt-3 grid sm:grid-cols-4 gap-2 items-end">
@@ -120,7 +137,7 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
     </div>
     {result && <div role="status" className="text-sm border-l-4 border-brand-accent pl-3">
       <p>{result.destino} · {result.distancia ?? "—"} km</p>
-      <p>Frete base: {result.base == null ? "Pendente" : fmtBRL(result.base)} · Ad valorem: {fmtBRL(result.ad_valorem ?? 0)} · Imposto: {fmtBRL(result.tributos ?? 0)}</p>
+      <p>Frete base: {result.base == null ? "Pendente" : fmtBRL(result.base)}{result.adicionais ? ` · Valor fixo do grupo: ${fmtBRL(result.adicionais)}` : ""} · Ad valorem: {fmtBRL(result.ad_valorem ?? 0)} · Imposto: {fmtBRL(result.tributos ?? 0)}</p>
       <p className="font-semibold">Total: {result.total == null ? `Cálculo pendente${result.erro ? ` — ${result.erro}` : ""}` : fmtBRL(result.total)}</p>
     </div>}
   </section>;

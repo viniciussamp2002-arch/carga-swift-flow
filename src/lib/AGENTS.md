@@ -1,4 +1,4 @@
-- City-group fixed freight compiles to one `substitui_base` fixed op per city in `toFreightRule`; engine unchanged, other cities keep the default method.
+- City-group fixed value compiles to one additive fixed op per city (never `substitui_base`) in `toFreightRule`, so tax applies over band freight + fixed value; `arredondar_etapas` on new saves rounds every step to 2 decimals, legacy snapshots keep their semantics.
 - CT-e/NFS-e: one `documentos_transporte` per type+number shared via `documentos_cobranca_nota`; freight stays per note, sharing never multiplies charges.
 - Romaneios keep XML drafts in `rascunho` until `romaneio_confirmar_faturamento`; billed ones are created/edited without XML via `romaneio_criar`/`romaneio_editar`/`romaneio_mover_notas` (only `romaneio_id` changes, finalized is locked); total is the sum of note freights, never an extra charge.
 - Return-weight discount (`fornecedores.desconta_devolucao_frete`) runs in `private.prepare_freight` per origin note; fiscal weight never changes and closed freight is not silently recalculated.
@@ -6,3 +6,4 @@
 - Depósito/Agendamentos/Rancheiro are views of the same notes (`noteArea`); all share `PlanejarButton`/`GerarCargaDialog`, never a per-tab assembly.
 - Default screen sequences live in `default-order.ts` and apply only while no column sort is chosen; "Em planejamento" is a display label derived from `planejamento_id`, never a stored status.
 - Supplier labels use `supplier-display` and `useSupplierNames` only for presentation; preserve fiscal names, IDs, grouping keys and saved snapshots to avoid changing operational identity.
+- `recalcular_fretes_calculados` redoes a supplier's already priced notes on explicit office action; conferred, billed or charged notes are never touched.
