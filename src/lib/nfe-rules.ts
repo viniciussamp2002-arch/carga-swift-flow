@@ -15,3 +15,11 @@ export function recipientGroupKey(note: { id: string; cnpj_destinatario: string 
 export function importGroupKey(note: { id: string; grupo_importacao?: string | null }) {
   return note.grupo_importacao ? `grp:${note.grupo_importacao}` : `nota:${note.id}`;
 }
+/** Manual grouping inside an inbound load: two or more notes of one recipient CNPJ/CPF; fiscal notes are never merged. */
+export function manualGroupError(notes: { cnpj_destinatario?: string | null }[]) {
+  if (notes.length < 2) return "Selecione ao menos duas notas para agrupar";
+  const docs = notes.map(n => n.cnpj_destinatario?.replace(/\D/g, "") ?? "");
+  if (docs.some(d => !d)) return "Nota sem CNPJ/CPF do destinatário não pode ser agrupada";
+  if (new Set(docs).size > 1) return "Só é possível agrupar notas do mesmo cliente (mesmo CNPJ/CPF)";
+  return null;
+}

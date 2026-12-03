@@ -7,3 +7,4 @@
 - Default screen sequences live in `default-order.ts` and apply only while no column sort is chosen; "Em planejamento" is a display label derived from `planejamento_id`, never a stored status.
 - Supplier labels use `supplier-display` and `useSupplierNames` only for presentation; preserve fiscal names, IDs, grouping keys and saved snapshots to avoid changing operational identity.
 - `recalcular_fretes_calculados` redoes a supplier's already priced notes on explicit office action; conferred, billed or charged notes are never touched.
+- Inbound-load regrouping uses the `agrupar_notas_entrada*`/`desagrupar_notas_entrada` RPCs (same recipient, active load); only `grupo_importacao` changes, so freight stays per note and is only summed.

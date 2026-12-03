@@ -2724,6 +2724,14 @@ export type Database = {
         }
         Returns: Json
       }
+      agrupar_notas_entrada: {
+        Args: { _carga: string; _notas: string[] }
+        Returns: string
+      }
+      agrupar_notas_entrada_por_cliente: {
+        Args: { _carga: string }
+        Returns: number
+      }
       ajustar_parametros_frete: {
         Args: {
           _cidade: string
@@ -2795,6 +2803,10 @@ export type Database = {
       criar_devolucao_manual: { Args: { _dados: Json }; Returns: string }
       definir_previsao_entrega: {
         Args: { _data: string; _ids: string[]; _obs: string }
+        Returns: number
+      }
+      desagrupar_notas_entrada: {
+        Args: { _carga: string; _notas: string[] }
         Returns: number
       }
       desvincular_documento_transporte: {

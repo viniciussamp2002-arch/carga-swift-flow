@@ -23,3 +23,14 @@ describe("importGroupKey", () => {
     expect(importGroupKey({ id: "1", grupo_importacao: null })).not.toBe(importGroupKey({ id: "2", grupo_importacao: null }));
   });
 });
+import { manualGroupError } from "./nfe-rules";
+describe("manualGroupError", () => {
+  it("allows two or more notes of the same client", () => {
+    expect(manualGroupError([{ cnpj_destinatario: "12.345.678/0001-90" }, { cnpj_destinatario: "12345678000190" }])).toBeNull();
+  });
+  it("refuses a single note, different clients and notes without CNPJ/CPF", () => {
+    expect(manualGroupError([{ cnpj_destinatario: "12345678000190" }])).toMatch(/duas notas/);
+    expect(manualGroupError([{ cnpj_destinatario: "12345678000190" }, { cnpj_destinatario: "99999999000190" }])).toMatch(/mesmo cliente/);
+    expect(manualGroupError([{ cnpj_destinatario: "12345678000190" }, { cnpj_destinatario: null }])).toMatch(/sem CNPJ/);
+  });
+});
