@@ -130,7 +130,7 @@ function NotaResumo({ id }: { id: string }) {
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum canhoto ou comprovante.</p>}
     </Sec>
     <TransportDocument nota={n} editable={canWrite || canFinance} />
-    <InformacoesFrete notaId={n.id} />
+    <InformacoesFrete notaId={n.id} grupoImportacao={n.grupo_importacao} />
     <Sec title="Histórico">
       {(extra?.hist ?? []).length ? <ul className="space-y-1 text-xs">{extra!.hist.map((h: any) => <li key={h.id}><span className="text-muted-foreground">{fmtDateTime(h.created_at)}</span> — {h.descricao}</li>)}</ul> : <p className="text-sm text-muted-foreground">Sem movimentações registradas.</p>}
     </Sec>

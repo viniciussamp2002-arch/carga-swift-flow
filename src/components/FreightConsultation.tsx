@@ -152,7 +152,34 @@ function FreightLine({ label, value }: { label: string; value: string }) {
   return <div className="flex justify-between gap-4 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-medium text-right">{value}</span></div>;
 }
 
-export function InformacoesFrete({ notaId }: { notaId: string }) {
+/** Notes imported together (same grupo_importacao): each keeps its own calculation; the group shows only their sum. */
+function FreteAgrupado({ notaId, grupo }: { notaId: string; grupo: string }) {
+  const notesQuery = useQuery({
+    queryKey: ["consulta-frete-grupo", grupo],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("notas_fiscais").select(INBOUND_NOTE_SELECT).eq("grupo_importacao", grupo).order("numero");
+      if (error) throw error;
+      return (data ?? []) as unknown as FreightNote[];
+    },
+  });
+  const ids = useMemo(() => (notesQuery.data ?? []).map(note => note.id), [notesQuery.data]);
+  const finances = useFinances(ids, ids.length > 1);
+  const summary = useMemo(() => buildFreightSummary(notesQuery.data ?? [], finances.data ?? []), [notesQuery.data, finances.data]);
+  if (ids.length < 2) return null;
+  return <section className="border-t pt-3 mt-3" data-testid="frete-agrupado">
+    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Frete das notas agrupadas ({summary.notas})</h3>
+    {notesQuery.error || finances.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar o frete do agrupamento.</p> : finances.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : <div className="rounded-md border bg-muted/30 p-3 space-y-1">
+      {summary.notes.map(row => <div key={row.id} className="flex justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">{row.id === notaId ? <span className="font-mono font-semibold text-foreground">NF {row.numero} (esta nota)</span> : <>NF <NoteButton row={row} /></>}</span>
+        <span className="font-medium text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : fmtBRL(row.frete)}</span>
+      </div>)}
+      <div className="border-t mt-2 pt-2 flex justify-between items-center"><span className="font-semibold">Frete somado do agrupamento{summary.pendentes && summary.pendentes < summary.notas ? " (parcial)" : ""}</span><span className="text-xl font-bold text-primary">{summary.pendentes === summary.notas ? "Cálculo pendente" : fmtBRL(summary.total)}</span></div>
+      {summary.pendentes > 0 && summary.pendentes < summary.notas && <p className="text-[11px] text-warning-foreground">{pendingText(summary)}; a soma considera só as notas já calculadas.</p>}
+    </div>}
+  </section>;
+}
+
+export function InformacoesFrete({ notaId, grupoImportacao }: { notaId: string; grupoImportacao?: string | null }) {
   const { canFinance } = useAuth();
   const query = useFinances([notaId], canFinance);
   if (!canFinance) return null;
@@ -168,7 +195,7 @@ export function InformacoesFrete({ notaId }: { notaId: string }) {
   const subtotal = base != null ? base + (adValorem ?? 0) + (extras ?? 0) : null;
   const steps = Array.isArray(memory.passos) ? memory.passos as Record<string, any>[] : [];
   const taxSteps = steps.filter(step => step.tipo === "icms" || step.tipo === "iss");
-  return <Collapsible className="border-t pt-3 mt-3"><CollapsibleTrigger className="group flex w-full items-center gap-2 text-left"><Calculator className="h-4 w-4 text-primary" /><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Informações de Frete</h3><span className="text-sm font-semibold">{query.isPending ? "Carregando…" : value == null ? "Cálculo pendente" : fmtBRL(value)}</span><ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" /></CollapsibleTrigger>
+  return <><Collapsible className="border-t pt-3 mt-3"><CollapsibleTrigger className="group flex w-full items-center gap-2 text-left"><Calculator className="h-4 w-4 text-primary" /><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Informações de Frete</h3><span className="text-sm font-semibold">{query.isPending ? "Carregando…" : value == null ? "Cálculo pendente" : fmtBRL(value)}</span><ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" /></CollapsibleTrigger>
     <CollapsibleContent className="pt-3"><div className="rounded-md border bg-muted/30 p-3 space-y-1">
       {query.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar o frete.</p> : value == null ? <div className="text-sm"><b>Cálculo Pendente</b><p className="text-muted-foreground">{String(memory.erro ?? (calc?.situacao === "aguardando_distancia" ? "Quilometragem do destino não informada." : "Cadastre ou selecione a tabela de frete e complete os dados necessários."))}</p></div> : <>
         {method && <FreightLine label="Método de cálculo" value={method} />}
@@ -195,7 +222,7 @@ export function InformacoesFrete({ notaId }: { notaId: string }) {
         <p className="text-[11px] text-muted-foreground">Consulta interna. A liberação para cobrança continua condicionada à confirmação da entrega.</p>
       </>}
     </div></CollapsibleContent>
-  </Collapsible>;
+  </Collapsible>{grupoImportacao ? <FreteAgrupado notaId={notaId} grupo={grupoImportacao} /> : null}</>;
 }
 
 export function ResumoFinanceiroCarga({ carga, notas }: { carga: any; notas: FreightNote[] }) {
