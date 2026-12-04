@@ -209,8 +209,8 @@ function AgendamentosPage() {
         <Button size="sm" variant="outline" className="h-8 ml-2" onClick={() => setIndividual(!individual)}>{individual ? "Visualizar Agrupado" : "Visualizar Individual"}</Button>
       </div>
       <div className="mb-2 flex flex-wrap gap-2 items-center">
-        {FILTROS.map((f) => <Button key={f} size="sm" variant={filtro === f ? "default" : "outline"} className="h-8" onClick={() => setFiltro(f)}>
-          {f === "todos" ? "Todos" : AG_STATUS_LABEL[f]} ({contagem(f)})</Button>)}
+        <select aria-label="Situação do agendamento" value={filtro} onChange={(e) => setFiltro(e.target.value)} className="h-8 border rounded-md px-2 bg-card text-sm">
+          {FILTROS.map((f) => <option key={f} value={f}>{f === "todos" ? "Todas as situações" : AG_STATUS_LABEL[f]} ({contagem(f)})</option>)}</select>
         {(hasActiveFilters(colF) || sort) && <Button size="sm" variant="ghost" className="h-8" onClick={() => { setColF({}); setSort(null); }}>Limpar filtros</Button>}
         <div className="flex items-center gap-2 border rounded-md px-2 h-8 bg-card ml-auto min-w-[220px]">
           <Search className="h-4 w-4 text-muted-foreground" />
@@ -236,15 +236,15 @@ function AgendamentosPage() {
         <table className="table-erp [&_th]:px-1.5 [&_td]:px-1.5 [&_td]:py-0.5">
           <thead><tr>
             <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visible.length > 0 && visible.every((r: any) => marc.has(r.nota.id))} onCheckedChange={(c) => setMarc(c === true ? new Set(visible.map((r: any) => r.nota.id)) : new Set())} /></th>
-            {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("carga", "Carga")}{th("data", "Data de Agendamento")}
+            {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("peso", "Peso (kg)", "text-right")}{th("carga", "Carga")}{th("data", "Data de Agendamento")}
             {th("solic", "Solicitado")}{th("obs", "Observação")}{th("prot", "Protocolo")}
           </tr></thead>
           <tbody>
             {groupSchedules(visible).map((g) => g.header
-              ? <tr key={g.key} className="bg-muted/60"><td colSpan={10} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
+              ? <tr key={g.key} className="bg-muted/60"><td colSpan={11} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
               : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} saveMany={saveMany}
                   checked={rs.every((r) => marc.has(r.nota.id))} onCheck={(on) => pickNotas(rs.map((r) => r.nota.id), on)} />))}
-            {visible.length === 0 && <tr><td colSpan={10} className="text-center text-muted-foreground py-8">
+            {visible.length === 0 && <tr><td colSpan={11} className="text-center text-muted-foreground py-8">
               Nenhum agendamento. Notas de clientes marcados com agendamento em Cadastros › Clientes aparecem aqui ao serem recebidas.</td></tr>}
           </tbody>
         </table>
@@ -297,6 +297,7 @@ function GroupRow({ rows, canWrite, nome, saveMany, checked, onCheck }: { rows: 
       {(planos.length > 0 || romaneios.length > 0) && <div className="font-sans text-[10px] text-muted-foreground">
         {planos.map(([id, num]) => <Link key={id} to="/cargas" search={{ aba: "planejamentos", p: id }} className="mr-1 underline decoration-dotted">Plan. {num}</Link>)}
         {romaneios.map((r) => <span key={r} className="mr-1">Romaneio {r}</span>)}</div>}</td>
+    <td className="text-right font-mono whitespace-nowrap">{fmtNum(rows.reduce((s, r) => s + Number(r.nota.peso ?? 0), 0), 3)}</td>
     <td className="font-mono whitespace-nowrap">{cargas.length ? cargas.map(([id, num]) => <Link key={id} to="/cargas/$id" params={{ id }} className="mr-1 font-semibold text-primary hover:underline" title="Abrir a carga">#{num}</Link>) : <span className="text-muted-foreground">—</span>}</td>
     <td>{canWrite ? <input type="date" aria-label={`Data de agendamento NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={date.length === 1 ? date[0] : ""} key={date.join("|")} className="h-7 w-32 border rounded px-1 bg-background"
       onBlur={(e) => { if (date.length === 1 && e.target.value === date[0]) return; saveMany(rows, { data_agendada: e.target.value || null }, "Data agendada"); }} /> : (date[0] ? fmtDate(date[0] + "T12:00") : "—")}</td>
