@@ -52,6 +52,19 @@ describe("inclusive integer distances", () => {
 });
 
 describe("fixed value per city group", () => {
+  it("charges 79.39 once for three grouped notes, with tax only on the single additional charge", () => {
+    const r = rule({ unidade: "tonelada", faixas: [{ inicio: 0, fim: 100, valor: 299.52 }], grupos: { ativo: true, itens: [{ nome: "42 A 100", valor: 79.39, cidades: [{ cidade: "ALTOS", uf: "PI" }] }] }, impostos: { ativo: true, teresina: 2, interior: 22.5, outros: 12 } });
+    const rows = [true, false, false].map(cobrarFixoGrupo => computeSimpleFreight(r, { peso: 100, valor: 0, km: 50, cidade: "ALTOS", uf: "PI", cobrarFixoGrupo }));
+    expect(rows.map(x => x.fixo_grupo)).toEqual([79.39, 0, 0]);
+    expect(rows.map(x => x.total)).toEqual([141.08, 38.65, 38.65]);
+    expect(rows.reduce((sum, x) => sum + (x.total ?? 0), 0)).toBeCloseTo(218.38, 2);
+    expect(toFreightRule(r).operacoes.filter(o => o.tipo === "fixo").every(o => o.por_agrupamento)).toBe(true);
+  });
+  it("restores 79.39 per note when the three notes are separate", () => {
+    const r = rule({ metodo: "fixo", fixo: 10, grupos: { ativo: true, itens: [{ nome: "42 A 100", valor: 79.39, cidades: [{ cidade: "ALTOS", uf: "PI" }] }] } });
+    const rows = [1, 2, 3].map(() => computeSimpleFreight(r, { peso: 0, valor: 0, km: 50, cidade: "ALTOS", uf: "PI" }));
+    expect(rows.map(x => x.total)).toEqual([89.39, 89.39, 89.39]);
+  });
   const picos = { nome: "Polo Picos", valor: 350, cidades: [{ cidade: "PICOS", uf: "PI" }, { cidade: "OEIRAS", uf: "PI" }] };
   const norte = { nome: "", valor: 500, cidades: [{ cidade: "PARNAIBA", uf: "PI" }] };
   const r = rule({ faixas: [{ inicio: 0, fim: 600, valor: 0.1 }], grupos: { ativo: true, itens: [picos, norte] } });

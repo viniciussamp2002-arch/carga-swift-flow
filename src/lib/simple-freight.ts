@@ -3,7 +3,7 @@ import type { FreightOperation, FreightRule } from "./freight";
 
 /** Supplier freight rule as the office configures it; compiled into the versioned engine format. */
 export type SimpleBand = { inicio: number; fim: number; valor: number };
-/** Cities that pay one fixed value per note on top of the supplier's default method. */
+/** Cities that pay one fixed value per import group (or standalone note) on top of the default method. */
 export type CityRef = { cidade: string; uf: string };
 export type CityGroup = { nome: string; valor: number; cidades: CityRef[] };
 export const cityKey = (c: CityRef) => `${c.cidade.trim().toLowerCase()}|${c.uf.trim().toUpperCase()}`;
@@ -63,7 +63,7 @@ export function validateSimpleRule(r: SimpleRule): string | null {
 export function toFreightRule(r: SimpleRule): FreightRule & { simples: SimpleRule } {
   const ops: FreightOperation[] = [];
   // One additive fixed charge per city, first in the order so ad valorem and tax apply over base + fixed value.
-  if (r.grupos?.ativo) for (const [i, g] of r.grupos.itens.entries()) for (const c of g.cidades) ops.push({ nome: `Valor fixo — ${groupLabel(g, i)}`, tipo: "fixo", base: "acumulado", valor: g.valor, cidade: c.cidade.trim(), uf: c.uf.trim().toUpperCase() });
+  if (r.grupos?.ativo) for (const [i, g] of r.grupos.itens.entries()) for (const c of g.cidades) ops.push({ nome: `Valor fixo — ${groupLabel(g, i)}`, tipo: "fixo", base: "acumulado", valor: g.valor, cidade: c.cidade.trim(), uf: c.uf.trim().toUpperCase(), por_agrupamento: true });
   if (r.ad_valorem.ativo) ops.push({ nome: "Ad valorem", tipo: "percentual", base: "nf", valor: r.ad_valorem.percentual });
   if (r.impostos.ativo) {
     if (r.impostos.teresina > 0) ops.push({ nome: "ISS — Teresina", tipo: "iss", base: "acumulado", valor: r.impostos.teresina, por_dentro: true, regiao: "capital" });
@@ -85,7 +85,7 @@ export function destinationRegion(cidade: string | null | undefined, uf: string 
 }
 
 /** Same arithmetic as the database engine for rules saved now (every step rounded to 2 decimals), for previews and tests. Returns null total when information is missing. */
-export function computeSimpleFreight(r: SimpleRule, x: { peso: number; valor: number; km: number | null; cidade: string; uf: string }) {
+export function computeSimpleFreight(r: SimpleRule, x: { peso: number; valor: number; km: number | null; cidade: string; uf: string; cobrarFixoGrupo?: boolean }) {
   const round2 = (d: Decimal) => d.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
   let base: Decimal;
   if (r.metodo === "faixa") {
@@ -101,7 +101,7 @@ export function computeSimpleFreight(r: SimpleRule, x: { peso: number; valor: nu
   // The group's fixed value is added to the method's freight, never replaces it.
   const dest = cityKey({ cidade: x.cidade ?? "", uf: x.uf ?? "" });
   const group = r.grupos?.ativo ? r.grupos.itens.find((g) => g.cidades.some((c) => cityKey(c) === dest)) : undefined;
-  const fixo = round2(new Decimal(group?.valor ?? 0));
+  const fixo = round2(new Decimal(x.cobrarFixoGrupo === false ? 0 : group?.valor ?? 0));
   const adv = r.ad_valorem.ativo ? round2(new Decimal(x.valor).times(r.ad_valorem.percentual).div(100)) : new Decimal(0);
   const subtotal = base.plus(fixo).plus(adv);
   const region = destinationRegion(x.cidade, x.uf);

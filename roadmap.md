@@ -152,3 +152,8 @@
 
 ## Nomes de fornecedores — 02/12/2026
 - [x] Usar nome fantasia em telas, consultas, filtros e impressões, sem mudar dados fiscais; razão social quando vazio. Conferidos cadastro, NF 2563604, consulta, busca, impressão, entrada e mapa de saída; sem publicação.
+
+## Taxa fixa única — 04/12/2026
+- [x] Aplicar adicional de cidades uma vez por agrupamento, com imposto e memória por nota.
+- [x] Atualizar ao agrupar/desagrupar, preservando valores manuais e bloqueando grupos com fretes fechados/cobrados.
+- [x] 45 testes locais e teste transacional real (agrupar/desagrupar/manual) passaram; consulta de carga real conferida como escritório nos dois modos, total R$22.909,30; nove grupos abertos da Itambé corrigidos com histórico. Sem publicação.
