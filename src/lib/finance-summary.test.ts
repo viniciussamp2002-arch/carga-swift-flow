@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildFreightSummary, currentFreightValue, financeSummary, loadOperationalExpenses, type FreightFinance, type FreightNote } from "./finance-summary";
+import { groupFreightRows, buildFreightSummary, currentFreightValue, financeSummary, loadOperationalExpenses, type FreightFinance, type FreightNote } from "./finance-summary";
 
 it("aggregates each NF once and distinguishes projected from approved freight", () => {
   expect(financeSummary([{ id: "a", grupo: "Fornecedor A", valor: 50, previsao: true }, { id: "a", grupo: "Fornecedor A", valor: 50, previsao: true }, { id: "b", grupo: "Fornecedor A", valor: 65, previsao: false }])).toEqual([{ grupo: "Fornecedor A", notas: 2, previsto: 50, aprovado: 65 }]);
@@ -61,4 +61,19 @@ it("labels the result partial when an expense or freight calculation is missing"
   const expenses = loadOperationalExpenses({ mapa_modo: "individual", mapa_layout: [], mapa_registro: {} }, [note("a")], 100);
   expect(expenses.faltantes).toEqual(["descarga", "diárias", "combustível"]);
   expect(expenses.resultado).toBe(100);
+});
+
+it("shows grouped notes as one line with the summed freight and keeps ungrouped notes apart", () => {
+  const summary = buildFreightSummary([note("a"), note("b"), note("c"), note("d")], [finance("a", 249.7), finance("b", 395.39), finance("c", 134.89), finance("d", null)]);
+  const groups: Record<string, string> = { a: "g1", b: "g1", d: "g2" };
+  const lines = groupFreightRows(summary.notes, id => groups[id]);
+  expect(lines.map(line => line.rows.map(row => row.id))).toEqual([["a", "b"], ["c"], ["d"]]);
+  expect(lines[0]).toMatchObject({ frete: 645.09, peso: 20, volumes: 4, pendentes: 0 });
+  expect(lines[1]?.frete).toBe(134.89);
+  expect(lines[2]).toMatchObject({ frete: null, pendentes: 1 });
+  expect(lines.reduce((sum, line) => sum + (line.frete ?? 0), 0)).toBeCloseTo(summary.total, 2);
+});
+it("sums only the calculated notes of a group and flags the pending ones", () => {
+  const summary = buildFreightSummary([note("a"), note("b")], [finance("a", 100), finance("b", null)]);
+  expect(groupFreightRows(summary.notes, () => "g1")[0]).toMatchObject({ frete: 100, pendentes: 1 });
 });

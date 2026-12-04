@@ -123,6 +123,29 @@ export function buildFreightSummary(noteRows: FreightNote[], finances: FreightFi
   };
 }
 
+export type FreightGroupLine = { key: string; rows: FreightConsultationRow[]; peso: number; volumes: number; frete: number | null; pendentes: number };
+
+/** Grouped consultation: notes sharing a grupo_importacao become one line whose freight is the sum of each note's own calculation; pending notes never count as zero. */
+export function groupFreightRows(rows: FreightConsultationRow[], groupOf: (noteId: string) => string | null | undefined): FreightGroupLine[] {
+  const lines = new Map<string, FreightConsultationRow[]>();
+  for (const row of rows) {
+    const group = groupOf(row.id);
+    const key = group ? `grp:${group}` : `nota:${row.id}`;
+    const list = lines.get(key);
+    if (list) list.push(row); else lines.set(key, [row]);
+  }
+  return [...lines.entries()].map(([key, list]) => {
+    const known = list.filter(row => row.frete != null);
+    return {
+      key, rows: list,
+      peso: list.reduce((sum, row) => sum.plus(Number(row.peso ?? 0)), new Decimal(0)).toNumber(),
+      volumes: list.reduce((sum, row) => sum.plus(Number(row.volumes ?? 0)), new Decimal(0)).toNumber(),
+      frete: known.length ? known.reduce((sum, row) => sum.plus(row.frete ?? 0), new Decimal(0)).toNumber() : null,
+      pendentes: list.length - known.length,
+    };
+  });
+}
+
 export type LoadExpenses = {
   descarga: number;
   diarias: number | null;

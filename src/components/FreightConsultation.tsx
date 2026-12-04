@@ -1,11 +1,11 @@
 import { useSupplierNames } from "@/hooks/useSupplierNames";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Calculator, ChevronDown, Printer } from "lucide-react";
+import { AlertTriangle, Calculator, ChevronDown, Layers, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { openConsulta } from "@/lib/consulta-store";
-import { buildFreightSummary, calculationOf, currentFreightValue, loadOperationalExpenses, type FreightFinance, type FreightNote, type FreightSummary, type LoadExpenses } from "@/lib/finance-summary";
+import { buildFreightSummary, groupFreightRows, calculationOf, currentFreightValue, loadOperationalExpenses, type FreightFinance, type FreightGroupLine, type FreightNote, type FreightSummary, type LoadExpenses } from "@/lib/finance-summary";
 import { CARGA_STATUS_LABEL, fmtBRL, fmtKg, fmtNum } from "@/lib/format";
 import { openReport, tableHtml } from "@/lib/print-report";
 import { Button } from "@/components/ui/button";
@@ -48,9 +48,34 @@ function knownAmount(value: number, pending: number, total: number) {
   return total > 0 && pending === total ? "Cálculo pendente" : `${fmtBRL(value)}${pending ? " (parcial)" : ""}`;
 }
 
-function printSummary(title: string, meta: string[], summary: FreightSummary, expenses?: LoadExpenses) {
+function lineAmount(line: FreightGroupLine) {
+  return line.frete == null ? "Cálculo pendente" : `${fmtBRL(line.frete)}${line.pendentes ? " (parcial)" : ""}`;
+}
+
+/** grupo_importacao of the consulted notes, so every freight consultation can join grouped notes on one line. */
+function useImportGroups(noteIds: string[]) {
+  const key = [...new Set(noteIds)].sort().join(",");
+  return useQuery({
+    queryKey: ["consulta-frete-grupos", key],
+    enabled: noteIds.length > 1,
+    queryFn: async () => {
+      const ids = [...new Set(noteIds)], map: Record<string, string> = {};
+      for (let start = 0; start < ids.length; start += 200) {
+        const { data, error } = await supabase.from("notas_fiscais").select("id,grupo_importacao").in("id", ids.slice(start, start + 200)).not("grupo_importacao", "is", null);
+        if (error) throw error;
+        for (const row of data ?? []) if (row.grupo_importacao) map[row.id] = row.grupo_importacao;
+      }
+      return map;
+    },
+  });
+}
+
+function printSummary(title: string, meta: string[], summary: FreightSummary, expenses?: LoadExpenses, lines?: FreightGroupLine[]) {
   const suppliers = tableHtml(["Fornecedor", "Notas fiscais", "Frete conhecido", "Cálculos pendentes"], summary.fornecedores.map(group => [group.fornecedor, group.notas, knownAmount(group.total, group.pendentes, group.notas), group.pendentes]), [1, 2, 3], [50, 15, 20, 15]);
-  const notes = tableHtml(["NF", "Fornecedor", "Cliente", "Cidade", "Peso (kg)", "Volumes", "Frete"], summary.notes.map(row => [row.numero, row.fornecedor ?? "—", row.cliente ?? "—", `${row.cidade ?? "—"}/${row.uf ?? ""}`, fmtNum(Number(row.peso ?? 0), 3), Number(row.volumes ?? 0), row.frete == null ? "Cálculo pendente" : fmtBRL(row.frete)]), [4, 5, 6], [9, 20, 24, 15, 10, 7, 15]);
+  const uniq = (values: (string | null | undefined)[]) => [...new Set(values.map(v => v ?? "").filter(Boolean))].join(" / ") || "—";
+  const notes = lines
+    ? tableHtml(["Notas fiscais", "Fornecedor", "Cliente", "Cidade", "Peso (kg)", "Volumes", "Frete"], lines.map(line => [line.rows.map(row => row.numero).join(", "), uniq(line.rows.map(row => row.fornecedor)), uniq(line.rows.map(row => row.cliente)), uniq(line.rows.map(row => `${row.cidade ?? "—"}/${row.uf ?? ""}`)), fmtNum(line.peso, 3), line.volumes, lineAmount(line)]), [4, 5, 6], [16, 18, 21, 14, 10, 7, 14])
+    : tableHtml(["NF", "Fornecedor", "Cliente", "Cidade", "Peso (kg)", "Volumes", "Frete"], summary.notes.map(row => [row.numero, row.fornecedor ?? "—", row.cliente ?? "—", `${row.cidade ?? "—"}/${row.uf ?? ""}`, fmtNum(Number(row.peso ?? 0), 3), Number(row.volumes ?? 0), row.frete == null ? "Cálculo pendente" : fmtBRL(row.frete)]), [4, 5, 6], [9, 20, 24, 15, 10, 7, 15]);
   const totals: (string | number)[][] = [
     ["Notas fiscais", summary.notas], ["Peso total", fmtKg(summary.peso)], ["Volumes totais", fmtNum(summary.volumes)],
     ["Frete das notas entregues", knownAmount(summary.entregue, summary.entreguesPendentes, summary.entregues)], ["Frete das notas ainda não entregues", knownAmount(summary.naoEntregue, summary.naoEntreguesPendentes, summary.naoEntregues)],
@@ -59,7 +84,7 @@ function printSummary(title: string, meta: string[], summary: FreightSummary, ex
   if (expenses) {
     totals.push(["Descarga", fmtBRL(expenses.descarga)], ["Combustível", expenses.combustivel == null ? "Não registrado" : fmtBRL(expenses.combustivel)], ["Diárias", expenses.diarias == null ? "Não registrado" : fmtBRL(expenses.diarias)], [`Total de despesas registradas${expenses.faltantes.length ? " (parcial)" : ""}`, fmtBRL(expenses.total)], [`Resultado previsto após despesas registradas${summary.pendentes || expenses.faltantes.length ? " (parcial)" : ""}`, summary.pendentes === summary.notas && summary.notas > 0 ? "Cálculo pendente" : fmtBRL(expenses.resultado)]);
   }
-  const body = `<h2>Resumo por fornecedor</h2>${suppliers}<h2>Relação individual das notas</h2>${notes}<h2>Totalizações</h2>${tableHtml(["Indicador", "Valor"], totals, [1], [70, 30])}<p><b>Documento interno.</b> Valores previstos não representam, por si só, liberação para cobrança.</p>`;
+  const body = `<h2>Resumo por fornecedor</h2>${suppliers}<h2>${lines ? "Relação das notas (agrupadas com frete somado)" : "Relação individual das notas"}</h2>${notes}<h2>Totalizações</h2>${tableHtml(["Indicador", "Valor"], totals, [1], [70, 30])}<p><b>Documento interno.</b> Valores previstos não representam, por si só, liberação para cobrança.</p>`;
   return openReport("RELATÓRIO FINANCEIRO INTERNO", [COMPANY, title, ...meta], body);
 }
 
@@ -82,6 +107,16 @@ function NotesTable({ summary, onOpenNote }: { summary: FreightSummary; onOpenNo
   </tbody></table></div>;
 }
 
+function GroupedNotesTable({ lines, onOpenNote }: { lines: FreightGroupLine[]; onOpenNote?: () => void }) {
+  const uniq = (values: (string | null | undefined)[]) => [...new Set(values.map(v => v ?? "").filter(Boolean))].join(" / ");
+  return <div className="overflow-auto rounded-md border"><table className="table-erp w-full min-w-[850px]"><thead><tr><th>Notas fiscais</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Frete</th></tr></thead><tbody>
+    {lines.map(line => <tr key={line.key}><td className="!whitespace-normal"><span className="flex flex-wrap gap-x-2 items-center">{line.rows.map(row => <NoteButton key={row.id} row={row} onOpen={onOpenNote} />)}{line.rows.length > 1 && <span className="text-[10px] text-muted-foreground">{line.rows.length} notas agrupadas</span>}</span></td>
+      <td>{uniq(line.rows.map(row => row.fornecedor))}</td><td>{uniq(line.rows.map(row => row.cliente))}</td><td>{uniq(line.rows.map(row => `${row.cidade ?? ""}/${row.uf ?? ""}`))}</td>
+      <td className="text-right">{fmtNum(line.peso, 3)}</td><td className="text-right">{fmtNum(line.volumes)}</td>
+      <td className="text-right font-semibold" title={line.rows.length > 1 ? line.rows.map(row => `NF ${row.numero}: ${row.frete == null ? "pendente" : fmtBRL(row.frete)}`).join(" + ") : undefined}>{line.frete == null ? <span className="text-warning-foreground font-medium">Cálculo pendente</span> : lineAmount(line)}</td></tr>)}
+  </tbody></table></div>;
+}
+
 function GeneralTotals({ summary }: { summary: FreightSummary }) {
   return <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
     <div className="rounded-md border p-2"><div className="text-xs text-muted-foreground">Notas selecionadas</div><b>{summary.notas}</b></div>
@@ -94,13 +129,20 @@ function GeneralTotals({ summary }: { summary: FreightSummary }) {
 function FreightSummaryBody({ title, meta, summary: originalSummary, expenses, onOpenNote }: { title: string; meta: string[]; summary: FreightSummary; expenses?: LoadExpenses; onOpenNote?: () => void }) {
   const supplierName = useSupplierNames();
   const summary = displaySummary(originalSummary, supplierName);
+  const groups = useImportGroups(summary.notes.map(row => row.id));
+  const lines = useMemo(() => groupFreightRows(summary.notes, id => groups.data?.[id]), [summary.notes, groups.data]);
+  const hasGroups = lines.some(line => line.rows.length > 1);
+  const [separado, setSeparado] = useState(false);
+  const agrupado = hasGroups && !separado;
   return <div className="space-y-3">
     <GeneralTotals summary={summary} />
     {summary.pendentes > 0 && <p role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning-foreground"><AlertTriangle className="inline h-4 w-4 mr-1" />{pendingText(summary)}. O total apresentado é parcial e não trata pendências como zero.</p>}
     <section><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Subtotal por fornecedor</h3><SupplierTable summary={summary} onOpenNote={onOpenNote} /></section>
-    <section><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Notas fiscais</h3><NotesTable summary={summary} onOpenNote={onOpenNote} /></section>
+    <section><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Notas fiscais{agrupado ? " · agrupadas com frete somado" : ""}</h3>
+      {hasGroups && <Button size="sm" variant="outline" className="h-7" onClick={() => setSeparado(!separado)}><Layers className="h-3.5 w-3.5 mr-1" />{separado ? "Ver agrupado" : "Ver separado"}</Button>}</div>
+      {agrupado ? <GroupedNotesTable lines={lines} onOpenNote={onOpenNote} /> : <NotesTable summary={summary} onOpenNote={onOpenNote} />}</section>
     {expenses && <Expenses summary={summary} expenses={expenses} />}
-    {!expenses && <div className="flex justify-end"><Button variant="outline" disabled={!summary.notas} onClick={() => printSummary(title, meta, summary)}><Printer className="h-4 w-4 mr-1" />Imprimir / PDF</Button></div>}
+    {!expenses && <div className="flex justify-end"><Button variant="outline" disabled={!summary.notas} onClick={() => printSummary(title, meta, summary, undefined, agrupado ? lines : undefined)}><Printer className="h-4 w-4 mr-1" />Imprimir / PDF</Button></div>}
   </div>;
 }
 
