@@ -462,6 +462,7 @@ export type Database = {
           apelido: string
           ativo: boolean
           cnpj: string
+          cor: string | null
           created_at: string
           id: string
           necessita_agendamento: boolean
@@ -473,6 +474,7 @@ export type Database = {
           apelido?: string
           ativo?: boolean
           cnpj: string
+          cor?: string | null
           created_at?: string
           id?: string
           necessita_agendamento?: boolean
@@ -483,6 +485,7 @@ export type Database = {
           apelido?: string
           ativo?: boolean
           cnpj?: string
+          cor?: string | null
           created_at?: string
           id?: string
           necessita_agendamento?: boolean

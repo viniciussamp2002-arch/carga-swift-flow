@@ -1,6 +1,6 @@
 import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
-import { useClientAliases } from "@/hooks/useClientAliases";
+import { useClientAliases, useClientColors } from "@/hooks/useClientAliases";
 import { NotaLinks } from "@/components/Consulta";
 import { groupSchedules, triState } from "@/lib/schedule-groups";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,6 +70,7 @@ function AgendamentosPage() {
   });
 
   const alias = useClientAliases();
+  const clienteCor = useClientColors();
   const supplierName = useSupplierNames();
   const clienteNome = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const filtered = useMemo(() => {
@@ -242,7 +243,7 @@ function AgendamentosPage() {
           <tbody>
             {groupSchedules(visible).map((g) => g.header
               ? <tr key={g.key} className="bg-muted/60"><td colSpan={11} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
-              : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} saveMany={saveMany}
+              : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} cor={clienteCor(rs[0].nota.cnpj_destinatario)} saveMany={saveMany}
                   checked={rs.every((r) => marc.has(r.nota.id))} onCheck={(on) => pickNotas(rs.map((r) => r.nota.id), on)} />))}
             {visible.length === 0 && <tr><td colSpan={11} className="text-center text-muted-foreground py-8">
               Nenhum agendamento. Notas de clientes marcados com agendamento em Cadastros › Clientes aparecem aqui ao serem recebidas.</td></tr>}
@@ -253,7 +254,7 @@ function AgendamentosPage() {
   );
 }
 
-function GroupRow({ rows, canWrite, nome, saveMany, checked, onCheck }: { rows: any[]; canWrite: boolean; nome: string; saveMany: (rows: any[], patch: Record<string, any>, label: string) => Promise<void>; checked: boolean; onCheck: (on: boolean) => void }) {
+function GroupRow({ rows, canWrite, nome, cor, saveMany, checked, onCheck }: { rows: any[]; canWrite: boolean; nome: string; cor: string | null; saveMany: (rows: any[], patch: Record<string, any>, label: string) => Promise<void>; checked: boolean; onCheck: (on: boolean) => void }) {
   const supplierName = useSupplierNames();
   const n = rows[0].nota;
   const notas = rows.map((r) => ({ id: r.nota.id, numero: r.nota.numeros_agrupados?.length ? r.nota.numeros_agrupados.join(" + ") : r.nota.numero }));
@@ -288,7 +289,7 @@ function GroupRow({ rows, canWrite, nome, saveMany, checked, onCheck }: { rows: 
   const planos = [...new Map(rows.filter((r) => r.nota.planejamento).map((r) => [r.nota.planejamento_id, r.nota.planejamento.numero])).entries()];
   const cargas = [...new Map(rows.filter((r) => r.nota.cargas?.numero).map((r) => [r.nota.carga_id as string, r.nota.cargas.numero])).entries()];
   const romaneios = [...new Set(rows.filter((r) => r.nota.romaneio?.numero).map((r) => r.nota.romaneio.numero))];
-  return <tr className={checked ? "!bg-primary/10" : ""}>
+  return <tr className={`${cor ? `client-row-${cor}` : ""} ${checked ? "!bg-primary/10" : ""}`}>
     <td><Checkbox aria-label={`Selecionar NF ${notas.map((x) => x.numero).join(", ")}`} checked={checked} onCheckedChange={(v) => onCheck(v === true)} /></td>
     <td title={n.cliente} className="font-semibold">{nome}</td>
     <td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td>

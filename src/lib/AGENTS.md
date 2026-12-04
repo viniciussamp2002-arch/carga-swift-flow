@@ -8,3 +8,4 @@
 - Supplier labels use `supplier-display` and `useSupplierNames` only for presentation; preserve fiscal names, IDs, grouping keys and saved snapshots to avoid changing operational identity.
 - `recalcular_fretes_calculados` redoes a supplier's already priced notes on explicit office action; conferred, billed or charged notes are never touched.
 - Inbound-load regrouping uses the `agrupar_notas_entrada*`/`desagrupar_notas_entrada` RPCs (same recipient, active load); only `grupo_importacao` changes, so freight stays per note and is only summed.
+- Client row colour (`clientes_agendamento.cor`) is resolved only by `clientRowColor`/`useClientColors` and applied via `client-row-*` classes; presentation only, limited to clients requiring scheduling.

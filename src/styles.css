@@ -58,6 +58,9 @@
 
 :root {
   --occurrence-row: #FFF1F2;
+  --client-row-cinza: oklch(0.93 0.004 260);
+  --client-row-laranja: oklch(0.94 0.05 70);
+  --client-row-azul: oklch(0.94 0.04 230);
   --occurrence: oklch(0.60 0.17 50);
   --radius: 0.375rem;
   --background: oklch(1 0 0);
@@ -105,6 +108,9 @@
 
 .dark {
   --occurrence-row: oklch(0.27 0.045 20);
+  --client-row-cinza: oklch(0.33 0.006 260);
+  --client-row-laranja: oklch(0.33 0.05 70);
+  --client-row-azul: oklch(0.33 0.05 230);
   --occurrence: oklch(0.78 0.16 50);
   --background: oklch(0.16 0.02 250);
   --foreground: oklch(0.95 0.01 240);
@@ -177,6 +183,12 @@
 }
 .table-erp tbody tr:nth-child(even) { background: var(--color-muted); }
 .table-erp tbody tr:hover { background: var(--color-accent); }
+.client-row-cinza { background: var(--client-row-cinza); }
+.client-row-laranja { background: var(--client-row-laranja); }
+.client-row-azul { background: var(--client-row-azul); }
+.table-erp tbody tr.client-row-cinza, .table-erp tbody tr.client-row-cinza:hover { background: var(--client-row-cinza); }
+.table-erp tbody tr.client-row-laranja, .table-erp tbody tr.client-row-laranja:hover { background: var(--client-row-laranja); }
+.table-erp tbody tr.client-row-azul, .table-erp tbody tr.client-row-azul:hover { background: var(--client-row-azul); }
 .table-erp tbody tr.occurrence-row { background: var(--occurrence-row); }
 .table-erp tbody tr.occurrence-row:hover { background: var(--occurrence-row); }
 .table-erp tbody tr.occurrence-row[aria-selected="true"] { box-shadow: inset 3px 0 var(--color-primary); }

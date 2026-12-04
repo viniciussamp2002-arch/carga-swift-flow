@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { schedulingClientName } from "@/lib/client-display";
+import { clientRowColor, schedulingClientName } from "@/lib/client-display";
 
 /** Display name by recipient CNPJ: the registered alias when one exists, otherwise the original XML name. */
-export function useClientAliases() {
-  const { data = [] } = useQuery({
+function useClients() {
+  return useQuery({
     queryKey: ["clientes-alias"],
     queryFn: async () => {
       const r = await supabase.from("clientes_agendamento").select("*").order("nome");
@@ -13,6 +13,16 @@ export function useClientAliases() {
     },
     staleTime: 60_000,
   });
+}
+
+/** Registered pastel row colour by recipient CNPJ, used to paint the client's rows in Agendamentos. */
+export function useClientColors() {
+  const { data = [] } = useClients();
+  return (cnpj: string | null | undefined) => clientRowColor(cnpj, data);
+}
+
+export function useClientAliases() {
+  const { data = [] } = useClients();
   return (original: string | null | undefined, cnpj: string | null | undefined) =>
     schedulingClientName(original ?? "", cnpj ?? null, data.filter((c) => c.ativo));
 }
