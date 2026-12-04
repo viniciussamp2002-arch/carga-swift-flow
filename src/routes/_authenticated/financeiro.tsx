@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FreightParameters } from "@/components/FreightParameters";
+import { EditableFreight } from "@/components/ManualFreight";
 import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
 import { useAuth } from "@/hooks/useAuth";
@@ -162,7 +163,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
           <td className="text-right">{fmtNum(n?.peso, 3)}{Number(r.raw.calculos_frete?.memoria?.peso_devolvido) > 0 && <div className="text-[10px] text-muted-foreground" title="Peso original − peso devolvido">líq. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_liquido), 3)} (dev. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_devolvido), 3)})</div>}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
           <td><CanhotoButtons canhoto={canhotos.get(n?.id)} numero={n?.numero} /></td>
           <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>
-          <td className="text-right">{r.calculado ? <><button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button>{r.raw.valor_manual != null && <span className="ml-1 text-[10px] text-muted-foreground" title={`Valor alterado manualmente. Calculado pelo sistema: ${fmtBRL(Number(r.raw.calculos_frete?.total ?? 0))}`}>✎</span>}</> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>
+          <td className="text-right">{r.calculado ? r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>
           <td><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setParams(n)}>Parâmetros</Button></td>
         </tr>; })}
           {!pend.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>

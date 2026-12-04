@@ -5,7 +5,7 @@ import { AlertTriangle, Calculator, ChevronDown, Layers, Printer } from "lucide-
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { openConsulta } from "@/lib/consulta-store";
-import { buildFreightSummary, groupFreightRows, calculationOf, currentFreightValue, manualFreightChange, loadOperationalExpenses, type FreightFinance, type FreightGroupLine, type FreightNote, type FreightSummary, type LoadExpenses } from "@/lib/finance-summary";
+import { buildFreightSummary, groupFreightRows, calculationOf, currentFreightValue, loadOperationalExpenses, type FreightFinance, type FreightGroupLine, type FreightNote, type FreightSummary, type LoadExpenses } from "@/lib/finance-summary";
 import { CARGA_STATUS_LABEL, fmtBRL, fmtKg, fmtNum } from "@/lib/format";
 import { openReport, tableHtml } from "@/lib/print-report";
 import { Button } from "@/components/ui/button";
@@ -229,7 +229,6 @@ export function InformacoesFrete({ notaId, grupoImportacao }: { notaId: string; 
   const finance = query.data?.[0] ?? null;
   const calc = calculationOf(finance);
   const value = currentFreightValue(finance);
-  const manual = manualFreightChange(finance);
   const memory = (calc?.memoria ?? {}) as Record<string, unknown>;
   const rules = (memory.regras_aplicadas ?? {}) as Record<string, any>;
   const faixa = (memory.faixa ?? null) as Record<string, any> | null;
@@ -263,7 +262,6 @@ export function InformacoesFrete({ notaId, grupoImportacao }: { notaId: string; 
         {taxSteps.map((step, index) => <FreightLine key={`${String(step.nome)}-${index}`} label={String(step.nome ?? step.tipo ?? "Imposto")} value={fmtBRL(Number(step.valor ?? 0))} />)}
         {!taxSteps.length && taxes != null && taxes !== 0 && <FreightLine label="Impostos" value={fmtBRL(taxes)} />}
         <div className="border-t mt-2 pt-2 flex justify-between items-center"><span className="font-semibold">Frete total previsto</span><span className="text-xl font-bold text-primary"><EditableFreight items={[{ id: notaId, finance }]}>{fmtBRL(value)}</EditableFreight></span></div>
-        {manual && <p className="text-[11px] text-muted-foreground" data-testid="frete-manual-aviso">Valor alterado manualmente. Calculado pelo sistema: {fmtBRL(manual.calculado)}. Clique no valor para ver o histórico.</p>}
         <p className="text-[11px] text-muted-foreground">Consulta interna. A liberação para cobrança continua condicionada à confirmação da entrega.</p>
       </>}
     </div></CollapsibleContent>

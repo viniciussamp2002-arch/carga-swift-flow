@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, Pencil } from "lucide-react";
+import { History } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { calculationOf, currentFreightValue, manualFreightChange, parseMoneyBR, type FreightFinance } from "@/lib/finance-summary";
@@ -14,14 +14,6 @@ export type ManualFreightItem = { id: string; numero?: string | null; finance: F
 
 const CLOSED = ["conferido", "pronto_faturamento", "faturado"];
 const money = (value: number) => value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/** Discreet marker shown beside a freight value that was typed by hand instead of calculated. */
-export function ManualFreightMark({ items }: { items: ManualFreightItem[] }) {
-  const changed = items.map(item => ({ item, change: manualFreightChange(item.finance) })).filter(x => x.change);
-  if (!changed.length) return null;
-  const title = changed.map(({ item, change }) => `${item.numero ? `NF ${item.numero}: ` : ""}calculado ${fmtBRL(change!.calculado)} → alterado para ${fmtBRL(change!.manual)}`).join("\n");
-  return <Pencil className="inline h-3 w-3 ml-1 text-muted-foreground" aria-label="Valor alterado manualmente" data-testid="frete-manual-mark"><title>{`Valor alterado manualmente\n${title}`}</title></Pencil>;
-}
 
 /** Office-only correction of the freight value of one note (or each note of a grouped line); every change is logged by the server. */
 export function ManualFreightDialog({ items, onClose }: { items: ManualFreightItem[]; onClose: () => void }) {
@@ -98,5 +90,6 @@ export function ManualFreightDialog({ items, onClose }: { items: ManualFreightIt
 export function EditableFreight({ items, children, className }: { items: ManualFreightItem[]; children: React.ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   if (!items.some(item => currentFreightValue(item.finance) != null)) return <>{children}</>;
-  return <><button type="button" title="Clique para alterar o valor do frete" className={`underline decoration-dotted underline-offset-2 hover:text-primary ${className ?? ""}`} onClick={event => { event.stopPropagation(); event.preventDefault(); setOpen(true); }}>{children}</button><ManualFreightMark items={items} />{open && <ManualFreightDialog items={items} onClose={() => setOpen(false)} />}</>;
+  const changed = items.some(item => manualFreightChange(item.finance) != null);
+  return <><Button type="button" variant="link" title="Consultar valor do frete" className={`h-auto p-0 text-[length:inherit] [font-weight:inherit] underline decoration-dotted underline-offset-2 hover:text-primary ${className ?? ""} ${changed ? "text-freight-adjusted" : "text-inherit"}`} onClick={event => { event.stopPropagation(); event.preventDefault(); setOpen(true); }}>{children}</Button>{open && <ManualFreightDialog items={items} onClose={() => setOpen(false)} />}</>;
 }

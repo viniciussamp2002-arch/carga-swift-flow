@@ -21,6 +21,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-freight-adjusted: var(--freight-adjusted);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -65,6 +66,7 @@
   --radius: 0.375rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.20 0.03 250);
+  --freight-adjusted: oklch(0.30 0.005 250);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.20 0.03 250);
   --popover: oklch(1 0 0);
@@ -114,6 +116,7 @@
   --occurrence: oklch(0.78 0.16 50);
   --background: oklch(0.16 0.02 250);
   --foreground: oklch(0.95 0.01 240);
+  --freight-adjusted: oklch(0.87 0.005 240);
   --card: oklch(0.20 0.02 250);
   --card-foreground: oklch(0.95 0.01 240);
   --popover: oklch(0.20 0.02 250);
