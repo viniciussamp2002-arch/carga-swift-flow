@@ -10,3 +10,4 @@
 - Inbound-load regrouping uses the `agrupar_notas_entrada*`/`desagrupar_notas_entrada` RPCs (same recipient, active load); only `grupo_importacao` changes, so freight stays per note and is only summed.
 - Client row colour (`clientes_agendamento.cor`) is resolved only by `clientRowColor`/`useClientColors` and applied via `client-row-*` classes; presentation only, limited to clients requiring scheduling.
 - Freight consultations (`FreightSummaryBody`) default to one line per `grupo_importacao` via `groupFreightRows`, summing each note's own calculation, with a toggle to the per-note list; totals never change with the view.
+- Manual freight value: only `definir_frete_manual` sets `financeiro.valor_manual` (a trigger then forces `valor_frete` to it, surviving recalculation) and appends to `frete_alteracoes_manuais`; calculations stay immutable, closed or charged freight is blocked, and UI edits go through `EditableFreight`.

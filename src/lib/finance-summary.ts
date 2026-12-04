@@ -40,6 +40,7 @@ export type FreightCalculation = {
 export type FreightFinance = {
   nota_fiscal_id: string;
   valor_frete?: number | string | null;
+  valor_manual?: number | string | null;
   estado_frete?: string | null;
   previsao?: boolean | null;
   calculo_id?: string | null;
@@ -75,6 +76,24 @@ export function currentFreightValue(finance: FreightFinance | null | undefined):
   if (!calc || calc.total == null) return null;
   const value = Number(finance?.valor_frete ?? calc.total);
   return Number.isFinite(value) ? value : null;
+}
+
+/** A hand-typed value replaces the calculated total only while the calculation itself exists; null means the system value is in force. */
+export function manualFreightChange(finance: FreightFinance | null | undefined): { calculado: number; manual: number } | null {
+  const calc = calculationOf(finance);
+  if (!calc || calc.total == null || finance?.valor_manual == null) return null;
+  const calculado = Number(calc.total), manual = Number(finance.valor_manual);
+  return Number.isFinite(calculado) && Number.isFinite(manual) ? { calculado, manual } : null;
+}
+
+/** Reads a typed amount in Brazilian format ("1.234,56", "249,7", "R$ 250"); returns null for anything that is not a non-negative amount. */
+export function parseMoneyBR(text: string): number | null {
+  let raw = text.replace(/R\$/gi, "").replace(/\s/g, "");
+  if (!raw || !/^\d[\d.,]*$/.test(raw)) return null;
+  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(raw)) raw = raw.replace(/\./g, "");
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? new Decimal(value).toDecimalPlaces(2).toNumber() : null;
 }
 
 function supplierKey(note: FreightNote) {

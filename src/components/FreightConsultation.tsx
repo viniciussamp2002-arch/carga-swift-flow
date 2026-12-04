@@ -5,15 +5,16 @@ import { AlertTriangle, Calculator, ChevronDown, Layers, Printer } from "lucide-
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { openConsulta } from "@/lib/consulta-store";
-import { buildFreightSummary, groupFreightRows, calculationOf, currentFreightValue, loadOperationalExpenses, type FreightFinance, type FreightGroupLine, type FreightNote, type FreightSummary, type LoadExpenses } from "@/lib/finance-summary";
+import { buildFreightSummary, groupFreightRows, calculationOf, currentFreightValue, manualFreightChange, loadOperationalExpenses, type FreightFinance, type FreightGroupLine, type FreightNote, type FreightSummary, type LoadExpenses } from "@/lib/finance-summary";
 import { CARGA_STATUS_LABEL, fmtBRL, fmtKg, fmtNum } from "@/lib/format";
 import { openReport, tableHtml } from "@/lib/print-report";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { EditableFreight } from "@/components/ManualFreight";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const COMPANY = "TRANSPORTADORA DE CARGA MERIDA · CNPJ 33.146.732/0001-43 · Rua Deputado Paulo Ferraz, 810, Tancredo Neves, Teresina–PI";
-const FREIGHT_SELECT = "nota_fiscal_id,valor_frete,estado_frete,previsao,calculo_id,calculos_frete(total,situacao,memoria,created_at)";
+const FREIGHT_SELECT = "nota_fiscal_id,valor_frete,valor_manual,estado_frete,previsao,calculo_id,calculos_frete(total,situacao,memoria,created_at)";
 const INBOUND_NOTE_SELECT = "id,numero,fornecedor,cnpj_emissor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor,status,carga_entrada_id";
 
 async function financesFor(noteIds: string[]): Promise<FreightFinance[]> {
@@ -103,7 +104,7 @@ function SupplierTable({ summary, onOpenNote }: { summary: FreightSummary; onOpe
 
 function NotesTable({ summary, onOpenNote }: { summary: FreightSummary; onOpenNote?: () => void }) {
   return <div className="overflow-auto rounded-md border"><table className="table-erp w-full min-w-[850px]"><thead><tr><th>NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Frete</th></tr></thead><tbody>
-    {summary.notes.map(row => <tr key={row.id}><td><NoteButton row={row} onOpen={onOpenNote} /></td><td>{row.fornecedor}</td><td>{row.cliente}</td><td>{row.cidade}/{row.uf}</td><td className="text-right">{fmtNum(Number(row.peso ?? 0), 3)}</td><td className="text-right">{fmtNum(Number(row.volumes ?? 0))}</td><td className="text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : fmtBRL(row.frete)}</td></tr>)}
+    {summary.notes.map(row => <tr key={row.id}><td><NoteButton row={row} onOpen={onOpenNote} /></td><td>{row.fornecedor}</td><td>{row.cliente}</td><td>{row.cidade}/{row.uf}</td><td className="text-right">{fmtNum(Number(row.peso ?? 0), 3)}</td><td className="text-right">{fmtNum(Number(row.volumes ?? 0))}</td><td className="text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</td></tr>)}
   </tbody></table></div>;
 }
 
@@ -113,7 +114,7 @@ function GroupedNotesTable({ lines, onOpenNote }: { lines: FreightGroupLine[]; o
     {lines.map(line => <tr key={line.key}><td className="!whitespace-normal"><span className="flex flex-wrap gap-x-2 items-center">{line.rows.map(row => <NoteButton key={row.id} row={row} onOpen={onOpenNote} />)}{line.rows.length > 1 && <span className="text-[10px] text-muted-foreground">{line.rows.length} notas agrupadas</span>}</span></td>
       <td>{uniq(line.rows.map(row => row.fornecedor))}</td><td>{uniq(line.rows.map(row => row.cliente))}</td><td>{uniq(line.rows.map(row => `${row.cidade ?? ""}/${row.uf ?? ""}`))}</td>
       <td className="text-right">{fmtNum(line.peso, 3)}</td><td className="text-right">{fmtNum(line.volumes)}</td>
-      <td className="text-right font-semibold" title={line.rows.length > 1 ? line.rows.map(row => `NF ${row.numero}: ${row.frete == null ? "pendente" : fmtBRL(row.frete)}`).join(" + ") : undefined}>{line.frete == null ? <span className="text-warning-foreground font-medium">Cálculo pendente</span> : lineAmount(line)}</td></tr>)}
+      <td className="text-right font-semibold" title={line.rows.length > 1 ? line.rows.map(row => `NF ${row.numero}: ${row.frete == null ? "pendente" : fmtBRL(row.frete)}`).join(" + ") : undefined}>{line.frete == null ? <span className="text-warning-foreground font-medium">Cálculo pendente</span> : <EditableFreight items={line.rows} className="font-semibold">{lineAmount(line)}</EditableFreight>}</td></tr>)}
   </tbody></table></div>;
 }
 
@@ -213,7 +214,7 @@ function FreteAgrupado({ notaId, grupo }: { notaId: string; grupo: string }) {
     {notesQuery.error || finances.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar o frete do agrupamento.</p> : finances.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : <div className="rounded-md border bg-muted/30 p-3 space-y-1">
       {summary.notes.map(row => <div key={row.id} className="flex justify-between gap-3 text-sm">
         <span className="text-muted-foreground">{row.id === notaId ? <span className="font-mono font-semibold text-foreground">NF {row.numero} (esta nota)</span> : <>NF <NoteButton row={row} /></>}</span>
-        <span className="font-medium text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : fmtBRL(row.frete)}</span>
+        <span className="font-medium text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</span>
       </div>)}
       <div className="border-t mt-2 pt-2 flex justify-between items-center"><span className="font-semibold">Frete somado do agrupamento{summary.pendentes && summary.pendentes < summary.notas ? " (parcial)" : ""}</span><span className="text-xl font-bold text-primary">{summary.pendentes === summary.notas ? "Cálculo pendente" : fmtBRL(summary.total)}</span></div>
       {summary.pendentes > 0 && summary.pendentes < summary.notas && <p className="text-[11px] text-warning-foreground">{pendingText(summary)}; a soma considera só as notas já calculadas.</p>}
@@ -228,6 +229,7 @@ export function InformacoesFrete({ notaId, grupoImportacao }: { notaId: string; 
   const finance = query.data?.[0] ?? null;
   const calc = calculationOf(finance);
   const value = currentFreightValue(finance);
+  const manual = manualFreightChange(finance);
   const memory = (calc?.memoria ?? {}) as Record<string, unknown>;
   const rules = (memory.regras_aplicadas ?? {}) as Record<string, any>;
   const faixa = (memory.faixa ?? null) as Record<string, any> | null;
@@ -260,7 +262,8 @@ export function InformacoesFrete({ notaId, grupoImportacao }: { notaId: string; 
         {subtotal != null && ((adValorem ?? 0) !== 0 || (extras ?? 0) !== 0 || (taxes ?? 0) !== 0) && <FreightLine label="Subtotal" value={fmtBRL(subtotal)} />}
         {taxSteps.map((step, index) => <FreightLine key={`${String(step.nome)}-${index}`} label={String(step.nome ?? step.tipo ?? "Imposto")} value={fmtBRL(Number(step.valor ?? 0))} />)}
         {!taxSteps.length && taxes != null && taxes !== 0 && <FreightLine label="Impostos" value={fmtBRL(taxes)} />}
-        <div className="border-t mt-2 pt-2 flex justify-between items-center"><span className="font-semibold">Frete total previsto</span><span className="text-xl font-bold text-primary">{fmtBRL(value)}</span></div>
+        <div className="border-t mt-2 pt-2 flex justify-between items-center"><span className="font-semibold">Frete total previsto</span><span className="text-xl font-bold text-primary"><EditableFreight items={[{ id: notaId, finance }]}>{fmtBRL(value)}</EditableFreight></span></div>
+        {manual && <p className="text-[11px] text-muted-foreground" data-testid="frete-manual-aviso">Valor alterado manualmente. Calculado pelo sistema: {fmtBRL(manual.calculado)}. Clique no valor para ver o histórico.</p>}
         <p className="text-[11px] text-muted-foreground">Consulta interna. A liberação para cobrança continua condicionada à confirmação da entrega.</p>
       </>}
     </div></CollapsibleContent>

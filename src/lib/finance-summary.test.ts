@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupFreightRows, buildFreightSummary, currentFreightValue, financeSummary, loadOperationalExpenses, type FreightFinance, type FreightNote } from "./finance-summary";
+import { manualFreightChange, parseMoneyBR, groupFreightRows, buildFreightSummary, currentFreightValue, financeSummary, loadOperationalExpenses, type FreightFinance, type FreightNote } from "./finance-summary";
 
 it("aggregates each NF once and distinguishes projected from approved freight", () => {
   expect(financeSummary([{ id: "a", grupo: "Fornecedor A", valor: 50, previsao: true }, { id: "a", grupo: "Fornecedor A", valor: 50, previsao: true }, { id: "b", grupo: "Fornecedor A", valor: 65, previsao: false }])).toEqual([{ grupo: "Fornecedor A", notas: 2, previsto: 50, aprovado: 65 }]);
@@ -76,4 +76,28 @@ it("shows grouped notes as one line with the summed freight and keeps ungrouped 
 it("sums only the calculated notes of a group and flags the pending ones", () => {
   const summary = buildFreightSummary([note("a"), note("b")], [finance("a", 100), finance("b", null)]);
   expect(groupFreightRows(summary.notes, () => "g1")[0]).toMatchObject({ frete: 100, pendentes: 1 });
+});
+
+it("a hand-typed freight replaces the calculated value and keeps the calculated one for reference", () => {
+  const changed: FreightFinance = { ...finance("a", 249.7), valor_frete: 250, valor_manual: 250 };
+  expect(currentFreightValue(changed)).toBe(250);
+  expect(manualFreightChange(changed)).toEqual({ calculado: 249.7, manual: 250 });
+  expect(manualFreightChange(finance("a", 249.7))).toBeNull();
+  expect(buildFreightSummary([note("a"), note("b")], [changed, finance("b", 50)]).total).toBe(300);
+});
+
+it("a manual value never turns a pending calculation into an amount", () => {
+  const pending: FreightFinance = { ...finance("a", null), valor_frete: 250, valor_manual: 250 };
+  expect(currentFreightValue(pending)).toBeNull();
+  expect(manualFreightChange(pending)).toBeNull();
+});
+
+it("reads typed amounts in Brazilian format and rejects invalid ones", () => {
+  expect(parseMoneyBR("249,70")).toBe(249.7);
+  expect(parseMoneyBR("R$ 1.234,56")).toBe(1234.56);
+  expect(parseMoneyBR("1.234")).toBe(1234);
+  expect(parseMoneyBR("249.7")).toBe(249.7);
+  expect(parseMoneyBR("")).toBeNull();
+  expect(parseMoneyBR("-5")).toBeNull();
+  expect(parseMoneyBR("abc")).toBeNull();
 });

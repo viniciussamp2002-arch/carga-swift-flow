@@ -58,3 +58,11 @@ describe("romaneio do Rancheiro", () => {
     expect(moveBlockers([], roms, "a")).toEqual(["Selecione ao menos uma nota"]);
   });
 });
+
+describe("frete alterado manualmente no romaneio", () => {
+  it("o valor digitado pelo escritório vale como frete final da nota", () => {
+    const f = romaneioFinance([nota("1", "entregue")], [{ nota_fiscal_id: "1", valor_manual: 250, calculo: { total: 249.7, memoria: {} } }], []);
+    expect(f.freteFinal).toBe(250);
+    expect(f.pendentes).toBe(0);
+  });
+});

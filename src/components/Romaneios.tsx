@@ -61,7 +61,7 @@ export function useRomaneios() {
         const [dv, cp, fi] = await Promise.all([
           canWrite ? supabase.from("devolucoes").select("id,controle,numero_nf,nota_origem_id,peso_devolvido,peso_origem,documental").in("nota_origem_id", c) : Promise.resolve({ data: [], error: null }),
           canWrite ? supabase.from("comprovantes").select("nota_id").in("nota_id", c).eq("status", "pendente") : Promise.resolve({ data: [], error: null }),
-          canFinance ? supabase.from("financeiro").select("nota_fiscal_id,estado_frete,calculo:calculo_id(total,memoria)").in("nota_fiscal_id", c) : Promise.resolve({ data: [], error: null }),
+          canFinance ? supabase.from("financeiro").select("nota_fiscal_id,estado_frete,valor_manual,calculo:calculo_id(total,memoria)").in("nota_fiscal_id", c) : Promise.resolve({ data: [], error: null }),
         ]);
         if (dv.error) throw dv.error; if (cp.error) throw cp.error; if (fi.error) throw fi.error;
         devolucoes.push(...(dv.data ?? [])); (cp.data ?? []).forEach((x: any) => x.nota_id && pendentes.add(x.nota_id)); financeiro.push(...(fi.data ?? []));
@@ -178,7 +178,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
   });
   const notas: any[] = romaneio.notas;
   const devs = data.devolucoes.filter((x) => notas.some((n) => n.id === x.nota_origem_id));
-  const fin = romaneioFinance(notas, data.financeiro.map((f: any) => ({ nota_fiscal_id: f.nota_fiscal_id, calculo: Array.isArray(f.calculo) ? f.calculo[0] ?? null : f.calculo })), devs);
+  const fin = romaneioFinance(notas, data.financeiro.map((f: any) => ({ nota_fiscal_id: f.nota_fiscal_id, valor_manual: f.valor_manual, calculo: Array.isArray(f.calculo) ? f.calculo[0] ?? null : f.calculo })), devs);
   const issues = finalizationIssues(prog, devs, canFinance ? fin.pendentes : 0);
   const finalizar = useMutation({
     mutationFn: async () => { const r = await supabase.rpc("romaneio_finalizar", { _id: romaneio.id }); if (r.error) throw new Error(r.error.message); },

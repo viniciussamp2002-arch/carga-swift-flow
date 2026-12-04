@@ -3,7 +3,7 @@ import Decimal from "decimal.js";
 
 export type RomaneioNote = { id: string; numero: string; status: string; recebida?: boolean | null; carga_id?: string | null; planejamento_id?: string | null; cidade?: string | null; uf?: string | null; peso?: number | string | null; volumes?: number | string | null; cargas?: { numero?: number | null; status?: string | null } | null };
 export type RomaneioReturn = { id: string; controle: number; nota_origem_id: string | null; peso_devolvido: number | string | null; documental: string };
-export type RomaneioFinance = { nota_fiscal_id: string; calculo: { total: number | string | null; memoria: Record<string, unknown> | null } | null };
+export type RomaneioFinance = { nota_fiscal_id: string; valor_manual?: number | string | null; calculo: { total: number | string | null; memoria: Record<string, unknown> | null } | null };
 
 export const ROMANEIO_STATUS_LABEL: Record<string, string> = { preparacao: "Em preparação", faturado: "Faturado", finalizado: "Finalizado", cancelado: "Cancelado" };
 const DELIVERED = ["entregue", "devolvida"];
@@ -47,7 +47,9 @@ export function romaneioFinance(notes: RomaneioNote[], finances: RomaneioFinance
     const dev = returns.filter((d) => d.nota_origem_id === n.id && !returnIsPending(d)).reduce((s, d) => s.plus(dec(d.peso_devolvido)), new Decimal(0));
     const original = dec(n.peso); const liquido = Decimal.max(original.minus(dev), 0);
     const calc = fin.get(n.id)?.calculo ?? null;
-    const total = calc?.total === null || calc?.total === undefined ? null : dec(calc.total);
+    const manual = fin.get(n.id)?.valor_manual;
+    /** A hand-corrected value (definir_frete_manual) is the note's final freight; the calculation stays as its original reference. */
+    const total = calc?.total === null || calc?.total === undefined ? null : manual === null || manual === undefined ? dec(calc.total) : dec(manual);
     const mem = calc?.memoria ?? {};
     const totalOriginal = total === null ? null : mem["total_original"] === null || mem["total_original"] === undefined ? total : dec(mem["total_original"]);
     pesoOriginal = pesoOriginal.plus(original); pesoDevolvido = pesoDevolvido.plus(dev); pesoLiquido = pesoLiquido.plus(liquido);

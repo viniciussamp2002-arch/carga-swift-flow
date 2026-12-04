@@ -1556,6 +1556,7 @@ export type Database = {
           valor_desconto: number
           valor_frete: number
           valor_icms: number
+          valor_manual: number | null
           valor_pedagio: number
           valor_taxa_extra: number
           valor_tributos: number
@@ -1583,6 +1584,7 @@ export type Database = {
           valor_desconto?: number
           valor_frete?: number
           valor_icms?: number
+          valor_manual?: number | null
           valor_pedagio?: number
           valor_taxa_extra?: number
           valor_tributos?: number
@@ -1609,6 +1611,7 @@ export type Database = {
           valor_desconto?: number
           valor_frete?: number
           valor_icms?: number
+          valor_manual?: number | null
           valor_pedagio?: number
           valor_taxa_extra?: number
           valor_tributos?: number
@@ -1723,6 +1726,61 @@ export type Database = {
           valor_minimo?: number
         }
         Relationships: []
+      }
+      frete_alteracoes_manuais: {
+        Row: {
+          created_at: string
+          financeiro_id: string
+          id: string
+          motivo: string
+          nota_id: string
+          registrado_por: string | null
+          registrado_por_nome: string | null
+          valor_anterior: number
+          valor_calculado: number
+          valor_novo: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          financeiro_id: string
+          id?: string
+          motivo?: string
+          nota_id: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+          valor_anterior: number
+          valor_calculado: number
+          valor_novo: number
+        }
+        Update: {
+          created_at?: string
+          financeiro_id?: string
+          id?: string
+          motivo?: string
+          nota_id?: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+          valor_anterior?: number
+          valor_calculado?: number
+          valor_novo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "frete_alteracoes_manuais_financeiro_id_fkey"
+            columns: ["financeiro_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "frete_alteracoes_manuais_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       historico: {
         Row: {
@@ -2804,6 +2862,10 @@ export type Database = {
         Returns: number
       }
       criar_devolucao_manual: { Args: { _dados: Json }; Returns: string }
+      definir_frete_manual: {
+        Args: { _motivo?: string; _nota: string; _valor: number }
+        Returns: number
+      }
       definir_previsao_entrega: {
         Args: { _data: string; _ids: string[]; _obs: string }
         Returns: number
