@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { officeDeliveryReady } from "@/lib/office-delivery";
 import { canOfficeDeliverNote } from "@/lib/load-lifecycle";
 
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza" }).format(new Date());
@@ -31,29 +32,34 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
   const { data: carga } = useQuery({
     queryKey: ["baixa-carga", cargaId], enabled: open && !!cargaId,
     queryFn: async () => {
-      const { data: c, error } = await supabase.from("cargas").select("id,numero,motorista_id,veiculo_id,placa,motoristas:motorista_id(nome),veiculos:veiculo_id(placa,modelo)").eq("id", cargaId!).maybeSingle();
+      if (!cargaId) return null;
+      const { data: c, error } = await supabase.from("cargas").select("id,numero,motorista_id,veiculo_id,placa,motoristas:motorista_id(nome),veiculos:veiculo_id(placa,modelo)").eq("id", cargaId).maybeSingle();
       if (error) throw error;
       return c as any;
     },
   });
-  // Nota em carga: motorista e veículo vêm da própria carga; só são pedidos quando a carga não tem.
+  // Preserve load resources when present; all three supplementary fields are optional.
   const motCarga = !!carga?.motorista_id;
   const veicCarga = !!carga?.veiculo_id;
   const carregandoCarga = !!cargaId && !carga;
-  const ok = !!(data && file && !busy && !carregandoCarga && (motCarga || motorista) && (cargaId ? true : veiculo));
+  const ok = officeDeliveryReady({ data, busy, carregandoCarga });
 
   const confirmar = async () => {
-    if (!file || !ok) return;
-    if (!/^(image\/|application\/pdf)/.test(file.type)) return toast.error("Envie foto ou PDF do canhoto");
-    if (file.size > 15 * 1024 * 1024) return toast.error("Arquivo acima de 15 MB");
+    if (!ok) return;
+    if (file && !/^(image\/|application\/pdf)/.test(file.type)) return toast.error("Envie foto ou PDF do canhoto");
+    if (file && file.size > 15 * 1024 * 1024) return toast.error("Arquivo acima de 15 MB");
     setBusy(true);
     try {
-      const ext = (file.name.split(".").pop() || (file.type === "application/pdf" ? "pdf" : "jpg")).toLowerCase();
-      const path = `escritorio/${userId}/${nota.id}-${crypto.randomUUID()}.${ext}`;
-      const up = await supabase.storage.from("comprovantes").upload(path, file, { contentType: file.type, upsert: false });
-      if (up.error) throw new Error("Falha ao enviar o canhoto; baixa não concluída");
+      let path: string | undefined;
+      if (file) {
+        const ext = (file.name.split(".").pop() || (file.type === "application/pdf" ? "pdf" : "jpg")).toLowerCase();
+        path = `escritorio/${userId}/${nota.id}-${crypto.randomUUID()}.${ext}`;
+        const up = await supabase.storage.from("comprovantes").upload(path, file, { contentType: file.type, upsert: false });
+        if (up.error) throw new Error("Falha ao enviar o canhoto; baixa não concluída");
+      }
       const { error } = await supabase.rpc("baixa_direta_entrega", {
-        _nota: nota.id, _data: data, _path: path, _obs: obs.trim(),
+        _nota: nota.id, _data: data, _obs: obs.trim(),
+        ...(path ? { _path: path } : {}),
         ...(!motCarga && motorista ? { _motorista: motorista } : {}),
         ...(!veicCarga && veiculo ? { _veiculo: veiculo } : {}),
       });
@@ -82,17 +88,17 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
             </div>
           )}
           <div><Label>Data efetiva da entrega *</Label><Input type="date" max={hoje()} value={data} onChange={(e) => setData(e.target.value)} /></div>
-          {!motCarga && !carregandoCarga && <div><Label>Motorista *</Label>
+          {!motCarga && !carregandoCarga && <div><Label>Motorista (opcional)</Label>
             <Select value={motorista} onValueChange={(v) => { setMotorista(v); const vc = (veics as any[]).find((x) => x.motorista_id === v); if (vc && !veiculo) setVeiculo(vc.id); }}>
               <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
               <SelectContent>{(mots as any[]).map((m) => <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>)}</SelectContent>
             </Select></div>}
-          {!cargaId && <div><Label>Placa do veículo *</Label>
+          {!cargaId && <div><Label>Placa do veículo (opcional)</Label>
             <Select value={veiculo} onValueChange={setVeiculo}>
               <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
               <SelectContent>{(veics as any[]).map((v) => <SelectItem key={v.id} value={v.id}>{v.placa} — {v.modelo}</SelectItem>)}</SelectContent>
             </Select></div>}
-          <div><Label>Canhoto assinado (foto ou PDF) *</Label><Input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
+          <div><Label>Canhoto assinado (foto ou PDF, opcional)</Label><Input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
           {preview && file && (file.type === "application/pdf"
             ? <a className="text-primary underline" href={preview} target="_blank" rel="noreferrer">Visualizar PDF anexado</a>
             : <img src={preview} alt="Prévia do canhoto" className="max-h-56 rounded border object-contain" />)}
