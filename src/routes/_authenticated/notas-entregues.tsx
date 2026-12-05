@@ -18,7 +18,7 @@ import { OcorrenciaBadge } from "@/components/Ocorrencias";
 import { fmtKg, fmtBRL, fmtDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/notas-entregues")({
-  head: () => pageHead("Notas Entregues", "Notas fiscais entregues separadas por fornecedor, com canhoto aprovado."),
+  head: () => pageHead("Notas Entregues", "Notas fiscais entregues por fornecedor, com aprovação ou confirmação do escritório."),
   component: NotasEntreguesPage,
 });
 

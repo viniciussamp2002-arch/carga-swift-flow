@@ -12,6 +12,8 @@ export const reconhecerComprovante = createServerFn({ method: "POST" })
     const { data: c } = await context.supabase.from("comprovantes").select("*").eq("id", data.id).maybeSingle();
     if (!c) throw new Error("Comprovante não encontrado");
     if (c.status !== "pendente" && c.status !== "nao_identificado") return { status: c.status };
+    // Office attachments without a driver are not part of driver note matching.
+    if (!c.motorista_id) return { status: c.status };
     const { data: profile } = await context.supabase.from("profiles").select("status_acesso").eq("id", context.userId).maybeSingle();
     if (profile?.status_acesso !== "ativo") throw new Error("Acesso não autorizado");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

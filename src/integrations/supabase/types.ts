@@ -664,7 +664,7 @@ export type Database = {
           entrega_id: string | null
           id: string
           motivo_rejeicao: string | null
-          motorista_id: string
+          motorista_id: string | null
           nota_envio_id: string | null
           nota_id: string | null
           observacoes_documento: string
@@ -688,7 +688,7 @@ export type Database = {
           entrega_id?: string | null
           id: string
           motivo_rejeicao?: string | null
-          motorista_id: string
+          motorista_id?: string | null
           nota_envio_id?: string | null
           nota_id?: string | null
           observacoes_documento?: string
@@ -711,7 +711,7 @@ export type Database = {
           entrega_id?: string | null
           id?: string
           motivo_rejeicao?: string | null
-          motorista_id?: string
+          motorista_id?: string | null
           nota_envio_id?: string | null
           nota_id?: string | null
           observacoes_documento?: string
@@ -1458,6 +1458,7 @@ export type Database = {
       entregas: {
         Row: {
           carga_id: string | null
+          confirmada_escritorio: boolean
           created_at: string
           data_evento: string
           id: string
@@ -1474,6 +1475,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           carga_id?: string | null
+          confirmada_escritorio?: boolean
           created_at?: string
           data_evento?: string
           id?: string
@@ -1489,6 +1491,7 @@ export type Database = {
         }
         Update: {
           carga_id?: string | null
+          confirmada_escritorio?: boolean
           created_at?: string
           data_evento?: string
           id?: string

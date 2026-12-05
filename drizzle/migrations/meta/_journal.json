@@ -449,6 +449,13 @@
       "when": 1796348646513,
       "tag": "0063_proteger_inclusao_grupo_frete_fechado",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796471712619,
+      "tag": "0064_baixa_escritorio_campos_opcionais",
+      "breakpoints": true
     }
   ]
 }
