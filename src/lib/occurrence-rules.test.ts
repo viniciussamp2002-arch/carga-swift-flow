@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { occurrenceState, occurrenceOrigin, validateOccurrenceUpdate, validateAffectedQuantity, OC_ETAPA_LABEL, OC_TIPO_LABEL } from "./occurrence-rules";
+import { occurrenceState, occurrenceOrigin, validateOccurrenceUpdate, validateAffectedQuantity, validateOccurrenceEdit, OC_ETAPA_LABEL, OC_TIPO_LABEL } from "./occurrence-rules";
 describe("Ocorrências permanentes", () => {
   it("mantém a identificação após resolução", () => expect(occurrenceState([{ status: "resolvida" }])).toBe("Ocorrência resolvida"));
   it("prioriza pendências em um grupo misto", () => expect(occurrenceState([{ status: "resolvida" }, { status: "em_analise" }])).toBe("Ocorrência aberta"));
@@ -12,4 +12,9 @@ describe("Ocorrências permanentes", () => {
   it("inclui os novos tipos sem retirar os anteriores", () => expect(Object.keys(OC_TIPO_LABEL)).toEqual(["falta", "avaria", "sobra", "divergencia_volumes", "produto_vencido", "produto_recusado", "entrega_nao_realizada", "devolucao", "lacre_violado", "divergencia_documental", "produto_proximo_vencimento", "divergencia_valor_item", "outros"]));
   it("aceita quatro fardos afetados",()=>expect(()=>validateAffectedQuantity(4)).not.toThrow());
   it("recusa quantidade afetada zero",()=>expect(()=>validateAffectedQuantity(0)).toThrow());
+  it("permite editar o produto e quantidade", () => expect(() => validateOccurrenceEdit({ item: "2", quantidade: "4", descricao: "Avaria", motivo: "Produto corrigido", excluir: false })).not.toThrow());
+  it("preserva descrição opcional de ocorrências existentes", () => expect(() => validateOccurrenceEdit({ item: "2", quantidade: "4", descricao: "", motivo: "Quantidade corrigida", excluir: false })).not.toThrow());
+  it("permite remover o vínculo do produto", () => expect(() => validateOccurrenceEdit({ item: "", quantidade: "", descricao: "Divergência", motivo: "Produto incluído por engano", excluir: false })).not.toThrow());
+  it("exige justificativa para excluir", () => expect(() => validateOccurrenceEdit({ item: "1", quantidade: "2", descricao: "Avaria", motivo: " ", excluir: true })).toThrow("Informe o motivo"));
+  it("recusa produto com quantidade zero na edição", () => expect(() => validateOccurrenceEdit({ item: "1", quantidade: "0", descricao: "Avaria", motivo: "Correção", excluir: false })).toThrow());
 });

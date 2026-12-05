@@ -2160,6 +2160,8 @@ export type Database = {
           data_ocorrencia: string
           descricao: string
           etapa: string
+          excluida_em: string | null
+          exclusao_motivo: string | null
           id: string
           item_numero: string | null
           nota_id: string
@@ -2190,6 +2192,8 @@ export type Database = {
           data_ocorrencia?: string
           descricao?: string
           etapa?: string
+          excluida_em?: string | null
+          exclusao_motivo?: string | null
           id?: string
           item_numero?: string | null
           nota_id: string
@@ -2219,6 +2223,8 @@ export type Database = {
           data_ocorrencia?: string
           descricao?: string
           etapa?: string
+          excluida_em?: string | null
+          exclusao_motivo?: string | null
           id?: string
           item_numero?: string | null
           nota_id?: string
@@ -2890,6 +2896,19 @@ export type Database = {
           _veiculo: string
         }
         Returns: Json
+      }
+      editar_produto_ocorrencia: {
+        Args: {
+          _descricao: string
+          _excluir?: boolean
+          _id: string
+          _item: string
+          _motivo: string
+          _quantidade: number
+          _tipo: Database["public"]["Enums"]["ocorrencia_tipo"]
+          _unidade: string
+        }
+        Returns: undefined
       }
       enviar_cobranca: {
         Args: { _data: string; _financeiros: string[]; _obs: string }

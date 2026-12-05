@@ -15,12 +15,13 @@ import { OC_TIPO_LABEL, OC_STATUS_LABEL, OC_ETAPA_LABEL, occurrenceState, occurr
 import { unitLabel, type NFeItem } from "@/lib/xml-parser";
 import { toast } from "sonner";
 import { AlertTriangle, Paperclip, Plus } from "lucide-react";
+import { OccurrenceActions } from "@/components/OccurrenceActions";
 import type { Database } from "@/integrations/supabase/types";
 export { OC_TIPO_LABEL, OC_STATUS_LABEL } from "@/lib/occurrence-rules";
 type Occurrence = Database["public"]["Tables"]["ocorrencias"]["Row"];
 type Nota = { id: string; numero?: string; chave_nfe?: string | null; carga_entrada_id?: string | null; carga_id?: string | null; cliente?: string; cnpj_emissor?: string | null; fornecedor?: string };
 
-export function useOcorrencias() {
+export function useOcorrencias(includeExcluded = false) {
   const { canWrite, canReceive } = useAuth();
   const { data = [] } = useQuery({ queryKey: ["ocorrencias"], enabled: canWrite || canReceive, queryFn: async () => {
     const all: Occurrence[] = [];
@@ -34,9 +35,12 @@ export function useOcorrencias() {
   }});
   return useMemo(() => {
     const map = new Map<string, Occurrence[]>();
-    for (const o of data) map.set(o.nota_id, [...(map.get(o.nota_id) ?? []), o]);
+    for (const o of data) {
+      if (o.excluida_em && !includeExcluded) continue;
+      map.set(o.nota_id, [...(map.get(o.nota_id) ?? []), o]);
+    }
     return map;
-  }, [data]);
+  }, [data, includeExcluded]);
 }
 
 export function OcorrenciaGrupoBadge({ notas }: { notas: Nota[] }) {
@@ -47,14 +51,14 @@ export function OcorrenciaGrupoBadge({ notas }: { notas: Nota[] }) {
 }
 
 export function OcorrenciaBadge({ nota, showNumber = false, allowCreate = false, etapa = "recebimento", variant = "badge" }: { nota: Nota; showNumber?: boolean; allowCreate?: boolean; etapa?: string; variant?: "badge" | "number" }) {
-  const map = useOcorrencias();
+  const map = useOcorrencias(true);
   const { canWrite } = useAuth();
   const [open, setOpen] = useState(false);
   const [create, setCreate] = useState(false);
   const list = map.get(nota.id) ?? [];
   if (variant === "number") return <span title={list.length ? occurrenceState(list) : undefined}><NotaLink id={nota.id} numero={nota.numero} className={list.length ? "text-occurrence font-semibold hover:!text-occurrence" : ""} /></span>;
   if (!list.length && !(allowCreate && canWrite)) return null;
-  const pending = list.some(o => o.status !== "resolvida");
+  const pending = list.some(o => !o.excluida_em && o.status !== "resolvida");
   return <>
     <Button type="button" variant="outline" size="sm" onClick={e => { e.stopPropagation(); list.length ? setOpen(true) : setCreate(true); }}
       title={occurrenceState(list)} className={`h-auto min-h-6 py-0.5 px-1 text-[10px] ml-1 ${pending ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border bg-muted text-muted-foreground"}`}>
@@ -91,7 +95,8 @@ function OccurrenceItem({ o }: { o: Occurrence }) {
     if (error) toast.error(error.message); else window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   }
   return <section className="border-b pb-4 space-y-2">
-    <div className="flex flex-wrap items-center gap-2 text-sm"><b>{OC_TIPO_LABEL[o.tipo]}</b><span>{OC_ETAPA_LABEL[o.etapa]}</span><span className="ml-auto">{OC_STATUS_LABEL[o.status]}</span></div>
+    <div className="flex flex-wrap items-center gap-2 text-sm"><b>{OC_TIPO_LABEL[o.tipo]}</b><span>{OC_ETAPA_LABEL[o.etapa]}</span><span className="ml-auto">{o.excluida_em ? "Excluída" : OC_STATUS_LABEL[o.status]}</span><OccurrenceActions occurrence={o} /></div>
+    {o.excluida_em && <p className="text-xs text-muted-foreground">Excluída em {fmtDateTime(o.excluida_em)} · {o.exclusao_motivo}</p>}
     {o.quantidade != null && <p className="text-sm">{fmtNum(o.quantidade)} {o.unidade}</p>}
     <p className="text-sm whitespace-pre-wrap break-words">{o.descricao}</p>
     {o.item_numero && <p className="text-sm">{o.produto_codigo} · {o.produto_descricao} · {fmtNum(o.quantidade ?? 0)} {unitLabel(o.unidade || "")} (NF: {fmtNum(o.quantidade_item ?? 0)})</p>}
@@ -104,9 +109,11 @@ function OccurrenceItem({ o }: { o: Occurrence }) {
         <p className="text-muted-foreground">{fmtDateTime(event.created_at)} · {event.usuario_nome || event.usuario_id || "Registro anterior"} · {event.acao}</p>
         <p>{OC_STATUS_LABEL[String(state.status)]} {state.resolucao ? `· Solução: ${state.resolucao}` : ""}</p>
         {state.observacao_posterior ? <p className="whitespace-pre-wrap break-words">{String(state.observacao_posterior)}</p> : null}
+        {event.anterior && <p className="whitespace-pre-wrap break-words">Antes: {String((event.anterior as Record<string, unknown>)["produto_descricao"] || "Sem produto")} · {String((event.anterior as Record<string, unknown>)["quantidade"] ?? "—")} {String((event.anterior as Record<string, unknown>)["unidade"] || "")} · {String((event.anterior as Record<string, unknown>)["descricao"] || "")}</p>}
+        <p className="whitespace-pre-wrap break-words">{String(state["produto_descricao"] || "Sem produto")} · {String(state["quantidade"] ?? "—")} {String(state["unidade"] || "")} · {String(state["descricao"] || "")}</p>
       </div>; })}
     </div>
-    {canWrite && <div className="space-y-2">
+    {canWrite && !o.excluida_em && <div className="space-y-2">
       <Label>Status</Label><Select value={status} onValueChange={v => setStatus(v as Occurrence["status"])}><SelectTrigger aria-label="Status da ocorrência"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(OC_STATUS_LABEL).map(([k,v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>
       <Label htmlFor={`solution-${o.id}`}>Solução adotada</Label><Textarea id={`solution-${o.id}`} value={resolucao} onChange={e => setResolucao(e.target.value)} />
       <Label htmlFor={`note-${o.id}`}>Nova observação</Label><Textarea id={`note-${o.id}`} value={observacao} onChange={e => setObservacao(e.target.value)} />

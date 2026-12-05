@@ -161,3 +161,7 @@
 ## Baixa de notas — 05/12/2026
 - [x] Tornar motorista, veículo e canhoto opcionais na baixa do escritório; manter data, autoria, vínculos e bloqueios.
 - [x] Validar baixa sem anexos e sem recursos: 60 testes locais e teste transacional com leitura de entrega/financeiro/histórico e bloqueios de data, duplicidade e acesso; alterações reais desfeitas. Janela autenticada e envio sem campos conferidos com interceptação para não baixar uma nota real; gravação persistente pela tela não executada.
+
+## Ocorrências — edição de produtos
+- [x] Editar produto, quantidade, tipo e descrição; remover produto ou excluir ocorrência com justificativa e histórico preservado.
+- [x] Validar permissões, produto fiscal e leitura das alterações pela tela: 24 testes locais e teste transacional com troca/remoção/exclusão e rollback passaram; quantidade editada, lida após recarga e restaurada pela tela do escritório. Histórico de validação mantido; nenhuma ocorrência real excluída. Acesso temporário revogado; compilação OK; sem publicação.

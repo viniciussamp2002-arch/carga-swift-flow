@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.editar_produto_ocorrencia(uuid,text,numeric,text,public.ocorrencia_tipo,text,text,boolean) TO service_role;

@@ -456,6 +456,27 @@
       "when": 1796471712619,
       "tag": "0064_baixa_escritorio_campos_opcionais",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796490267025,
+      "tag": "0065_editar_produtos_ocorrencias_com_historico",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796490408737,
+      "tag": "0066_validacao_segura_edicao_ocorrencias",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796490484236,
+      "tag": "0067_preservar_descricao_opcional_ocorrencia",
+      "breakpoints": true
     }
   ]
 }

@@ -20,3 +20,9 @@ export function validateOccurrenceUpdate(status: string, resolucao: string) {
 export function validateAffectedQuantity(value: number) {
   if (!Number.isFinite(value) || value <= 0) throw new Error("Informe quantidade afetada positiva");
 }
+export function validateOccurrenceEdit(input: { item: string; quantidade: string; descricao: string; motivo: string; excluir: boolean }) {
+  if (!input.motivo.trim()) throw new Error("Informe o motivo da alteração");
+  if (input.excluir) return;
+  if (input.item) validateAffectedQuantity(Number(input.quantidade));
+  else if (input.quantidade !== "" && (!Number.isFinite(Number(input.quantidade)) || Number(input.quantidade) < 0)) throw new Error("Quantidade inválida");
+}
