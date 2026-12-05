@@ -159,5 +159,5 @@
 - [x] 45 testes locais e teste transacional real (agrupar/desagrupar/manual) passaram; consulta de carga real conferida como escritório nos dois modos, total R$22.909,30; nove grupos abertos da Itambé corrigidos com histórico. Sem publicação.
 
 ## Baixa de notas — 05/12/2026
-- [ ] Tornar motorista, veículo e canhoto opcionais na baixa do escritório; manter data, autoria, vínculos e bloqueios.
-- [ ] Validar baixa sem anexos e sem recursos, e rejeição para motorista.
+- [x] Tornar motorista, veículo e canhoto opcionais na baixa do escritório; manter data, autoria, vínculos e bloqueios.
+- [x] Validar baixa sem anexos e sem recursos: 60 testes locais e teste transacional com leitura de entrega/financeiro/histórico e bloqueios de data, duplicidade e acesso; alterações reais desfeitas. Janela autenticada e envio sem campos conferidos com interceptação para não baixar uma nota real; gravação persistente pela tela não executada.
