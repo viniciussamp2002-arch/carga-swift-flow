@@ -16,7 +16,7 @@ import { canOfficeDeliverNote } from "@/lib/load-lifecycle";
 import type { ProofReading } from "@/lib/proof-match";
 
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza" }).format(new Date());
-const FIELDS = "id,numero,serie,chave_nfe,chaves_agrupadas,numeros_agrupados,cliente,cidade,status,recebida,carga_id,cargas:carga_id(numero,status,situacao)";
+const FIELDS = "id,numero,serie,chave_nfe,chaves_agrupadas,numeros_agrupados,cliente,cnpj_destinatario,cidade,status,recebida,carga_id,cargas:carga_id(numero,status,situacao)";
 type Foto = { id: string; file: File; url: string; path: string | null; lendo: boolean; lidos: ProofReading[]; erro: string | null };
 const extOf = (f: File) => (f.name.includes(".") ? f.name.split(".").pop() ?? "jpg" : "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
 

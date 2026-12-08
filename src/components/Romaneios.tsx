@@ -255,6 +255,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
     </div>}
     {devOpen && <DevolucaoRomaneioDialog romaneio={romaneio} devs={devs} alias={alias} onClose={() => setDevOpen(false)} />}
     {editar && <RomaneioFormDialog romaneio={romaneio} onClose={() => setEditar(false)} />}
+    {baixaOpen && user && <BaixaAgrupadaDialog romaneio={romaneio} notaIds={notaIds} userId={user.id} alias={alias} onClose={() => setBaixaOpen(false)} />}
   </div>;
 }
 
