@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ENTRADA_STATUS_LABEL } from "@/lib/agenda";
 import { fmtBRL, fmtDate, fmtDateTime, fmtNum } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
+import { MeuDanfeButton } from "@/components/MeuDanfe";
 import { importGroupKey, manualGroupError } from "@/lib/nfe-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
@@ -325,7 +326,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const [removeId, setRemoveId] = useState<string | null>(null);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["carga-entrada", id] }); qc.invalidateQueries({ queryKey: ["cargas-entrada"] }); qc.invalidateQueries({ queryKey: ["notas"] }); };
 
-  async function importar(files: FileList) {
+  async function importar(files: FileList | File[]) {
     if (!canWrite || !podeAdicionar || importando) return;
     setImportando(true);
     try {
@@ -434,6 +435,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Agrupado</Button>
               <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "individual"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Individual</Button>
             </>}
+            {podeAdicionar && <MeuDanfeButton label="Importar por chave" onImport={async files => { importMode.current = "individual"; await importar(files); }} className="h-8" />}
             <CteImportButton className="h-8" />
             {!inativa && <Button size="sm" variant="outline" onClick={() => onEdit(data)}>Editar dados</Button>}
             <LoadLifecycleActions id={id} kind="entrada" state={data.situacao} onDone={refresh} />

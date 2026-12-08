@@ -23,6 +23,7 @@ import { AG_STATUS_LABEL } from "@/lib/agenda";
 import { StatusBadge } from "@/components/StatusBadge";
 import { NOTA_STATUS_LABEL, NOTA_STATUS_COLOR, fmtKg, fmtNum, fmtDate, fmtBRL } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
+import { MeuDanfeButton } from "@/components/MeuDanfe";
 import { occurrenceState } from "@/lib/occurrence-rules";
 import { importGroupKey } from "@/lib/nfe-rules";
 import { EM_PLANEJAMENTO_LABEL, isEmPlanejamento, sortNotasFluxo } from "@/lib/default-order";
@@ -327,7 +328,7 @@ function NotasPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  async function importXml(files: FileList, agrupado: boolean) {
+  async function importXml(files: FileList | File[], agrupado: boolean) {
     setImportando(true);
     try {
       const { ok, erros, nomes } = await lerXmls(files);
@@ -346,6 +347,7 @@ function NotasPage() {
       }
       setModoXml(agrupado ? "agrupada" : "individual");
       setResultadoXml({ importadas, erros });
+      if (importadas) toast.success(`${importadas} nota(s) importada(s)`); else if (erros.length) toast.error(erros[0]);
       qc.invalidateQueries({ queryKey: ["notas"] });
     } catch (e: any) { setResultadoXml({ importadas: 0, erros: [e?.message ?? "Falha ao ler os arquivos"] }); } finally { setImportando(false); }
   }
@@ -619,6 +621,7 @@ function NotasPage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                <MeuDanfeButton label="Importar por chave" onImport={files => importXml(files, false)} className="h-9" />
                 <Button onClick={() => setOpenManual(true)} variant="outline" size="sm" className="h-9"><Plus className="h-4 w-4 mr-1" />Manual</Button>
               </>
             )}

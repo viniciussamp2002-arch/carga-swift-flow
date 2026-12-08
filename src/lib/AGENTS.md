@@ -18,3 +18,5 @@
 - CT-e XML import (`cte-import.ts` + `CteImportButton`) only links notes found by NF-e access key through `vincular_documento_transporte`; a note's existing document is replaced only on explicit confirmation, and table CT-e columns read `useNoteDocs`.
 - Every printed table picks its columns through `usePrintColumns`/`PrintColumnsMenu` (`print-columns.ts`), remembered per table on the device; the choice changes only the report; each total prints under its own column (`totals` → `totalsRowHtml`), never in the header, and disappears with an unselected column.
 - Grouped romaneio delivery (`BaixaAgrupadaDialog`): `lerCanhotosAgrupados` lists every receipt in a photo, `assignGroupedProofs` pre-selects only unique matches, and each confirmed note goes through `baixa_direta_entrega` with its own full copy of the photo (`comprovantes.storage_path` is unique); reading never delivers by itself.
+
+- MeuDANFE uses an office-authenticated server function through the linked connector; downloads are read-only, paid searches explicit, and XML imports reuse `lerXmls` with normal per-note insertion.

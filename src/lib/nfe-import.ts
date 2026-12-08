@@ -30,3 +30,15 @@ export async function lerXmls(files: FileList | File[]): Promise<{ ok: ParsedNFe
   }
   return { ok, erros, nomes };
 }
+
+/** Mobile key imports use exactly the same XML validator and ordinary office insertion. */
+export async function importarXmlDeposito(files: File[], userId: string) {
+  const { ok, erros } = await lerXmls(files);
+  let imported = 0;
+  for (const note of ok) {
+    const r = await supabase.from("notas_fiscais").insert({ ...note, origem: "xml", status: "disponivel", recebida_em: new Date().toISOString(), recebida_por: userId, grupo_importacao: null });
+    if (r.error) erros.push(r.error.code === "23505" ? "NF já cadastrada; não foi duplicada" : r.error.message);
+    else imported++;
+  }
+  return { imported, errors: erros };
+}

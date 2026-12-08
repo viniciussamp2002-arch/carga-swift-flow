@@ -18,6 +18,9 @@ import { lerDocumentoEscritorio } from "@/lib/office-documents.functions";
 import { deliveryBlock, FULL_SYSTEM_FLAG, receiptFormError, resolveDeliveryNote, resolveOriginNote, resolveReceiptNotes, RECEIPT_STATUS, type OfficeCandidate, type OfficeReading } from "@/lib/office-mobile";
 import { parseMoneyBR } from "@/lib/finance-summary";
 import { fmtBRL, fmtDateTime } from "@/lib/format";
+import { AccessKeyInput } from "@/components/AccessKeyInput";
+import { MeuDanfeButton } from "@/components/MeuDanfe";
+import { importarXmlDeposito } from "@/lib/nfe-import";
 
 export const Route = createFileRoute("/_authenticated/portal-escritorio")({
   head: () => pageHead("Portal Mobile do Escritório", "Canhotos, devoluções e recibos de descarga enviados pelo celular."),
@@ -198,6 +201,12 @@ function OfficePortal() {
             <Button variant="outline" className="h-20 text-lg justify-start px-5 border-2" onClick={() => start("devolucao")}><Undo2 className="!size-7 mr-2" />Nota de Devolução ou Recusa</Button>
             <Button variant="outline" className="h-20 text-lg justify-start px-5 border-2" onClick={() => start("recibo")}><Receipt className="!size-7 mr-2" />Recibo de Descarga</Button>
           </div>
+          <MeuDanfeButton className="w-full h-14 text-base" label="NF-e · Código de barras / XML / PDF" onImport={async files => {
+            if (!user) return;
+            const result = await importarXmlDeposito(files, user.id);
+            if (!result.imported) throw new Error(result.errors[0] ?? "Nenhuma nota importada");
+            toast.success(`${result.imported} nota(s) importada(s) no depósito`); qc.invalidateQueries();
+          }} />
           {groups.length > 0 && <div className="rounded-md border border-warning/50 bg-warning/10 p-3 space-y-2">
             <h2 className="text-sm font-semibold flex items-center gap-1"><CloudOff className="h-4 w-4" />Aguardando envio ({groups.length})</h2>
             <p className="text-xs text-muted-foreground">Guardados neste celular. Nada foi registrado no sistema ainda.</p>
@@ -239,8 +248,8 @@ function NoteCard({ n, onClear }: { n: Note; onClear?: () => void }) {
 function NoteSearch({ onPick, exclude = [] }: { onPick: (n: Note) => void; exclude?: string[] }) {
   const supplierName = useSupplierNames();
   const [q, setQ] = useState(""); const [rows, setRows] = useState<Note[] | null>(null); const [busy, setBusy] = useState(false);
-  async function run() {
-    const term = q.trim().replace(/[,()%*\\]/g, " ").trim(); if (term.length < 2) { toast.error("Digite ao menos 2 caracteres"); return; }
+  async function run(scanned?: string) {
+    const term = (scanned ?? q).trim().replace(/[,()%*\\]/g, " ").trim(); if (term.length < 2) { toast.error("Digite ao menos 2 caracteres"); return; }
     setBusy(true);
     const digits = term.replace(/\D/g, "");
     let query = supabase.from("notas_fiscais").select(NOTE_FIELDS).limit(25);
@@ -248,11 +257,12 @@ function NoteSearch({ onPick, exclude = [] }: { onPick: (n: Note) => void; exclu
     const r = await query.order("numero");
     setBusy(false);
     if (r.error) { toast.error("Não foi possível pesquisar"); return; }
-    setRows((r.data as unknown as Note[]).filter((n) => !exclude.includes(n.id)));
+    const found = (r.data as unknown as Note[]).filter((n) => !exclude.includes(n.id));
+    if (scanned && found.length === 1 && found[0]) { onPick(found[0]); setRows(null); } else setRows(found);
   }
   return <div className="space-y-2">
     <Label htmlFor="office-note-search">Pesquisar nota (número, fornecedor ou chave de acesso)</Label>
-    <div className="flex gap-2"><Input id="office-note-search" className="h-12 text-base" inputMode="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} /><Button className="h-12 w-12" size="icon" onClick={run} disabled={busy} aria-label="Pesquisar">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}</Button></div>
+    <div className="flex gap-2"><div className="flex-1 min-w-0"><AccessKeyInput id="office-note-search" placeholder="Número, fornecedor ou chave" value={q} onChange={setQ} onRead={key => void run(key)} onEnter={() => void run()} /></div><Button className="h-12 w-12" size="icon" onClick={() => void run()} disabled={busy} aria-label="Pesquisar">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}</Button></div>
     {rows && <ul className="divide-y rounded-md border bg-card max-h-72 overflow-auto">
       {rows.map((n) => <li key={n.id}><button type="button" className="w-full text-left p-3 text-sm hover:bg-muted" onClick={() => { onPick(n); setRows(null); setQ(""); }}><div className="font-semibold">NF {n.numero}{n.status === "entregue" ? " · já entregue" : ""}</div><div className="text-xs text-muted-foreground">{supplierName(n.fornecedor, n.cnpj_emissor)} · {n.cliente} · {n.cidade}</div></button></li>)}
       {!rows.length && <li className="p-3 text-sm text-muted-foreground">Nenhuma nota encontrada.</li>}

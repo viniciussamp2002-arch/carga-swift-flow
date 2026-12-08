@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { MeuDanfeButton } from "@/components/MeuDanfe";
 import { Input } from "@/components/ui/input";
 import { CanhotoButtons } from "@/components/Canhoto";
 import { TransportDocument } from "@/components/TransportDocument";
@@ -125,14 +126,15 @@ function NotaResumo({ id }: { id: string }) {
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhuma ocorrência.</p>}
     </Sec>
     <Sec title="Documentos">
-      {(extra?.docs ?? []).length ? <ul className="space-y-1 text-sm">{extra!.docs.map((d: any) => <li key={d.id} className="flex flex-wrap items-center gap-2">
+      {n.chave_nfe && <div className="mb-2"><MeuDanfeButton initialKey={n.chave_nfe} label="DANFE · PDF / XML" /></div>}
+      {(extra?.docs ?? []).length ? <ul className="space-y-1 text-sm">{extra?.docs.map((d: any) => <li key={d.id} className="flex flex-wrap items-center gap-2">
         <span>{d.tipo_documento} · {d.status} · {fmtDateTime(d.capturado_em)}</span><CanhotoButtons canhoto={d} numero={n.numero} />
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum canhoto ou comprovante.</p>}
     </Sec>
     <TransportDocument nota={n} editable={canWrite || canFinance} />
     <InformacoesFrete notaId={n.id} grupoImportacao={n.grupo_importacao} />
     <Sec title="Histórico">
-      {(extra?.hist ?? []).length ? <ul className="space-y-1 text-xs">{extra!.hist.map((h: any) => <li key={h.id}><span className="text-muted-foreground">{fmtDateTime(h.created_at)}</span> — {h.descricao}</li>)}</ul> : <p className="text-sm text-muted-foreground">Sem movimentações registradas.</p>}
+      {(extra?.hist ?? []).length ? <ul className="space-y-1 text-xs">{extra?.hist.map((h: any) => <li key={h.id}><span className="text-muted-foreground">{fmtDateTime(h.created_at)}</span> — {h.descricao}</li>)}</ul> : <p className="text-sm text-muted-foreground">Sem movimentações registradas.</p>}
     </Sec>
   </div>;
 }
