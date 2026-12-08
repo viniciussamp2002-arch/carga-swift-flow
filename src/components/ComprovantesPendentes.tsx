@@ -21,7 +21,7 @@ export function ComprovantesPendentes() {
     queryFn: async () => {
       const result = await supabase.from("comprovantes").select("*, motoristas:motorista_id(nome), notas_fiscais:nota_id(numero,cliente), cargas:carga_id(numero)").in("status", PENDING_PROOF_STATUSES).order("capturado_em");
       if (result.error) throw result.error;
-      return (result.data ?? []).filter(c => isAwaitingProofReview(c) && !(c.triagem === "analisado" && c.tipo_documento !== "canhoto"));
+      return (result.data ?? []).filter(c => c.origem_envio !== "escritorio" && isAwaitingProofReview(c) && !(c.triagem === "analisado" && c.tipo_documento !== "canhoto"));
     },
     refetchInterval: 30000,
   });

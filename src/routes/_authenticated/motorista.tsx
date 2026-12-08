@@ -58,7 +58,7 @@ function DriverPage() {
 
   const refreshQueue = useCallback(async () => {
     if (!user) return;
-    const items = await queueList(user.id);
+    const items = (await queueList(user.id)).filter((i) => !i.kind);
     setQueue((old) => { old.forEach((o) => URL.revokeObjectURL(o.url)); return items.map((i) => ({ ...i, url: URL.createObjectURL(i.blob) })); });
   }, [user]);
 
@@ -66,7 +66,7 @@ function DriverPage() {
     if (!user || !me || busy.current || !navigator.onLine) return;
     busy.current = true; setSyncing(true);
     try {
-      for (const item of await queueList(user.id)) {
+      for (const item of (await queueList(user.id)).filter((i) => !i.kind)) {
         const path = `${user.id}/${item.id}.jpg`;
         const up = await supabase.storage.from("comprovantes").upload(path, item.blob, { contentType: item.blob.type || "image/jpeg", upsert: false });
         if (up.error && !/exists|duplicate/i.test(up.error.message)) { await queueAdd({ ...item, tries: item.tries + 1, lastError: up.error.message }); continue; }

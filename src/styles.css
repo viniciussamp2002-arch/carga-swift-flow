@@ -173,18 +173,28 @@
   text-transform: uppercase;
   font-size: 11px;
   letter-spacing: 0.04em;
-  padding: 10px 12px;
+  padding: 7px 10px;
+  white-space: nowrap;
   background: var(--color-muted);
   border-bottom: 1px solid var(--color-border);
   position: sticky; top: 0; z-index: 1;
 }
 .table-erp tbody td {
-  padding: 12px 12px;
+  padding: 6px 10px;
+  height: 34px;
   border-bottom: 1px solid var(--color-border);
   white-space: nowrap;
   font-weight: 500;
 }
 .table-erp tbody tr:nth-child(even) { background: var(--color-muted); }
+/* Shared totals row: bold, under its own columns, same look on every screen. */
+.table-erp tfoot td { padding: 7px 10px; font-weight: 700; white-space: nowrap; background: var(--color-muted); border-top: 2px solid var(--color-border); }
+/* Row actions stay compact on computers; phone portals keep their large buttons (they do not use this table). */
+@media (min-width: 768px) {
+  .table-erp tbody td button[class*="h-9"], .table-erp tbody td button[class*="h-8"], .table-erp tbody td a[class*="h-9"], .table-erp tbody td a[class*="h-8"] { height: 26px; min-height: 26px; font-size: 12px; }
+  .table-erp tbody td button[class*="w-9"] { width: 26px; }
+  .table-erp tbody td input[class*="h-9"], .table-erp tbody td input[class*="h-10"], .table-erp tbody td select[class*="h-10"] { height: 26px; font-size: 12.5px; }
+}
 .table-erp tbody tr:hover { background: var(--color-accent); }
 .client-row-cinza { background: var(--client-row-cinza); }
 .client-row-laranja { background: var(--client-row-laranja); }

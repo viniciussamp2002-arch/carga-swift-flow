@@ -668,6 +668,8 @@ export type Database = {
           nota_envio_id: string | null
           nota_id: string | null
           observacoes_documento: string
+          origem_envio: string
+          paginas_extras: string[]
           reconhecimento: NonNullable<Json>
           revisado_em: string | null
           revisado_por: string | null
@@ -692,6 +694,8 @@ export type Database = {
           nota_envio_id?: string | null
           nota_id?: string | null
           observacoes_documento?: string
+          origem_envio?: string
+          paginas_extras?: string[]
           reconhecimento?: NonNullable<Json>
           revisado_em?: string | null
           revisado_por?: string | null
@@ -715,6 +719,8 @@ export type Database = {
           nota_envio_id?: string | null
           nota_id?: string | null
           observacoes_documento?: string
+          origem_envio?: string
+          paginas_extras?: string[]
           reconhecimento?: NonNullable<Json>
           revisado_em?: string | null
           revisado_por?: string | null
@@ -2489,6 +2495,37 @@ export type Database = {
         }
         Relationships: []
       }
+      recibo_descarga_cliente_notas: {
+        Row: {
+          nota_id: string
+          recibo_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          nota_id: string
+          recibo_id: string
+        }
+        Update: {
+          nota_id?: string
+          recibo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recibo_descarga_cliente_notas_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recibo_descarga_cliente_notas_recibo_id_fkey"
+            columns: ["recibo_id"]
+            isOneToOne: false
+            referencedRelation: "recibos_descarga_cliente"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recibo_recebimento_eventos: {
         Row: {
           created_at: string
@@ -2524,6 +2561,67 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      recibos_descarga_cliente: {
+        Row: {
+          cancelado: boolean
+          cancelado_motivo: string | null
+          cliente: string
+          cobrado_em: string | null
+          comprovante_path: string | null
+          created_at: string
+          created_by: string
+          created_by_nome: string
+          data_descarga: string
+          id: string
+          leitura: NonNullable<Json>
+          numero: number
+          observacao: string
+          recebido_em: string | null
+          situacao: string
+          updated_at: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          cancelado?: boolean
+          cancelado_motivo?: string | null
+          cliente?: string
+          cobrado_em?: string | null
+          comprovante_path?: string | null
+          created_at?: string
+          created_by: string
+          created_by_nome?: string
+          data_descarga: string
+          id?: string
+          leitura?: NonNullable<Json>
+          numero?: never
+          observacao?: string
+          recebido_em?: string | null
+          situacao?: string
+          updated_at?: string
+          valor: number
+        }
+        Update: {
+          cancelado?: boolean
+          cancelado_motivo?: string | null
+          cliente?: string
+          cobrado_em?: string | null
+          comprovante_path?: string | null
+          created_at?: string
+          created_by?: string
+          created_by_nome?: string
+          data_descarga?: string
+          id?: string
+          leitura?: NonNullable<Json>
+          numero?: never
+          observacao?: string
+          recebido_em?: string | null
+          situacao?: string
+          updated_at?: string
+          valor?: number
+        }
+        Relationships: []
       }
       relatorio_ocorrencia_vinculos: {
         Row: {
@@ -2841,6 +2939,15 @@ export type Database = {
         Args: { _data_entrega: string; _id: string; _nota: string }
         Returns: string
       }
+      atualizar_recibo_descarga_cliente: {
+        Args: {
+          _data?: string
+          _id: string
+          _motivo?: string
+          _situacao: string
+        }
+        Returns: undefined
+      }
       baixa_direta_entrega: {
         Args: {
           _data: string
@@ -3017,6 +3124,17 @@ export type Database = {
         Args: { _chave: string; _itens: Json; _nota: string }
         Returns: undefined
       }
+      registrar_documento_escritorio: {
+        Args: {
+          _id: string
+          _leitura?: Json
+          _nota?: string
+          _obs?: string
+          _paths: string[]
+          _tipo: string
+        }
+        Returns: string
+      }
       registrar_pagamento_cobranca: {
         Args: {
           _cobranca: string
@@ -3030,6 +3148,10 @@ export type Database = {
       registrar_peso_devolucao: {
         Args: { _devolucao: string; _origem: string; _peso: number }
         Returns: Json
+      }
+      registrar_recibo_descarga_cliente: {
+        Args: { _dados: Json; _id: string }
+        Returns: string
       }
       rejeitar_comprovante: {
         Args: { _id: string; _motivo: string }

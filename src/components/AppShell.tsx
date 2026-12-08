@@ -1,7 +1,7 @@
 import { Rows3, Rows4, Sun, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck, MapPinned } from "lucide-react";
+import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck, MapPinned, Receipt, Smartphone } from "lucide-react";
 import { AgendaBell } from "./AgendaBell";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { to: "/dashboard", label: "Início", icon: Home, group: "Operacional" },
     ...MODULES.map((m: any) => ({ ...m, group: "Operacional" })),
     { to: "/relatorios-recebimento", label: "Relatórios de Recebimento", icon: FileCheck, group: "Operacional" },
+    { to: "/recibos-descarga", label: "Recibos de Descarga", icon: Receipt, group: "Operacional" },
+    { to: "/portal-escritorio", label: "Portal Mobile do Escritório", icon: Smartphone, group: "Operacional" },
     { to: "/motorista", label: "Portal do Motorista", icon: Camera, group: "Operacional" },
     { to: "/notas-entregues", label: "Notas Entregues", icon: FileCheck, group: "Devoluções & Histórico" },
     { to: "/notas-devolucao", label: "Notas de Devolução", icon: FileCheck, group: "Devoluções & Histórico" },

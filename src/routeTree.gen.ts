@@ -33,6 +33,8 @@ import { Route as AuthenticatedNotasDevolucaoRouteImport } from './routes/_authe
 import { Route as AuthenticatedNotasEntreguesRouteImport } from './routes/_authenticated/notas-entregues'
 import { Route as AuthenticatedOcorrenciasRouteImport } from './routes/_authenticated/ocorrencias'
 import { Route as AuthenticatedPedidosRancheiroRouteImport } from './routes/_authenticated/pedidos-rancheiro'
+import { Route as AuthenticatedPortalEscritorioRouteImport } from './routes/_authenticated/portal-escritorio'
+import { Route as AuthenticatedRecibosDescargaRouteImport } from './routes/_authenticated/recibos-descarga'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedRelatoriosRecebimentoRouteImport } from './routes/_authenticated/relatorios-recebimento'
 import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
@@ -168,6 +170,18 @@ const AuthenticatedPedidosRancheiroRoute =
     path: '/pedidos-rancheiro',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPortalEscritorioRoute =
+  AuthenticatedPortalEscritorioRouteImport.update({
+    id: '/portal-escritorio',
+    path: '/portal-escritorio',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRecibosDescargaRoute =
+  AuthenticatedRecibosDescargaRouteImport.update({
+    id: '/recibos-descarga',
+    path: '/recibos-descarga',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRelatoriosRoute = AuthenticatedRelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
@@ -219,6 +233,8 @@ export interface FileRoutesByFullPath {
   '/notas-entregues': typeof AuthenticatedNotasEntreguesRoute
   '/ocorrencias': typeof AuthenticatedOcorrenciasRoute
   '/pedidos-rancheiro': typeof AuthenticatedPedidosRancheiroRoute
+  '/portal-escritorio': typeof AuthenticatedPortalEscritorioRoute
+  '/recibos-descarga': typeof AuthenticatedRecibosDescargaRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/relatorios-recebimento': typeof AuthenticatedRelatoriosRecebimentoRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
@@ -249,6 +265,8 @@ export interface FileRoutesByTo {
   '/notas-entregues': typeof AuthenticatedNotasEntreguesRoute
   '/ocorrencias': typeof AuthenticatedOcorrenciasRoute
   '/pedidos-rancheiro': typeof AuthenticatedPedidosRancheiroRoute
+  '/portal-escritorio': typeof AuthenticatedPortalEscritorioRoute
+  '/recibos-descarga': typeof AuthenticatedRecibosDescargaRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/relatorios-recebimento': typeof AuthenticatedRelatoriosRecebimentoRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
@@ -281,6 +299,8 @@ export interface FileRoutesById {
   '/_authenticated/notas-entregues': typeof AuthenticatedNotasEntreguesRoute
   '/_authenticated/ocorrencias': typeof AuthenticatedOcorrenciasRoute
   '/_authenticated/pedidos-rancheiro': typeof AuthenticatedPedidosRancheiroRoute
+  '/_authenticated/portal-escritorio': typeof AuthenticatedPortalEscritorioRoute
+  '/_authenticated/recibos-descarga': typeof AuthenticatedRecibosDescargaRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/relatorios-recebimento': typeof AuthenticatedRelatoriosRecebimentoRoute
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
@@ -313,6 +333,8 @@ export interface FileRouteTypes {
     | '/notas-entregues'
     | '/ocorrencias'
     | '/pedidos-rancheiro'
+    | '/portal-escritorio'
+    | '/recibos-descarga'
     | '/relatorios'
     | '/relatorios-recebimento'
     | '/usuarios'
@@ -343,6 +365,8 @@ export interface FileRouteTypes {
     | '/notas-entregues'
     | '/ocorrencias'
     | '/pedidos-rancheiro'
+    | '/portal-escritorio'
+    | '/recibos-descarga'
     | '/relatorios'
     | '/relatorios-recebimento'
     | '/usuarios'
@@ -374,6 +398,8 @@ export interface FileRouteTypes {
     | '/_authenticated/notas-entregues'
     | '/_authenticated/ocorrencias'
     | '/_authenticated/pedidos-rancheiro'
+    | '/_authenticated/portal-escritorio'
+    | '/_authenticated/recibos-descarga'
     | '/_authenticated/relatorios'
     | '/_authenticated/relatorios-recebimento'
     | '/_authenticated/usuarios'
@@ -558,6 +584,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPedidosRancheiroRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/portal-escritorio': {
+      id: '/_authenticated/portal-escritorio'
+      path: '/portal-escritorio'
+      fullPath: '/portal-escritorio'
+      preLoaderRoute: typeof AuthenticatedPortalEscritorioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/recibos-descarga': {
+      id: '/_authenticated/recibos-descarga'
+      path: '/recibos-descarga'
+      fullPath: '/recibos-descarga'
+      preLoaderRoute: typeof AuthenticatedRecibosDescargaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/relatorios': {
       id: '/_authenticated/relatorios'
       path: '/relatorios'
@@ -628,6 +668,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedNotasEntreguesRoute: typeof AuthenticatedNotasEntreguesRoute
   AuthenticatedOcorrenciasRoute: typeof AuthenticatedOcorrenciasRoute
   AuthenticatedPedidosRancheiroRoute: typeof AuthenticatedPedidosRancheiroRoute
+  AuthenticatedPortalEscritorioRoute: typeof AuthenticatedPortalEscritorioRoute
+  AuthenticatedRecibosDescargaRoute: typeof AuthenticatedRecibosDescargaRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedRelatoriosRecebimentoRoute: typeof AuthenticatedRelatoriosRecebimentoRoute
   AuthenticatedUsuariosRoute: typeof AuthenticatedUsuariosRoute
@@ -656,6 +698,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedNotasEntreguesRoute: AuthenticatedNotasEntreguesRoute,
   AuthenticatedOcorrenciasRoute: AuthenticatedOcorrenciasRoute,
   AuthenticatedPedidosRancheiroRoute: AuthenticatedPedidosRancheiroRoute,
+  AuthenticatedPortalEscritorioRoute: AuthenticatedPortalEscritorioRoute,
+  AuthenticatedRecibosDescargaRoute: AuthenticatedRecibosDescargaRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedRelatoriosRecebimentoRoute:
     AuthenticatedRelatoriosRecebimentoRoute,

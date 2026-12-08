@@ -8,6 +8,7 @@ export async function tabularPdf(
   rows: string[][],
   summary: string,
   landscape = true,
+  totals?: string[],
 ) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ format: "a4", orientation: landscape ? "landscape" : "portrait" });
@@ -56,6 +57,7 @@ export async function tabularPdf(
   }
   header();
   for (const r of rows) row(r);
+  if (totals) row(totals, true);
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p);

@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FreightParameters } from "@/components/FreightParameters";
+import { FinanceDashboard } from "@/components/FinanceDashboard";
 import { EditableFreight } from "@/components/ManualFreight";
 import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
@@ -39,7 +40,7 @@ function useFinanceData(enabled: boolean) {
     queryFn: async () => {
       const fin: any[] = [];
       for (let from = 0; ; from += 1000) {
-        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome), calculos_frete(total,memoria)").range(from, from + 999);
+        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome), calculos_frete(total,memoria)").range(from, from + 999);
         if (r.error) throw r.error; fin.push(...r.data); if (r.data.length < 1000) break;
       }
       const [c, i, p, docs] = await Promise.all([
@@ -60,6 +61,7 @@ function Finance() {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [supplier, setSupplier] = useState<string | null>(null);
   const [reports, setReports] = useState(false);
+  const [view, setView] = useState<"fornecedores" | "dashboard">("fornecedores");
   const { data, error, isPending } = useFinanceData(canFinance);
   const rows: (FinRow & { raw: any })[] = useMemo(() => (data?.fin ?? []).map((f) => ({ raw: f, id: f.id, fornecedor_id: f.fornecedor_id, previsao: f.previsao, valor_frete: Number(f.valor_frete), calculado: f.calculos_frete?.total != null, entregue: f.notas_fiscais?.status === "entregue", fornecedor_nome: f.fornecedores?.nome ?? f.notas_fiscais?.fornecedor ?? "Sem fornecedor", data_entrega: f.data_entrega })), [data]);
   if (!canFinance) return <p>Acesso ao financeiro não autorizado.</p>;
@@ -69,10 +71,17 @@ function Finance() {
   const cards = supplierFinanceCards(rows, data.items, data.cobrancas, data.pagamentos, from, to);
   if (reports) return <Reports rows={rows} data={data} back={() => setReports(false)} />;
   if (supplier) { const card = cards.find((c) => c.key === supplier); return <SupplierArea supplierKeyValue={supplier} nome={supplierName(card?.nome ?? "Fornecedor", null, card?.key)} rows={rows} data={data} back={() => setSupplier(null)} />; }
+  const tabs = <div className="flex gap-1 border-b mb-3" role="tablist">{([["fornecedores", "Fornecedores"], ["dashboard", "Dashboard Financeiro"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`px-3 py-1.5 text-sm -mb-px border-b-2 ${view === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div>;
+  if (view === "dashboard") return <div>
+    <PageHeader title="Financeiro" subtitle="Visão gerencial consolidada — mesmos registros das cobranças por fornecedor" />
+    {tabs}
+    <FinanceDashboard rows={rows} data={data} onSupplier={(k) => setSupplier(k)} />
+  </div>;
   return <div>
     <PageHeader title="Financeiro" subtitle="Entrega confirmada → Pendentes de envio → Enviadas para cobrança → Pagas"
       actions={<><div className="flex items-center gap-1"><Label className="text-xs">Pagamentos do mês</Label><Input aria-label="Mês dos pagamentos" type="month" className="h-9 w-40" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
         <Button variant="outline" onClick={() => setReports(true)}>Relatórios</Button></>} />
+    {tabs}
     <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {cards.map((c) => <button key={c.key} type="button" onClick={() => setSupplier(c.key)} className="text-left bg-card border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow flex flex-col gap-2">
         <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{supplierName(c.nome, null, c.key)}</div>
