@@ -214,4 +214,7 @@
 .dense-tables .table-erp tbody td [data-slot="button"] { height: 20px; min-height: 20px; padding-top: 0; padding-bottom: 0; font-size: 11.5px; }
 .dense-tables .table-erp tbody td input { height: 20px; font-size: 12px; padding-top: 0; padding-bottom: 0; }
 .dense-tables .table-erp tbody td svg { width: 14px; height: 14px; }
+.dense-tables .table-erp tbody td .load-delivery-progress-ring { width: 20px; height: 20px; }
+.dense-tables .table-erp tbody td .load-delivery-progress-ring svg { width: 100%; height: 100%; }
+.dense-tables .table-erp tbody td .load-delivery-progress-ring span { font-size: 7px; }
 .dense-tables .table-erp tbody td [data-slot="badge"] { padding-top: 0; padding-bottom: 0; font-size: 11px; }

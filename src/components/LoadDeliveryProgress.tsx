@@ -11,9 +11,9 @@ export function LoadDeliveryProgress({ notes }: { notes: DeliveryProgressNote[] 
     : `${progress.delivered} de ${progress.total} notas entregues (${progress.percent}%)`;
 
   return (
-    <div className="inline-flex items-center gap-2" role="img" aria-label={label} title={label}>
-      <div className={`relative h-10 w-10 shrink-0 ${progress.complete ? "text-success" : "text-primary"}`}>
-        <svg viewBox="0 0 40 40" className="h-10 w-10 -rotate-90" aria-hidden="true">
+    <div className="inline-flex items-center gap-2 align-middle" role="img" aria-label={label} title={label}>
+      <div className={`load-delivery-progress-ring relative h-7 w-7 shrink-0 ${progress.complete ? "text-success" : "text-primary"}`}>
+        <svg viewBox="0 0 40 40" className="h-full w-full -rotate-90" aria-hidden="true">
           <circle cx="20" cy="20" r={RADIUS} fill="none" stroke="currentColor" strokeWidth="4" className="text-muted" opacity="0.35" />
           <circle
             cx="20"
@@ -27,13 +27,13 @@ export function LoadDeliveryProgress({ notes }: { notes: DeliveryProgressNote[] 
             strokeDashoffset={CIRCUMFERENCE * (1 - progress.percent / 100)}
           />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold tabular-nums text-foreground">
+        <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold tabular-nums text-foreground">
           {progress.percent}%
         </span>
       </div>
-      <div className="text-xs leading-tight whitespace-nowrap">
-        <div className="font-semibold tabular-nums">{progress.delivered}/{progress.total}</div>
-        <div className="text-muted-foreground">entregues</div>
+      <div className="flex items-center gap-1 text-xs leading-tight whitespace-nowrap">
+        <span className="font-semibold tabular-nums">{progress.delivered}/{progress.total}</span>
+        <span className="text-muted-foreground">entregas</span>
       </div>
     </div>
   );
