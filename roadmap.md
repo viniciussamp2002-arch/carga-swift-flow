@@ -165,3 +165,12 @@
 ## Ocorrências — edição de produtos
 - [x] Editar produto, quantidade, tipo e descrição; remover produto ou excluir ocorrência com justificativa e histórico preservado.
 - [x] Validar permissões, produto fiscal e leitura das alterações pela tela: 24 testes locais e teste transacional com troca/remoção/exclusão e rollback passaram; quantidade editada, lida após recarga e restaurada pela tela do escritório. Histórico de validação mantido; nenhuma ocorrência real excluída. Acesso temporário revogado; compilação OK; sem publicação.
+
+## Atualização 07/12/2026 — Portal mobile, Dashboard financeiro, otimização visual
+- [x] 29 Portal Mobile do Escritório: canhoto com baixa, devolução/recusa pendente de tratamento, recibo de descarga, histórico e fila sem conexão.
+- [x] Recibos de Descarga no Cliente (a "Alteração 22" não existia no projeto): base criada, tela de consulta e situação da cobrança.
+- [x] 30 Dashboard Financeiro: indicadores, filtros, resumo por fornecedor, gráficos, pendências, resultado por carga, PDF/Excel.
+- [x] 27 Visual: tabelas, totais, cabeçalhos e botões de linha padronizados no estilo compartilhado; ações de estoque de devolução em menu.
+- [ ] Validação externa: câmera real em Android/iPhone e leitura automática de documentos reais — depende de aparelho e documentos.
+- [ ] Cadastro de recibo de descarga pelo computador e prazo de pagamento por fornecedor (para marcar cobranças vencidas) — aguardam definição do usuário.
+- [ ] Revisão visual tela a tela (menus "Ações" nas demais tabelas) — feito só o padrão compartilhado; telas individuais não foram redesenhadas.
