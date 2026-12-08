@@ -27,7 +27,7 @@ import { canEditRomaneio, finalizationIssues, returnIsPending, romaneioFinance, 
 import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
 import { esc, openReport, totalRowHtml } from "@/lib/print-report";
-import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 
 const ROMANEIO_PRINT_COLUMNS = [{ key: "nf", label: "Nota fiscal", w: 14 }, { key: "cliente", label: "Cliente", w: 40 }, { key: "cidade", label: "Cidade", w: 24 }, { key: "peso", label: "Peso (kg)", w: 12, right: true }, { key: "volumes", label: "Volumes", w: 10, right: true }];
 import { NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtKg, fmtNum } from "@/lib/format";
@@ -110,6 +110,7 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
   const toggle = (set: Set<string>, id: string) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); return s; };
 
   const printCols = usePrintColumns("romaneios", ROMANEIO_PRINT_COLUMNS);
+  const askPrint = (list: any[]) => printCols.ask(() => imprimir(list));
   function imprimir(list: any[]) {
     const cols = ROMANEIO_PRINT_COLUMNS.filter((c) => printCols.selected.includes(c.key));
     const total = cols.reduce((a, c) => a + c.w, 0);
@@ -131,8 +132,8 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
       <div><Label className="text-[10px] block">Até</Label><Input type="date" className="h-8 w-36" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
       <select aria-label="Situação" className="h-8 rounded-md border bg-background px-2 text-sm" value={sit} onChange={(e) => setSit(e.target.value)}><option value="">Todas as situações</option>{situacoes.map((s) => <option key={s}>{s}</option>)}</select>
       {(busca || de || ate || sit) && <Button size="sm" variant="ghost" className="h-8" onClick={() => { setBusca(""); setDe(""); setAte(""); setSit(""); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}
-      <span className="ml-auto"><PrintColumnsMenu cols={printCols} className="h-8" /></span>
-      <Button size="sm" variant="outline" className="h-8" disabled={!rows.length} onClick={() => imprimir(sel.size ? rows.filter((l: any) => sel.has(l.id)) : rows.filter((l: any) => l.notas.length))}><Printer className="h-4 w-4 mr-1" />Imprimir relação{sel.size ? ` (${sel.size})` : ""}</Button>
+      <PrintColumnsDialog cols={printCols} />
+      <Button size="sm" variant="outline" className="h-8 ml-auto" disabled={!rows.length} onClick={() => askPrint(sel.size ? rows.filter((l: any) => sel.has(l.id)) : rows.filter((l: any) => l.notas.length))}><Printer className="h-4 w-4 mr-1" />Imprimir relação{sel.size ? ` (${sel.size})` : ""}</Button>
     </div>
     {sel.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
       <b>{sel.size} romaneio(s)</b><span>{selNotas.length} nota(s)</span><span>Peso <b>{fmtKg(sum(selNotas, "peso"))}</b></span><span>Volumes <b>{fmtNum(sum(selNotas, "volumes"))}</b></span>
@@ -163,7 +164,7 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
                 <td onClick={(e) => e.stopPropagation()}>{cargas.length ? <span className="inline-flex flex-wrap gap-1">{cargas.map(([id, num]) => <CargaLink key={id} id={id} numero={num} />)}</span> : "—"}</td>
                 <td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>{l.status === "preparacao" && canWrite && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPrep(l)}>Continuar preparação</Button>}</td>
               </tr>
-              {isOpen && <tr><td colSpan={14} className="!p-0"><RomaneioDetail romaneio={l} data={data!} prog={prog} alias={alias} onPrint={() => imprimir([l])} /></td></tr>}
+              {isOpen && <tr><td colSpan={14} className="!p-0"><RomaneioDetail romaneio={l} data={data!} prog={prog} alias={alias} onPrint={() => askPrint([l])} /></td></tr>}
             </Fragment>; })}
           {!rows.length && <tr><td colSpan={14} className="text-center text-muted-foreground py-8">{isPending ? "Carregando…" : finalizados ? "Nenhum romaneio finalizado." : "Nenhum romaneio. Use Novo romaneio, ou organize as notas faturadas na aba Faturamento."}</td></tr>}
         </tbody>

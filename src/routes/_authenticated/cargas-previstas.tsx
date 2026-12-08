@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ENTRADA_STATUS_LABEL } from "@/lib/agenda";
 import { fmtBRL, fmtDate, fmtDateTime, fmtNum } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
-import { MeuDanfeButton } from "@/components/MeuDanfe";
+import { MeuDanfeDialog } from "@/components/MeuDanfe";
 import { importGroupKey, manualGroupError } from "@/lib/nfe-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
@@ -47,8 +47,8 @@ import { picklistPdf } from "@/lib/picklist-pdf";
 import { downloadBlob } from "@/lib/occurrence-pdf";
 import { ClipboardList, Layers } from "lucide-react";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
-import { CteImportButton, useNoteDocs } from "@/components/CteImport";
-import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { CteImportButton, useCteImport, useNoteDocs } from "@/components/CteImport";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 import { docLabel } from "@/lib/cte-import";
 import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData } from "@/lib/inbound-print-columns";
 
@@ -95,7 +95,6 @@ function CargasEntradaPage() {
   const [printing, setPrinting] = useState(false);
   const [freteOpen, setFreteOpen] = useState(false);
   const printCols = usePrintColumns("cargas-entrada", INBOUND_PRINT_COLUMNS, DEFAULT_INBOUND_PRINT_COLUMNS);
-  const printColumns = printCols.selected;
   const alias = useClientAliases();
   const supplierName = useSupplierNames();
   const [visao, setVisao] = useState<"fornecedor" | "todas">("fornecedor");
@@ -117,6 +116,7 @@ function CargasEntradaPage() {
   const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(base, cf, get, k)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
   async function imprimirCargas() {
     const list = rows.filter((c: any) => sel.has(c.id));
+    const printColumns = printCols.selected;
     if (!list.length || !printColumns.length) return;
     setPrinting(true);
     try {
@@ -171,9 +171,9 @@ function CargasEntradaPage() {
           </Select>
           {hasActiveFilters(cf) || sort ? <Button size="sm" variant="ghost" className="h-9" onClick={() => { setCf({}); setSort(null); }}>Limpar filtros</Button> : null}
           <CteImportButton />
-          <PrintColumnsMenu cols={printCols} disabled={printing} />
+          <PrintColumnsDialog cols={printCols} />
           {canFinance && <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id))} onClick={() => setFreteOpen(true)}><Calculator className="h-4 w-4 mr-1" />CONSULTAR FRETE{sel.size ? ` (${sel.size})` : ""}</Button>}
-          <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id)) || !printColumns.length || printing} onClick={imprimirCargas}><Printer className="h-4 w-4 mr-1" />IMPRIMIR CARGAS{sel.size ? ` (${sel.size})` : ""}</Button>
+          <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id)) || printing} onClick={() => printCols.ask(imprimirCargas)}><Printer className="h-4 w-4 mr-1" />IMPRIMIR CARGAS{sel.size ? ` (${sel.size})` : ""}</Button>
           {canWrite && <Button size="sm" className="h-9" onClick={() => setForm({ ...EMPTY })}><Plus className="h-4 w-4 mr-1" />Nova carga de entrada</Button>}
         </>} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -288,6 +288,8 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const qc = useQueryClient();
   const xmlRef = useRef<HTMLInputElement>(null);
   const importMode = useRef<"individual" | "agrupada">("individual");
+  const cte = useCteImport();
+  const [openChave, setOpenChave] = useState(false);
   const [importando, setImportando] = useState(false);
   const [gerandoPicklist, setGerandoPicklist] = useState(false);
   const [resultado, setResultado] = useState<{ importadas: number; erros: string[] } | null>(null);
@@ -431,12 +433,19 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                 <DropdownMenuItem onSelect={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}>Importar XML agrupado por cliente</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>}
-            {podeAdicionar && data.status !== "recebida" && <>
-              <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Agrupado</Button>
-              <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "individual"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Individual</Button>
-            </>}
-            {podeAdicionar && <MeuDanfeButton label="Importar por chave" onImport={async files => { importMode.current = "individual"; await importar(files); }} className="h-8" />}
-            <CteImportButton className="h-8" />
+            {cte.element}
+            {podeAdicionar && <MeuDanfeDialog open={openChave} onOpenChange={setOpenChave} onImport={async files => { importMode.current = "individual"; await importar(files); }} />}
+            {((podeAdicionar && data.status !== "recebida") || cte.allowed) && <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={importando || cte.busy}><Upload className="h-4 w-4 mr-1" />Importar<ChevronDown className="h-4 w-4 ml-1" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                {podeAdicionar && data.status !== "recebida" && <>
+                  <DropdownMenuItem onSelect={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}>XML agrupado por cliente</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { importMode.current = "individual"; xmlRef.current?.click(); }}>XML individual</DropdownMenuItem>
+                </>}
+                {podeAdicionar && <DropdownMenuItem onSelect={() => setOpenChave(true)}>Por chave de acesso</DropdownMenuItem>}
+                {cte.allowed && <DropdownMenuItem onSelect={cte.open}>CT-e (XML)</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>}
             {!inativa && <Button size="sm" variant="outline" onClick={() => onEdit(data)}>Editar dados</Button>}
             <LoadLifecycleActions id={id} kind="entrada" state={data.situacao} onDone={refresh} />
             {podeAdicionar && notas.some((n) => !n.recebida) && <Button size="sm" className="ml-auto" onClick={() => setConfirmar(true)}><CheckCircle2 className="h-4 w-4 mr-1" />{data.data_chegada ? "Confirmar novas notas" : "Confirmar Chegada"}</Button>}

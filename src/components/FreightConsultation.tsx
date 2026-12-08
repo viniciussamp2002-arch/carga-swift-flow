@@ -9,7 +9,7 @@ import { buildFreightSummary, groupFreightRows, calculationOf, currentFreightVal
 import { CARGA_STATUS_LABEL, fmtBRL, fmtKg, fmtNum } from "@/lib/format";
 import { openReport, tableHtml } from "@/lib/print-report";
 import { pickTable } from "@/lib/print-columns";
-import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { EditableFreight } from "@/components/ManualFreight";
@@ -152,7 +152,7 @@ function FreightSummaryBody({ title, meta, summary: originalSummary, expenses, o
       {hasGroups && <Button size="sm" variant="outline" className="h-7" onClick={() => setSeparado(!separado)}><Layers className="h-3.5 w-3.5 mr-1" />{separado ? "Ver agrupado" : "Ver separado"}</Button>}</div>
       {agrupado ? <GroupedNotesTable lines={lines} onOpenNote={onOpenNote} /> : <NotesTable summary={summary} onOpenNote={onOpenNote} />}</section>
     {expenses && <Expenses summary={summary} expenses={expenses} />}
-    {!expenses && <div className="flex flex-wrap justify-end gap-2"><PrintColumnsMenu cols={printCols} /><Button variant="outline" disabled={!summary.notas} onClick={() => printSummary(title, meta, summary, printCols.selected, undefined, agrupado ? lines : undefined)}><Printer className="h-4 w-4 mr-1" />Imprimir / PDF</Button></div>}
+    {!expenses && <div className="flex flex-wrap justify-end gap-2"><PrintColumnsDialog cols={printCols} /><Button variant="outline" disabled={!summary.notas} onClick={() => printCols.ask(() => printSummary(title, meta, summary, printCols.selected, undefined, agrupado ? lines : undefined))}><Printer className="h-4 w-4 mr-1" />Imprimir / PDF</Button></div>}
   </div>;
 }
 
@@ -286,7 +286,7 @@ export function ResumoFinanceiroCarga({ carga, notas }: { carga: any; notas: Fre
   const printCols = useFreightPrintColumns();
   if (!canFinance) return null;
   const meta = [`Carga #${carga.numero}`, `Motorista: ${carga.motoristas?.nome ?? "—"}`, `Veículo / placa: ${carga.placa || carga.veiculos?.placa || "—"}${carga.veiculos?.modelo ? ` · ${carga.veiculos.modelo}` : ""}`, `Data: ${carga.data_prevista_saida ? String(carga.data_prevista_saida).split("-").reverse().join("/") : "—"}`, `Status: ${CARGA_STATUS_LABEL[carga.status] ?? carga.status ?? "—"}`, `Entregas: ${summary.entregues} entregues · ${summary.naoEntregues} não entregues`];
-  return <section className="border-t pt-3 mt-3"><div className="flex flex-wrap items-center gap-2 mb-3"><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Resumo Financeiro da Carga</h3><PrintColumnsMenu cols={printCols} className="h-8" /><Button size="sm" variant="outline" disabled={!summary.notas || finances.isPending || !!finances.error} onClick={() => printSummary(`Carga #${carga.numero}`, meta, summary, printCols.selected, expenses)}><Printer className="h-4 w-4 mr-1" />Imprimir Resumo Financeiro</Button></div>
+  return <section className="border-t pt-3 mt-3"><div className="flex flex-wrap items-center gap-2 mb-3"><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Resumo Financeiro da Carga</h3><PrintColumnsDialog cols={printCols} /><Button size="sm" variant="outline" disabled={!summary.notas || finances.isPending || !!finances.error} onClick={() => printCols.ask(() => printSummary(`Carga #${carga.numero}`, meta, summary, printCols.selected, expenses))}><Printer className="h-4 w-4 mr-1" />Imprimir Resumo Financeiro</Button></div>
     {finances.isPending && notas.length ? <p className="text-sm">Carregando cálculos…</p> : finances.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os fretes: {finances.error.message}</p> : <FreightSummaryBody title={`Carga #${carga.numero}`} meta={meta} summary={summary} expenses={expenses} />}
     <p className="text-[11px] text-muted-foreground mt-2">O mapa de carregamento operacional continua sem valores de frete. Notas entregues são parcela do total previsto, não receita adicional.</p>
   </section>;

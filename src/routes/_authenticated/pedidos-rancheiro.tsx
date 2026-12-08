@@ -23,7 +23,7 @@ import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
 import { openReport, tableHtml } from "@/lib/print-report";
 import { pickTable } from "@/lib/print-columns";
-import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 
 /** Printed columns, in the order of the pedido getters (`get`) of the page. */
 const PEDIDO_PRINT_COLUMNS = [{ key: "numero", label: "Pedido" }, { key: "cliente", label: "Cliente" }, { key: "cnpj", label: "CNPJ" }, { key: "rota", label: "Rota" }, { key: "cidade", label: "Cidade" }, { key: "tela", label: "Data na tela" },
@@ -133,8 +133,8 @@ function PedidosPage() {
         actions={<>
           {canWrite && <><Button size="sm" variant="outline" className="h-9" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4 mr-1" />IMPORTAR PEDIDOS</Button>
             <Button size="sm" variant="outline" className="h-9" onClick={() => setForm({})}><Plus className="h-4 w-4 mr-1" />Pedido manual</Button></>}
-          <PrintColumnsMenu cols={printCols} />
-          <Button size="sm" variant="outline" className="h-9" onClick={imprimir}><Printer className="h-4 w-4 mr-1" />IMPRIMIR</Button>
+          <PrintColumnsDialog cols={printCols} />
+          <Button size="sm" variant="outline" className="h-9" onClick={() => printCols.ask(imprimir)}><Printer className="h-4 w-4 mr-1" />IMPRIMIR</Button>
           {canWrite && <Button size="sm" className="h-9" disabled={!aptos.length} onClick={() => setFaturar(true)}><Receipt className="h-4 w-4 mr-1" />GERAR ROMANEIO{aptos.length ? ` (${aptos.length})` : ""}</Button>}
         </>} />
       {pendUnicas.length > 0 && <div className="mb-2 rounded-md border border-warning/50 bg-warning/15 p-2 text-sm flex flex-wrap items-center gap-2">

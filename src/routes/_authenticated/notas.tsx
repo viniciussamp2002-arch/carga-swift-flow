@@ -23,7 +23,7 @@ import { AG_STATUS_LABEL } from "@/lib/agenda";
 import { StatusBadge } from "@/components/StatusBadge";
 import { NOTA_STATUS_LABEL, NOTA_STATUS_COLOR, fmtKg, fmtNum, fmtDate, fmtBRL } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
-import { MeuDanfeButton } from "@/components/MeuDanfe";
+import { MeuDanfeDialog } from "@/components/MeuDanfe";
 import { occurrenceState } from "@/lib/occurrence-rules";
 import { importGroupKey } from "@/lib/nfe-rules";
 import { EM_PLANEJAMENTO_LABEL, isEmPlanejamento, sortNotasFluxo } from "@/lib/default-order";
@@ -45,8 +45,8 @@ import { Link } from "@tanstack/react-router";
 import { RotaEntregaDialog } from "@/components/RotaEntregaDialog";
 import { toast } from "sonner";
 import { classificarPrazo, hojeTeresina, permanencia, PRAZO_CLASS, PRAZO_LABEL, type Prazo } from "@/lib/deadline-rules";
-import { CteImportButton, useNoteDocs } from "@/components/CteImport";
-import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { useCteImport, useNoteDocs } from "@/components/CteImport";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 import { docLabel } from "@/lib/cte-import";
 import { AlertTriangle, CalendarClock, ListChecks, Truck, PackageX, Calculator } from "lucide-react";
 import { Upload, Plus, PackagePlus, X, ArrowUp, ArrowDown, Filter, FileDown, ChevronDown, Trash2, CalendarCog, Search, EyeOff, Columns3, Printer, CheckCircle2 } from "lucide-react";
@@ -182,6 +182,8 @@ function NotasPage() {
 
   const occurrenceMap = useOcorrencias();
   const noteDocs = useNoteDocs();
+  const cte = useCteImport();
+  const [openChave, setOpenChave] = useState(false);
   const printCols = usePrintColumns("notas", view.order.flatMap((k) => colMap[k] ? [{ key: k, label: colMap[k].label }] : []), cols.map((c) => c.key));
   const { data: fiscalNotes = [] } = useQuery({
     queryKey: ["notas"],
@@ -404,7 +406,7 @@ function NotasPage() {
   }
 
   function printTable() {
-    // Printed columns are chosen beside the button; without a choice they follow the columns shown on screen.
+    // Printed columns are chosen in the window that opens before printing; without a choice they follow the columns shown on screen.
     const cols = printCols.selected.flatMap((k) => colMap[k] ? [colMap[k]] : []);
     const esc = (v: any) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
     const fmt = (v: any) => typeof v === "number" ? v.toLocaleString("pt-BR") : v;
@@ -597,6 +599,7 @@ function NotasPage() {
         subtitle={`${fmtNum(filtered.length)} de ${fmtNum(notas.length)} notas${foraDoDeposito ? ` • ${fmtNum(foraDoDeposito)} tratada(s) em Agendamentos ou Rancheiro` : ""}`}
         actions={
           <>
+            {cte.element}
             {canWrite && (
               <>
                 <input ref={indivRef} type="file" accept=".xml" multiple className="hidden"
@@ -605,30 +608,42 @@ function NotasPage() {
                   onChange={(e) => { if (e.target.files) importXml(e.target.files, true); e.target.value = ""; }} />
                 <input ref={xlsRef} type="file" accept=".xlsx,.xls,.csv" className="hidden"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) importExcel(f); e.target.value = ""; }} />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-9" disabled={importando}><Upload className="h-4 w-4 mr-1" /> Importar <ChevronDown className="h-3.5 w-3.5 ml-1" /></Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-72">
-                    <DropdownMenuItem onClick={() => indivRef.current?.click()}>
-                      <div><div className="font-medium">XML individual</div><div className="text-[11px] text-muted-foreground">Uma linha por XML</div></div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => grupRef.current?.click()}>
-                      <div><div className="font-medium">XML agrupado</div><div className="text-[11px] text-muted-foreground">Agrupar por destinatário, preservando cada NF</div></div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => xlsRef.current?.click()}>
-                      <div><div className="font-medium">Planilha Excel</div><div className="text-[11px] text-muted-foreground">Colunas: Nº NF, Fornecedor, Cliente, Cidade, UF, Peso, Volumes, Valor, Recebimento</div></div>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <MeuDanfeButton label="Importar por chave" onImport={files => importXml(files, false)} className="h-9" />
-                <Button onClick={() => setOpenManual(true)} variant="outline" size="sm" className="h-9"><Plus className="h-4 w-4 mr-1" />Manual</Button>
+                <MeuDanfeDialog open={openChave} onOpenChange={setOpenChave} onImport={files => importXml(files, false)} />
               </>
             )}
+            {(canWrite || cte.allowed) && <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-9" disabled={importando || cte.busy}><Upload className="h-4 w-4 mr-1" /> Importar <ChevronDown className="h-3.5 w-3.5 ml-1" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                {canWrite && <>
+                  <DropdownMenuItem onClick={() => indivRef.current?.click()}>
+                    <div><div className="font-medium">XML individual</div><div className="text-[11px] text-muted-foreground">Uma linha por XML</div></div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => grupRef.current?.click()}>
+                    <div><div className="font-medium">XML agrupado</div><div className="text-[11px] text-muted-foreground">Agrupar por destinatário, preservando cada NF</div></div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setOpenChave(true)}>
+                    <div><div className="font-medium">Por chave de acesso</div><div className="text-[11px] text-muted-foreground">Digitar ou ler o código de barras e buscar no MeuDANFE</div></div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => xlsRef.current?.click()}>
+                    <div><div className="font-medium">Planilha Excel</div><div className="text-[11px] text-muted-foreground">Colunas: Nº NF, Fornecedor, Cliente, Cidade, UF, Peso, Volumes, Valor, Recebimento</div></div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setOpenManual(true)}>
+                    <div><div className="font-medium">Manual</div><div className="text-[11px] text-muted-foreground">Digitar os dados da nota</div></div>
+                  </DropdownMenuItem>
+                </>}
+                {cte.allowed && <>
+                  {canWrite && <DropdownMenuSeparator />}
+                  <DropdownMenuItem onClick={cte.open}>
+                    <div><div className="font-medium">CT-e (XML)</div><div className="text-[11px] text-muted-foreground">Preenche o número do CT-e nas notas de cada arquivo</div></div>
+                  </DropdownMenuItem>
+                </>}
+              </DropdownMenuContent>
+            </DropdownMenu>}
             <Button onClick={exportExcel} variant="outline" size="sm" className="h-9"><FileDown className="h-4 w-4 mr-1" /> Exportar Excel</Button>
-            <CteImportButton />
-            <PrintColumnsMenu cols={printCols} />
-            <Button onClick={printTable} variant="outline" size="sm" className="h-9"><Printer className="h-4 w-4 mr-1" /> Imprimir</Button>
+            <PrintColumnsDialog cols={printCols} />
+            <Button onClick={() => printCols.ask(printTable)} variant="outline" size="sm" className="h-9"><Printer className="h-4 w-4 mr-1" /> Imprimir</Button>
           </>
         }
       />

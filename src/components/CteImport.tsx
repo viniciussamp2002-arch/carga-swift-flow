@@ -63,13 +63,18 @@ async function readFiles(files: File[]): Promise<{ plans: CtePlan[]; erros: stri
 
 /** Reads CT-e XML files and writes the CT-e number on the notes each one carries, found by the NF-e access key. */
 export function CteImportButton({ className = "h-9" }: { className?: string }) {
+  const cte = useCteImport();
+  if (!cte.allowed) return null;
+  return <>{cte.element}<Button size="sm" variant="outline" className={className} disabled={cte.busy} onClick={cte.open} title="Ler os XML de CT-e e preencher o número nas notas fiscais de cada um"><FileCheck2 className="h-4 w-4 mr-1" />Importar CT-e</Button></>;
+}
+/** CT-e import without its own button: render `element` once and call `open` from a menu. */
+export function useCteImport() {
   const { canWrite, canFinance } = useAuth();
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<{ plans: CtePlan[]; erros: string[] } | null>(null);
   const [substituir, setSubstituir] = useState(false);
-  if (!canWrite && !canFinance) return null;
 
   async function pick(files: FileList | null) {
     if (!files?.length) return;
@@ -99,9 +104,8 @@ export function CteImportButton({ className = "h-9" }: { className?: string }) {
   }
 
   const nfs = (list: CteNote[], doc = false) => list.map((n) => `${n.numero}${doc && n.doc ? ` (${BILLING_DOC_LABEL[n.doc.tipo] ?? n.doc.tipo} ${n.doc.numero})` : ""}`).join(", ") || "—";
-  return <>
+  const element = <>
     <input ref={input} type="file" accept=".xml,text/xml,application/xml" multiple hidden onChange={(e) => pick(e.target.files)} />
-    <Button size="sm" variant="outline" className={className} disabled={busy} onClick={() => input.current?.click()} title="Ler os XML de CT-e e preencher o número nas notas fiscais de cada um"><FileCheck2 className="h-4 w-4 mr-1" />Importar CT-e</Button>
     {state && <Dialog open onOpenChange={(o) => !o && !busy && setState(null)}><DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-auto">
       <DialogHeader><DialogTitle>Importar CT-e</DialogTitle>
         <DialogDescription>Cada CT-e é ligado às notas fiscais pela chave de acesso que consta nele. Só o número do CT-e é preenchido; a nota e o frete não mudam.</DialogDescription></DialogHeader>
@@ -124,4 +128,5 @@ export function CteImportButton({ className = "h-9" }: { className?: string }) {
         {plans.length > 0 && <Button disabled={busy || !total} onClick={confirmar}>Preencher {total} nota(s)</Button>}</DialogFooter>
     </DialogContent></Dialog>}
   </>;
+  return { allowed: canWrite || canFinance, busy, open: () => input.current?.click(), element };
 }

@@ -15,7 +15,11 @@ type Props = { initialKey?: string; onImport?: (files: File[]) => Promise<void>;
 export function MeuDanfeButton({ initialKey = "", onImport, label = "MeuDANFE · XML / PDF", className = "" }: Props) {
   const [open, setOpen] = useState(false);
   return <><Button variant="outline" size="sm" className={className} onClick={() => setOpen(true)}><FileText className="size-4" />{label}</Button>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>MeuDANFE</DialogTitle><DialogDescription>NF-e por chave de acesso</DialogDescription></DialogHeader>
+    <MeuDanfeDialog open={open} onOpenChange={setOpen} initialKey={initialKey} {...(onImport ? { onImport } : {})} /></>;
+}
+/** Same window without its own button, for screens that open it from a menu. */
+export function MeuDanfeDialog({ open, onOpenChange, initialKey = "", onImport }: Pick<Props, "initialKey" | "onImport"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return <><Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>MeuDANFE</DialogTitle><DialogDescription>NF-e por chave de acesso</DialogDescription></DialogHeader>
       {open && <MeuDanfeBody initialKey={initialKey} {...(onImport ? { onImport } : {})} />}
     </DialogContent></Dialog></>;
 }

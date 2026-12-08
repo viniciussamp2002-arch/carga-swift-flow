@@ -1,2 +1,3 @@
 - ReturnsWorkspace filters display projections using shared FilterTh/cascadeOptions; manual and photographed returns share one filtered sequence so sorting and counts include both origins without changing operational records.
 - AccessKeyInput reads Code 128 with dynamically loaded ZXing TRY_HARDER and optional native detection on the same stream; barcode-camera capability-checks native reading and continuous focus. Keep the complete frame visible, callbacks stable, and release all tracks on close; scanning validates the full NF-e key and never imports or delivers.
+- Import actions on a screen live in one "Importar" menu (XML, access key via `MeuDanfeDialog`, spreadsheet, manual, CT-e via `useCteImport`); never add standalone import buttons, so toolbars stay compact.

@@ -28,7 +28,7 @@ import { canAddNotesToOutboundLoad, canOfficeDeliverNote } from "@/lib/load-life
 import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
 import { openReport, tableHtml, widenColumn } from "@/lib/print-report";
 import { pickTable } from "@/lib/print-columns";
-import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 
 const AG_PRINT_COLUMNS = [{ key: "cliente", label: "Cliente" }, { key: "fornecedor", label: "Fornecedor" }, { key: "cidade", label: "Cidade" }, { key: "nf", label: "Nota fiscal" }, { key: "data", label: "Data de agendamento" },
   { key: "solicitado", label: "Solicitado" }, { key: "peso", label: "Peso" }, { key: "volumes", label: "Volumes" }, { key: "obs", label: "Observação" },
@@ -175,7 +175,7 @@ function AgendamentosPage() {
         st === true ? "Sim" : st === false ? "Não" : "Parcial", fmtNum(sum(rs, "peso"), 3), fmtNum(sum(rs, "volumes")), uniq(rs.map((r) => r.observacoes ?? "")),
         uniq(rs.map((r) => r.horario ?? "")), uniq(rs.map((r) => colGet.prot!(r))), uniq(rs.map((r) => colGet.rec!(r))), uniq(rs.map((r) => colGet.sit!(r))), uniq(rs.map((r) => colGet.carga!(r)))];
     });
-    // Only the columns chosen in "Colunas da impressão" are printed.
+    // Only the columns chosen before printing are printed.
     const t = pickTable(AG_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: AG_PRINT_COLUMNS.map((c) => c.label), rows: rowsOut, right: [6, 7], widths: [20, 16, 13, 8, 9, 7, 8, 6, 13, 6, 9, 8, 11, 6], fit: 3,
       totals: AG_PRINT_COLUMNS.map((_, i) => (i === 6 ? fmtNum(sum(list, "peso"), 3) : i === 7 ? fmtNum(sum(list, "volumes")) : "")) });
     const widths = t.fit == null ? t.widths : widenColumn(t.widths ?? [], t.fit, t.rows.map((r) => String(r[t.fit!])));
@@ -214,8 +214,8 @@ function AgendamentosPage() {
           <Button size="icon" variant="outline" className="h-9 w-9" disabled={!hist.canUndo} title={hist.nextUndo ? `Desfazer: ${hist.nextUndo} (Ctrl+Z)` : "Nada para desfazer"} aria-label="Desfazer" onClick={() => hist.undo().catch((e) => toast.error(e.message))}><Undo2 className="h-4 w-4" /></Button>
           <Button size="icon" variant="outline" className="h-9 w-9" disabled={!hist.canRedo} title={hist.nextRedo ? `Refazer: ${hist.nextRedo} (Ctrl+Y)` : "Nada para refazer"} aria-label="Refazer" onClick={() => hist.redo().catch((e) => toast.error(e.message))}><Redo2 className="h-4 w-4" /></Button>
           <AgendaBell />
-          <PrintColumnsMenu cols={printCols} />
-          <Button size="sm" variant="outline" className="h-9" onClick={imprimir}><Printer className="h-4 w-4 mr-1" />Imprimir relação</Button>
+          <PrintColumnsDialog cols={printCols} />
+          <Button size="sm" variant="outline" className="h-9" onClick={() => printCols.ask(imprimir)}><Printer className="h-4 w-4 mr-1" />Imprimir relação</Button>
           <Button size="sm" variant="outline" className="h-9" onClick={exportar}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button></div>} />
       <div className="mb-2 flex gap-1">
         <Button size="sm" variant={visao === "pendentes" ? "default" : "outline"} className="h-8" onClick={() => setVisao("pendentes")}>Pendências operacionais</Button>
