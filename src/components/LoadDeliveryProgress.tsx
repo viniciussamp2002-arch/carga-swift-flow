@@ -1,0 +1,40 @@
+import { loadDeliveryProgress, type DeliveryProgressNote } from "@/lib/load-delivery-progress";
+
+const RADIUS = 16;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+/** Compact circular indicator: the ring shows the percentage and the adjacent count shows exact notes. */
+export function LoadDeliveryProgress({ notes }: { notes: DeliveryProgressNote[] | null | undefined }) {
+  const progress = loadDeliveryProgress(notes);
+  const label = progress.total === 0
+    ? "Nenhuma nota nesta carga"
+    : `${progress.delivered} de ${progress.total} notas entregues (${progress.percent}%)`;
+
+  return (
+    <div className="inline-flex items-center gap-2" role="img" aria-label={label} title={label}>
+      <div className={`relative h-10 w-10 shrink-0 ${progress.complete ? "text-success" : "text-primary"}`}>
+        <svg viewBox="0 0 40 40" className="h-10 w-10 -rotate-90" aria-hidden="true">
+          <circle cx="20" cy="20" r={RADIUS} fill="none" stroke="currentColor" strokeWidth="4" className="text-muted" opacity="0.35" />
+          <circle
+            cx="20"
+            cy="20"
+            r={RADIUS}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray={CIRCUMFERENCE}
+            strokeDashoffset={CIRCUMFERENCE * (1 - progress.percent / 100)}
+          />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold tabular-nums text-foreground">
+          {progress.percent}%
+        </span>
+      </div>
+      <div className="text-xs leading-tight whitespace-nowrap">
+        <div className="font-semibold tabular-nums">{progress.delivered}/{progress.total}</div>
+        <div className="text-muted-foreground">entregues</div>
+      </div>
+    </div>
+  );
+}

@@ -19,6 +19,8 @@ import { LOAD_STATE_LABEL, canEditOutboundLoad, type LoadAction } from "@/lib/lo
 import { EditarCargaDialog } from "@/components/OutboundLoadActions";
 import { PlanningBoard } from "@/components/PlanningBoard";
 import { usePlanejamentos } from "@/components/Planning";
+import { LoadDeliveryProgress } from "@/components/LoadDeliveryProgress";
+import { loadDeliveryProgress } from "@/lib/load-delivery-progress";
 
 export const Route = createFileRoute("/_authenticated/cargas")({
   head: () => pageHead("Montagem de Cargas", "Organização de notas para expedição e entrega."), component: CargasPage,
@@ -51,7 +53,7 @@ function CargasPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("cargas")
-        .select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa), notas_fiscais(id, peso, volumes)")
+        .select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa), notas_fiscais(id, status, peso, volumes)")
         .order("numero", { ascending: false });
       return data ?? [];
     },
@@ -86,9 +88,10 @@ function CargasPage() {
   const get: Record<string, (c: any) => string> = {
     num: (c) => `#${c.numero}`, data: (c) => fmtDate(c.created_at) ?? "", mot: (c) => c.motoristas?.nome ?? "", vei: (c) => c.veiculos?.placa ?? "",
     notas: (c) => String(c.notas_fiscais?.length ?? 0), peso: (c) => fmtKg(totals(c).peso), vol: (c) => fmtNum(totals(c).vol),
+    baixas: (c) => { const p = loadDeliveryProgress(c.notas_fiscais); return `${p.delivered}/${p.total} (${p.percent}%)`; },
     status: (c) => CARGA_STATUS_LABEL[c.status] ?? c.status, sit: (c) => LOAD_STATE_LABEL[c.situacao] ?? c.situacao,
   };
-  const numeric: Record<string, (c: any) => number> = { num: (c) => Number(c.numero), data: (c) => Date.parse(c.created_at), notas: (c) => c.notas_fiscais?.length ?? 0, peso: (c) => totals(c).peso, vol: (c) => totals(c).vol };
+  const numeric: Record<string, (c: any) => number> = { num: (c) => Number(c.numero), data: (c) => Date.parse(c.created_at), notas: (c) => c.notas_fiscais?.length ?? 0, baixas: (c) => loadDeliveryProgress(c.notas_fiscais).percent, peso: (c) => totals(c).peso, vol: (c) => totals(c).vol };
   const base = cargas.filter(c => stateF === "todas" || c.situacao === stateF);
   const filteredRows = applyColumnFilters(base, cf, get);
   const rows = sort ? sortRows(filteredRows, sort, get, numeric) : sortCargasFluxo(filteredRows);
@@ -110,7 +113,7 @@ function CargasPage() {
             <thead>
               <tr>
                 {th("num", "Carga")}{th("data", "Data")}{th("mot", "Motorista")}{th("vei", "Veículo")}
-                {th("notas", "Notas", "text-right")}{th("peso", "Peso", "text-right")}{th("vol", "Volumes", "text-right")}
+                {th("notas", "Notas", "text-right")}{th("baixas", "Entregas")}{th("peso", "Peso", "text-right")}{th("vol", "Volumes", "text-right")}
                 {th("status", "Status")}{th("sit", "Situação")}
                 <th className="w-12 text-right">Ações</th>
               </tr>
@@ -127,6 +130,7 @@ function CargasPage() {
                     <td>{c.motoristas?.nome ?? "—"}</td>
                     <td className="font-mono">{c.veiculos?.placa ?? "—"}</td>
                     <td className="text-right">{c.notas_fiscais?.length ?? 0}</td>
+                    <td>{["em_rota", "finalizada"].includes(c.status) ? <LoadDeliveryProgress notes={c.notas_fiscais} /> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="text-right">{fmtKg(t.peso)}</td>
                     <td className="text-right">{fmtNum(t.vol)}</td>
                     <td><StatusBadge className={STATUS_COLOR[c.status]}>{CARGA_STATUS_LABEL[c.status]}</StatusBadge></td>
@@ -147,7 +151,7 @@ function CargasPage() {
                 );
               })}
               {rows.length === 0 && (
-                <tr><td colSpan={10} className="text-center text-muted-foreground py-8">Nenhuma carga encontrada</td></tr>
+                <tr><td colSpan={11} className="text-center text-muted-foreground py-8">Nenhuma carga encontrada</td></tr>
               )}
             </tbody>
           </table>

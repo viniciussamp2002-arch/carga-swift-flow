@@ -484,6 +484,13 @@
       "when": 1796695548934,
       "tag": "0068_portal_mobile_escritorio_recibos_descarga",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796698479138,
+      "tag": "0069_finalizar_carga_quando_todas_notas_entregues",
+      "breakpoints": true
     }
   ]
 }
