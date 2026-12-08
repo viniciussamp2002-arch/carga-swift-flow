@@ -1,5 +1,7 @@
 import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useState } from "react";
+import { FilterTh } from "@/components/ColumnFilter";
+import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { returnsOptions } from "@/lib/returns-data";
@@ -19,7 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { Link } from "@tanstack/react-router";
-import { Printer, Eye, FileText, Plus, Trash2 } from "lucide-react";
+import { Printer, Eye, FileText, Plus, Trash2, X } from "lucide-react";
 import { fmtDateTime, fmtNum } from "@/lib/format";
 import { toast } from "sonner";
 
@@ -36,24 +38,78 @@ export function ReturnsWorkspace({ stock = false }: { stock?: boolean }) {
   const [aba, setAba] = useState<"estoque" | "saidas" | "comprovantes">("estoque");
   const [classF, setClassF] = useState("todas");
   const [fornF, setFornF] = useState("todos");
+  const [cf, setCf] = useState<ColFilters>({});
+  const [sort, setSort] = useState<ColSort>(null);
   if (!canWrite) return <p>Acesso não autorizado.</p>;
   const manuais = data.returns.filter(r => !r.comprovante_id && r.origem === "manual" && `D${r.controle} ${r.numero_nf} ${r.numero_origem} ${r.fornecedor} ${supplierName(r.fornecedor)} ${r.cliente}`.toLowerCase().includes(search.toLowerCase()) && (filter === "todos" || r.documental === filter));
   const motoristaNome = (id: string | null) => data.motoristas.find((m: any) => m.id === id)?.nome ?? "—";
   const docs = data.docs.filter(p => { const d = data.returns.find(r => r.comprovante_id === p.id); const n = data.notes.find(n => n.id === d?.nota_origem_id); return `${d?.numero_nf ?? ""} ${n?.numero ?? ""} ${n?.fornecedor ?? ""} ${supplierName(n?.fornecedor, n?.cnpj_emissor)} ${n?.cliente ?? ""} ${p.motoristas?.nome ?? ""}`.toLowerCase().includes(search.toLowerCase()) && (filter === "todos" || (d?.documental ?? "pendente") === filter); });
   const stockItems = data.items.filter(i => { const d = data.returns.find(r => r.id === i.devolucao_id); const n = data.notes.find(n => n.id === d?.nota_origem_id); return d?.documental === "tratada" && (classF === "todas" || i.motivo === classF) && (fornF === "todos" || (n?.fornecedor ?? d.fornecedor) === fornF) && `${d.numero_nf} ${n?.numero} ${n?.fornecedor} ${supplierName(n?.fornecedor, n?.cnpj_emissor)} ${n?.cliente} ${i.codigo} ${i.descricao} ${i.lote} ${i.validade ?? ""}`.toLowerCase().includes(search.toLowerCase()); });
   const fornecedoresEstoque = [...new Set(data.items.map(i => { const d = data.returns.find(r => r.id === i.devolucao_id); return data.notes.find(n => n.id === d?.nota_origem_id)?.fornecedor ?? d?.fornecedor; }).filter(Boolean))].sort() as string[];
+  const returnColumns = [
+    ["controle", "Controle / NF devolução"], ["origem", "NF origem"], ["fornecedor", "Fornecedor"], ["cliente", "Cliente"],
+    ["motorista", "Motorista / carga"], ["data", "Data"], ["documental", "Documental"], ["prestacao", "Prestação de contas"], ["recebimento", "Recebimento físico / estoque"],
+  ] as const;
+  const stockColumns = [
+    ["nf", "NF devolução / origem"], ["fornecedor", "Fornecedor"], ["cliente", "Cliente"], ["produto", "Produto / código"], ["unidade", "Unidade"],
+    ["classificacao", "Classificação"], ["lote", "Lote / validade"], ["controle", "Controle"], ["recebida", "Recebida"], ["retirada", "Retirada"],
+    ["reservada", "Reservada"], ["disponivel", "Disponível"], ["pallet", "Pallet / localização"],
+  ] as const;
+  const returnRows = [
+    ...docs.map(photo => ({ photo, manual: null as WorkspaceData["returns"][number] | null })),
+    ...manuais.map(manual => ({ photo: null as WorkspaceData["docs"][number] | null, manual })),
+  ].map(row => {
+    const d = row.manual ?? data.returns.find(r => r.comprovante_id === row.photo?.id);
+    const n = data.notes.find(n => n.id === d?.nota_origem_id);
+    const received = data.items.some(i => i.devolucao_id === d?.id && data.moves.some(m => m.item_id === i.id && m.tipo === "entrada"));
+    const values: Record<string, string> = {
+      controle: d ? `D${d.controle} / ${d.numero_nf || (row.manual ? `Sem NF — identificador interno D${d.controle}` : "Pendente")}` : "Pendente de análise",
+      origem: n?.numero ?? (row.manual?.numero_origem || "Origem não vinculada"),
+      fornecedor: supplierName(n?.fornecedor ?? row.manual?.fornecedor, n?.cnpj_emissor) || "—",
+      cliente: n?.cliente ?? (row.manual?.cliente || "—"),
+      motorista: row.manual ? motoristaNome(d?.motorista_id ?? null) : row.photo?.origem_envio === "escritorio" ? "Escritório (portal mobile)" : `${row.photo?.motoristas?.nome ?? "—"} / #${row.photo?.cargas?.numero ?? "—"}`,
+      data: row.manual ? d?.data_recebimento || d?.data_documento || fmtDateTime(d?.created_at) : d?.data_documento || fmtDateTime(row.photo?.capturado_em),
+      documental: d?.documental ?? "pendente",
+      prestacao: d?.prestacao === "enviada" ? `Enviada • ${fmtDateTime(d.enviada_em)}` : "Pendente de envio",
+      recebimento: `${received ? "Recebimento registrado" : "Sem confirmação física"} / ${d?.prestacao === "enviada" ? "No controle de estoque" : "Pendente"}`,
+    };
+    return { ...row, values };
+  });
+  const stockRows = stockItems.map(item => {
+    const d = data.returns.find(r => r.id === item.devolucao_id);
+    const n = data.notes.find(n => n.id === d?.nota_origem_id);
+    const b = returnBalance(data.moves.filter(m => m.item_id === item.id), data.reservations.filter(r => r.item_id === item.id));
+    const values: Record<string, string> = {
+      nf: `${d?.numero_nf || `D${d?.controle}`} / ${n?.numero ?? d?.numero_origem ?? ""}`,
+      fornecedor: supplierName(n?.fornecedor ?? d?.fornecedor, n?.cnpj_emissor), cliente: n?.cliente ?? d?.cliente ?? "—",
+      produto: `${item.codigo} · ${item.descricao}`, unidade: item.unidade, classificacao: RETURN_REASONS[item.motivo] ?? item.motivo,
+      lote: `${item.lote || "—"} / ${item.validade || "—"}`, controle: item.retorno_fisico ? "Físico" : "Só controle",
+      recebida: fmtNum(b.received, 3), retirada: fmtNum(b.withdrawn, 3), reservada: fmtNum(b.reserved, 3), disponivel: item.retorno_fisico ? fmtNum(b.available, 3) : "Sem retorno físico",
+      pallet: data.allocations.filter(a => a.item_id === item.id).map(a => { const pal = data.pallets.find(p => p.id === a.pallet_id); return `${pal?.numero} / ${pal?.localizacao || "—"}`; }).join(" • ") || "Não atribuído",
+    };
+    return { item, values, balance: b };
+  });
+  const columns = stock ? stockColumns : returnColumns;
+  const get = Object.fromEntries(columns.map(([key]) => [key, (r: { values: Record<string, string> }) => r.values[key] ?? ""]));
+  const visibleReturns = sortRows(applyColumnFilters(returnRows, cf, get), sort, get);
+  const stockNumeric: Record<string, (r: typeof stockRows[number]) => number> = {
+    recebida: r => r.balance.received, retirada: r => r.balance.withdrawn, reservada: r => r.balance.reserved, disponivel: r => r.balance.available,
+  };
+  const visibleStock = sortRows(applyColumnFilters(stockRows, cf, get), sort, get, stockNumeric);
+  const baseRows: { values: Record<string, string> }[] = stock ? stockRows : returnRows;
+  const headers = columns.map(([key, label]) => <FilterTh key={key} label={label} colKey={key} options={() => cascadeOptions(baseRows, cf, get, key)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />);
   return <div><PageHeader title={stock ? "Estoque de Devoluções" : "Notas de Devolução"} actions={<Button variant="outline" asChild><Link to={stock ? "/notas-devolucao" : "/estoque-devolucoes"}>{stock ? "Notas de Devolução" : "Estoque de Devoluções"}</Link></Button>} />
-    <div className="flex flex-wrap gap-2 mb-4"><Input aria-label="Pesquisar devoluções" className="max-w-md" placeholder="NF, fornecedor, cliente, produto ou lote" value={search} onChange={e => setSearch(e.target.value)} />{stock && <><WriteOffButton data={data} picked={picked} done={() => setPicked([])} /><PickupReceiptButton data={data} picked={picked} />
+    <div className="flex flex-wrap gap-2 mb-4">{(hasActiveFilters(cf) || sort) && <Button size="sm" variant="ghost" onClick={() => { setCf({}); setSort(null); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}<Input aria-label="Pesquisar devoluções" className="max-w-md" placeholder="NF, fornecedor, cliente, produto ou lote" value={search} onChange={e => setSearch(e.target.value)} />{stock && <><WriteOffButton data={data} picked={picked} done={() => setPicked([])} /><PickupReceiptButton data={data} picked={picked} />
       <select aria-label="Classificação" className="border rounded-md bg-background px-3" value={classF} onChange={e => setClassF(e.target.value)}><option value="todas">Todas as classificações</option>{Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       <select aria-label="Fornecedor" className="border rounded-md bg-background px-3" value={fornF} onChange={e => setFornF(e.target.value)}><option value="todos">Todos os fornecedores</option>{fornecedoresEstoque.map(f => <option key={f} value={f}>{supplierName(f)}</option>)}</select></>}{!stock && <Button onClick={() => setNovo(true)}><Plus className="mr-1 h-4 w-4" />NOVA DEVOLUÇÃO</Button>}{!stock && <select aria-label="Situação documental" className="border rounded-md bg-background px-3" value={filter} onChange={e => setFilter(e.target.value)}><option value="todos">Todas as situações</option><option value="pendente">Pendente</option><option value="tratada">Tratada</option></select>}</div>
     {stock && <div className="flex gap-2 mb-3">{([["estoque", "Estoque atual"], ["saidas", "Histórico de saídas"], ["comprovantes", "Comprovantes"]] as const).map(([k, l]) => <Button key={k} size="sm" variant={aba === k ? "default" : "outline"} onClick={() => setAba(k)}>{l}</Button>)}</div>}
     {stock && aba === "saidas" && <ExitsHistory data={data} search={search} />}
     {stock && aba === "comprovantes" && <CollectionsTab />}
-    {(!stock || aba === "estoque") && <div className="overflow-auto"><table className="table-erp min-w-max"><thead>{stock ? <tr><th/><th>NF devolução / origem</th><th>Fornecedor</th><th>Cliente</th><th>Produto / código</th><th>Unidade</th><th>Classificação</th><th>Lote / validade</th><th>Controle</th><th>Recebida</th><th>Retirada</th><th>Reservada</th><th>Disponível</th><th>Pallet / localização</th><th/></tr> : <tr><th>Controle / NF devolução</th><th>NF origem</th><th>Fornecedor</th><th>Cliente</th><th>Motorista / carga</th><th>Data</th><th>Documental</th><th>Prestação de contas</th><th>Recebimento físico / estoque</th><th/></tr>}</thead><tbody>
-    {!stock && docs.map(p => { const d = data.returns.find(r => r.comprovante_id === p.id); const n = data.notes.find(n => n.id === d?.nota_origem_id); const items = data.items.filter(i => i.devolucao_id === d?.id); const received = items.some(i => data.moves.some(m => m.item_id === i.id && m.tipo === "entrada")); return <tr key={p.id}><td>{d ? `D${d.controle} / ${d.numero_nf || "Pendente"}` : "Pendente de análise"}</td><td>{n?.numero ?? "Origem não vinculada"}</td><td>{supplierName(n?.fornecedor, n?.cnpj_emissor) || "—"}</td><td>{n?.cliente ?? "—"}</td><td>{p.origem_envio === "escritorio" ? "Escritório (portal mobile)" : `${p.motoristas?.nome ?? "—"} / #${p.cargas?.numero ?? "—"}`}</td><td>{d?.data_documento || fmtDateTime(p.capturado_em)}</td><td>{d?.documental ?? "pendente"}</td><td>{d?.prestacao === "enviada" ? `Enviada • ${fmtDateTime(d.enviada_em)}` : "Pendente de envio"}</td><td>{received ? "Recebimento registrado" : "Sem confirmação física"} / {d?.prestacao === "enviada" ? "No controle de estoque" : "Pendente"}</td><td><Button size="sm" variant={d?.documental === "tratada" ? "outline" : "default"} onClick={() => setSelected(p)}>{d?.documental === "tratada" ? "Editar tratamento" : "Tratar"}</Button></td></tr>; })}
-    {stock && stockItems.map(i => { const d = data.returns.find(r => r.id === i.devolucao_id); const n = data.notes.find(n => n.id === d?.nota_origem_id); const p = data.docs.find(p => p.id === d?.comprovante_id) ?? (d ? { id: `manual:${d.id}`, manual: d } : null); const b = returnBalance(data.moves.filter(m => m.item_id === i.id), data.reservations.filter(r => r.item_id === i.id)); return <tr key={i.id}><td><Checkbox aria-label="Selecionar para coleta" checked={picked.includes(i.id)} disabled={!i.retorno_fisico || b.available <= 0} onCheckedChange={v => setPicked(p => v === true ? [...p, i.id] : p.filter(x => x !== i.id))} /></td><td>{d?.numero_nf || `D${d?.controle}`} / {n ? <NotaLink id={n.id} numero={n.numero} /> : d?.numero_origem}</td><td>{supplierName(n?.fornecedor ?? d?.fornecedor, n?.cnpj_emissor)}</td><td>{n?.cliente ?? d?.cliente ?? "—"}</td><td>{i.codigo} · {i.descricao}</td><td>{i.unidade}</td><td>{RETURN_REASONS[i.motivo] ?? i.motivo}</td><td>{i.lote || "—"} / {i.validade || "—"}</td><td>{i.retorno_fisico ? "Físico" : <span className="text-muted-foreground">Só controle</span>}</td><td>{fmtNum(b.received, 3)}</td><td>{fmtNum(b.withdrawn, 3)}</td><td>{fmtNum(b.reserved, 3)}</td><td>{i.retorno_fisico ? fmtNum(b.available, 3) : "Sem retorno físico"}</td><td>{data.allocations.filter(a => a.item_id === i.id).map(a => { const pal = data.pallets.find(p => p.id === a.pallet_id); return `${pal?.numero} / ${pal?.localizacao || "—"}`; }).join(" • ") || "Não atribuído"}</td><td><Button size="sm" variant="outline" onClick={() => setSelected(p)}>Movimentações</Button></td></tr>; })}
-    {!stock && manuais.map(d => { const n = data.notes.find(n => n.id === d.nota_origem_id); const items = data.items.filter(i => i.devolucao_id === d.id); const received = items.some(i => data.moves.some(m => m.item_id === i.id && m.tipo === "entrada")); return <tr key={d.id}><td>D{d.controle} / {d.numero_nf || <span className="text-warning-foreground">Sem NF — identificador interno D{d.controle}</span>}</td><td>{n?.numero ?? (d.numero_origem || "Origem não vinculada")}</td><td>{supplierName(n?.fornecedor ?? d.fornecedor, n?.cnpj_emissor)}</td><td>{n?.cliente ?? (d.cliente || "—")}</td><td>{motoristaNome(d.motorista_id)} <span className="text-[10px] text-muted-foreground block">Cadastro manual pelo escritório</span></td><td>{d.data_recebimento || d.data_documento || fmtDateTime(d.created_at)}</td><td>{d.documental}{d.nota_origem_id && <div><ReturnWeightButton devolucao={d} /></div>}</td><td>{d.prestacao === "enviada" ? `Enviada • ${fmtDateTime(d.enviada_em)}` : "Pendente de envio"}</td><td>{received ? "Recebimento registrado" : "Sem confirmação física"} / {d.prestacao === "enviada" ? "No controle de estoque" : "Pendente"}</td><td><Button size="sm" variant="outline" onClick={() => setSelected({ id: `manual:${d.id}`, manual: d })}>Abrir</Button></td></tr>; })}
-    {(stock ? !stockItems.length : !docs.length && !manuais.length) && <tr><td colSpan={stock ? 14 : 10}>Nenhuma devolução neste filtro.</td></tr>}</tbody></table></div>}
+    {(!stock || aba === "estoque") && <div className="overflow-auto"><table className="table-erp min-w-max"><thead><tr>{stock && <th/>}{headers}<th/></tr></thead><tbody>
+    {!stock && visibleReturns.map(row => { if (row.photo) { const p = row.photo; const d = data.returns.find(r => r.comprovante_id === p.id); const n = data.notes.find(n => n.id === d?.nota_origem_id); const items = data.items.filter(i => i.devolucao_id === d?.id); const received = items.some(i => data.moves.some(m => m.item_id === i.id && m.tipo === "entrada")); return <tr key={p.id}><td>{d ? `D${d.controle} / ${d.numero_nf || "Pendente"}` : "Pendente de análise"}</td><td>{n?.numero ?? "Origem não vinculada"}</td><td>{supplierName(n?.fornecedor, n?.cnpj_emissor) || "—"}</td><td>{n?.cliente ?? "—"}</td><td>{p.origem_envio === "escritorio" ? "Escritório (portal mobile)" : `${p.motoristas?.nome ?? "—"} / #${p.cargas?.numero ?? "—"}`}</td><td>{d?.data_documento || fmtDateTime(p.capturado_em)}</td><td>{d?.documental ?? "pendente"}</td><td>{d?.prestacao === "enviada" ? `Enviada • ${fmtDateTime(d.enviada_em)}` : "Pendente de envio"}</td><td>{received ? "Recebimento registrado" : "Sem confirmação física"} / {d?.prestacao === "enviada" ? "No controle de estoque" : "Pendente"}</td><td><Button size="sm" variant={d?.documental === "tratada" ? "outline" : "default"} onClick={() => setSelected(p)}>{d?.documental === "tratada" ? "Editar tratamento" : "Tratar"}</Button></td></tr>; } if (row.manual) { const d = row.manual; const n = data.notes.find(n => n.id === d.nota_origem_id); const items = data.items.filter(i => i.devolucao_id === d.id); const received = items.some(i => data.moves.some(m => m.item_id === i.id && m.tipo === "entrada")); return <tr key={d.id}><td>D{d.controle} / {d.numero_nf || <span className="text-warning-foreground">Sem NF — identificador interno D{d.controle}</span>}</td><td>{n?.numero ?? (d.numero_origem || "Origem não vinculada")}</td><td>{supplierName(n?.fornecedor ?? d.fornecedor, n?.cnpj_emissor)}</td><td>{n?.cliente ?? (d.cliente || "—")}</td><td>{motoristaNome(d.motorista_id)} <span className="text-[10px] text-muted-foreground block">Cadastro manual pelo escritório</span></td><td>{d.data_recebimento || d.data_documento || fmtDateTime(d.created_at)}</td><td>{d.documental}{d.nota_origem_id && <div><ReturnWeightButton devolucao={d} /></div>}</td><td>{d.prestacao === "enviada" ? `Enviada • ${fmtDateTime(d.enviada_em)}` : "Pendente de envio"}</td><td>{received ? "Recebimento registrado" : "Sem confirmação física"} / {d.prestacao === "enviada" ? "No controle de estoque" : "Pendente"}</td><td><Button size="sm" variant="outline" onClick={() => setSelected({ id: `manual:${d.id}`, manual: d })}>Abrir</Button></td></tr>; } return null; })}
+    {stock && visibleStock.map(({ item: i }) => { const d = data.returns.find(r => r.id === i.devolucao_id); const n = data.notes.find(n => n.id === d?.nota_origem_id); const p = data.docs.find(p => p.id === d?.comprovante_id) ?? (d ? { id: `manual:${d.id}`, manual: d } : null); const b = returnBalance(data.moves.filter(m => m.item_id === i.id), data.reservations.filter(r => r.item_id === i.id)); return <tr key={i.id}><td><Checkbox aria-label="Selecionar para coleta" checked={picked.includes(i.id)} disabled={!i.retorno_fisico || b.available <= 0} onCheckedChange={v => setPicked(p => v === true ? [...p, i.id] : p.filter(x => x !== i.id))} /></td><td>{d?.numero_nf || `D${d?.controle}`} / {n ? <NotaLink id={n.id} numero={n.numero} /> : d?.numero_origem}</td><td>{supplierName(n?.fornecedor ?? d?.fornecedor, n?.cnpj_emissor)}</td><td>{n?.cliente ?? d?.cliente ?? "—"}</td><td>{i.codigo} · {i.descricao}</td><td>{i.unidade}</td><td>{RETURN_REASONS[i.motivo] ?? i.motivo}</td><td>{i.lote || "—"} / {i.validade || "—"}</td><td>{i.retorno_fisico ? "Físico" : <span className="text-muted-foreground">Só controle</span>}</td><td>{fmtNum(b.received, 3)}</td><td>{fmtNum(b.withdrawn, 3)}</td><td>{fmtNum(b.reserved, 3)}</td><td>{i.retorno_fisico ? fmtNum(b.available, 3) : "Sem retorno físico"}</td><td>{data.allocations.filter(a => a.item_id === i.id).map(a => { const pal = data.pallets.find(p => p.id === a.pallet_id); return `${pal?.numero} / ${pal?.localizacao || "—"}`; }).join(" • ") || "Não atribuído"}</td><td><Button size="sm" variant="outline" onClick={() => setSelected(p)}>Movimentações</Button></td></tr>; })}
+
+    {(stock ? !visibleStock.length : !visibleReturns.length) && <tr><td colSpan={stock ? 15 : 10}>Nenhuma devolução neste filtro.</td></tr>}</tbody></table></div>}
     {selected && <ReturnReview key={selected.id} photo={selected} data={data} close={() => setSelected(null)} />}
     {novo && <NovaDevolucao data={data} close={() => setNovo(false)} />}
   </div>;

@@ -174,3 +174,6 @@
 - [ ] Validação externa: câmera real em Android/iPhone e leitura automática de documentos reais — depende de aparelho e documentos.
 - [ ] Cadastro de recibo de descarga pelo computador e prazo de pagamento por fornecedor (para marcar cobranças vencidas) — aguardam definição do usuário.
 - [ ] Revisão visual tela a tela (menus "Ações" nas demais tabelas) — feito só o padrão compartilhado; telas individuais não foram redesenhadas.
+
+- [x] Filtros no cabeçalho: Estoque de Devoluções, Notas de Devolução e Notas Entregues, seguindo FilterTh/FilterPopover; seleção em cascata, ordenação e limpeza. 16 testes passaram e compilação OK; sem alteração de registros ou publicação.
+- [ ] Conferência dos filtros nas três abas com registros reais — bloqueada porque a sessão disponível abre somente o portal do motorista, sem acesso às abas do escritório.

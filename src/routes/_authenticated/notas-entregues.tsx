@@ -1,4 +1,7 @@
 import { useSupplierNames } from "@/hooks/useSupplierNames";
+import { FilterTh } from "@/components/ColumnFilter";
+import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
+import { X } from "lucide-react";
 import { resultadoEntrega } from "@/lib/deadline-rules";
 import { NotaLink, CargaLink } from "@/components/Consulta";
 import { useClientAliases } from "@/hooks/useClientAliases";
@@ -35,6 +38,8 @@ function NotasEntreguesPage() {
     if (r.error) toast.error(r.error.message); else { toast.success("Aprovação revertida"); qc.invalidateQueries(); }
   }
   const [q, setQ] = useState("");
+  const [cf, setCf] = useState<ColFilters>({});
+  const [sort, setSort] = useState<ColSort>(null);
   const [aba, setAba] = useState<string>("");
   const { data: notas = [] } = useQuery({
     queryKey: ["notas-entregues"],
@@ -56,36 +61,48 @@ function NotasEntreguesPage() {
       const cnpj = (n.cnpj_emissor ?? "").replace(/\D/g, "");
       const key = cnpj || n.fornecedor;
       if (!m.has(key)) m.set(key, { key, nome: supplierName(n.fornecedor, n.cnpj_emissor) || "Sem fornecedor", cnpj, notas: [] });
-      m.get(key)!.notas.push(n);
+      m.get(key)?.notas.push(n);
     }
     return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome));
   }, [notas, supplierName]);
   const atual = grupos.find(g => g.key === aba) ?? grupos[0];
   const s = q.trim().toLowerCase();
-  const lista = (atual?.notas ?? []).filter((n) => !s || [n.numero, n.cliente, n.cidade].some((v) => String(v ?? "").toLowerCase().includes(s)));
+  const base = (atual?.notas ?? []).filter((n) => !s || [n.numero, n.cliente, n.cidade].some((v) => String(v ?? "").toLowerCase().includes(s)));
   const ent = (n: any) => (n.entregas ?? []).filter((x: any) => x.resultado === "entregue").sort((a: any, b: any) => b.data_evento.localeCompare(a.data_evento))[0];
   const dataEntrega = (n: any) => {
     const e = (n.entregas ?? []).filter((x: any) => x.resultado === "entregue").sort((a: any, b: any) => b.data_evento.localeCompare(a.data_evento))[0];
     return canhotos.get(n.id)?.data_entrega ?? e?.data_evento;
   };
+  const get: Record<string, (n: any) => string> = {
+    canhoto: n => canhotos.has(n.id) ? "Com canhoto" : "Sem canhoto", nf: n => String(n.numero ?? ""),
+    cliente: n => aliasName(n.cliente, n.cnpj_destinatario), cidade: n => `${n.cidade ?? ""}${n.uf ? `/${n.uf}` : ""}`,
+    modalidade: n => ent(n)?.modalidade === "baixa_direta" ? "Baixa direta (escritório)" : "Carga de saída",
+    carga: n => n.cargas?.numero ? `#${n.cargas.numero}` : "—",
+    motorista: n => ent(n)?.modalidade === "baixa_direta" ? ent(n)?.motoristas?.nome ?? "—" : n.cargas?.motoristas?.nome ?? "—",
+    placa: n => ent(n)?.veiculos?.placa ?? "—", data: n => dataEntrega(n) ? fmtDate(dataEntrega(n)) : "—",
+    prazo: n => resultadoEntrega(n.previsao_entrega_na_baixa ?? n.previsao_entrega, dataEntrega(n)), peso: n => fmtKg(n.peso), valor: n => fmtBRL(n.valor),
+  };
+  const numeric: Record<string, (n: any) => number> = { nf: n => Number(n.numero), carga: n => Number(n.cargas?.numero ?? 0), data: n => Date.parse(dataEntrega(n) ?? "") || 0, peso: n => Number(n.peso ?? 0), valor: n => Number(n.valor ?? 0) };
+  const lista = sortRows(applyColumnFilters(base, cf, get), sort, get, numeric);
+  const th = (key: string, label: string, cls = "") => <FilterTh label={label} colKey={key} className={cls} options={() => cascadeOptions(base, cf, get, key)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
   return (
     <div>
       <DepositoTabs />
       <PageHeader title="Notas Entregues" subtitle={`${notas.length} nota(s) entregue(s) em ${grupos.length} fornecedor(es)`}
-        actions={<Input className="h-9 w-64" placeholder="Buscar NF, cliente, cidade..." value={q} onChange={(e) => setQ(e.target.value)} />} />
+        actions={<div className="flex flex-wrap items-center gap-2">{(hasActiveFilters(cf) || sort) && <Button size="sm" variant="ghost" onClick={() => { setCf({}); setSort(null); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}<Input aria-label="Buscar notas entregues" className="h-9 w-64" placeholder="Buscar NF, cliente, cidade..." value={q} onChange={(e) => setQ(e.target.value)} /></div>} />
       {grupos.length === 0 ? <div className="bg-card border rounded-md p-8 text-center text-muted-foreground">Nenhuma nota entregue ainda</div> : <>
         <nav className="mb-3 flex gap-1 flex-wrap">
           {grupos.map((g) => (
-            <button key={g.key} onClick={() => setAba(g.key)}
+            <Button variant="outline" key={g.key} onClick={() => { setAba(g.key); setCf({}); setSort(null); }}
               className={`px-3 py-1.5 text-sm font-semibold rounded-md border ${g.key === atual?.key ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground hover:text-foreground"}`}>
               {g.nome} <span className="opacity-70">({g.notas.length})</span>
-            </button>
+            </Button>
           ))}
         </nav>
         {atual?.cnpj && <p className="text-xs text-muted-foreground mb-2">CNPJ {atual.cnpj}</p>}
         <div className="bg-card border rounded-md overflow-x-auto">
           <table className="table-erp">
-            <thead><tr><th>Canhoto</th><th>NF</th><th>Cliente</th><th>Cidade</th><th>Modalidade</th><th>Carga</th><th>Motorista</th><th>Placa</th><th>Entregue em</th><th>Prazo</th><th className="text-right">Peso</th><th className="text-right">Valor</th>{isAdmin && <th />}</tr></thead>
+            <thead><tr>{th("canhoto", "Canhoto")}{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade")}{th("modalidade", "Modalidade")}{th("carga", "Carga")}{th("motorista", "Motorista")}{th("placa", "Placa")}{th("data", "Entregue em")}{th("prazo", "Prazo")}{th("peso", "Peso", "text-right")}{th("valor", "Valor", "text-right")}{isAdmin && <th />}</tr></thead>
             <tbody>
               {lista.map((n) => (
                 <tr key={n.id}>
@@ -103,7 +120,7 @@ function NotasEntreguesPage() {
                   {isAdmin && <td>{canhotos.has(n.id) && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => reverter(n)}>Reverter aprovação</Button>}</td>}
                 </tr>
               ))}
-              {lista.length === 0 && <tr><td colSpan={13} className="text-center py-6 text-muted-foreground">Nenhuma nota encontrada</td></tr>}
+              {lista.length === 0 && <tr><td colSpan={isAdmin ? 13 : 12} className="text-center py-6 text-muted-foreground">Nenhuma nota encontrada</td></tr>}
             </tbody>
           </table>
         </div>
