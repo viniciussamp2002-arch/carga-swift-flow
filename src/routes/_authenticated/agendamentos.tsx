@@ -176,10 +176,11 @@ function AgendamentosPage() {
         uniq(rs.map((r) => r.horario ?? "")), uniq(rs.map((r) => colGet.prot!(r))), uniq(rs.map((r) => colGet.rec!(r))), uniq(rs.map((r) => colGet.sit!(r))), uniq(rs.map((r) => colGet.carga!(r)))];
     });
     // Only the columns chosen in "Colunas da impressão" are printed.
-    const t = pickTable(AG_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: AG_PRINT_COLUMNS.map((c) => c.label), rows: rowsOut, right: [6, 7], widths: [20, 16, 13, 8, 9, 7, 8, 6, 13, 6, 9, 8, 11, 6], fit: 3 });
+    const t = pickTable(AG_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: AG_PRINT_COLUMNS.map((c) => c.label), rows: rowsOut, right: [6, 7], widths: [20, 16, 13, 8, 9, 7, 8, 6, 13, 6, 9, 8, 11, 6], fit: 3,
+      totals: AG_PRINT_COLUMNS.map((_, i) => (i === 6 ? fmtNum(sum(list, "peso"), 3) : i === 7 ? fmtNum(sum(list, "volumes")) : "")) });
     const widths = t.fit == null ? t.widths : widenColumn(t.widths ?? [], t.fit, t.rows.map((r) => String(r[t.fit!])));
-    const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`} | Peso: ${fmtNum(sum(list, "peso"), 3)} kg | Volumes: ${fmtNum(sum(list, "volumes"))}`],
-      tableHtml(t.head, t.rows, t.right, widths, t.fit));
+    const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`}`],
+      tableHtml(t.head, t.rows, t.right, widths, t.fit, t.totals));
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 

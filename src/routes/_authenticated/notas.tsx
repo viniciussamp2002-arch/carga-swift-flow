@@ -27,6 +27,7 @@ import { occurrenceState } from "@/lib/occurrence-rules";
 import { importGroupKey } from "@/lib/nfe-rules";
 import { EM_PLANEJAMENTO_LABEL, isEmPlanejamento, sortNotasFluxo } from "@/lib/default-order";
 import { fitOneLine, groupedNumberWidth } from "@/lib/print-fit";
+import { totalsRowHtml } from "@/lib/print-report";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { CargaLink } from "@/components/Consulta";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
@@ -436,15 +437,18 @@ function NotasPage() {
       const fit = fitOneLine(v, (px[i] ?? 0) - 8);
       return `<td style="font-size:${fit.size}px;white-space:${fit.wrap ? "normal" : "nowrap"}">${esc(v)}</td>`;
     }).join("")}</tr>`).join("");
+    // Each total sits under its own column, so an unselected column prints no total.
+    const totals = cols.map((c) => c.key === "peso" ? totFiltro.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : c.key === "volumes" ? totFiltro.volumes.toLocaleString("pt-BR") : c.key === "valor" ? totFiltro.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "");
+    const totalRow = totalsRowHtml(totals, cols.flatMap((c, i) => (c.align === "right" ? [i] : [])));
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Notas Fiscais</title><style>
       @page{size:A4 landscape;margin:10mm}*{color:#000!important;background:#fff!important;box-sizing:border-box}
       body{font-family:Arial,sans-serif;font-size:10px;margin:0}h1{font-size:14px;margin:0 0 4px}p{margin:2px 0}
       table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:6px}th,td{border:1px solid #000;padding:2px 3px;text-align:left;vertical-align:middle;overflow-wrap:break-word;overflow:hidden}
-      th{font-weight:bold}.r{text-align:right}thead{display:table-header-group}tr{page-break-inside:avoid}</style></head><body>
+      th{font-weight:bold}.r{text-align:right}thead{display:table-header-group}tr{page-break-inside:avoid}tr.tot td{border-top:2px solid #000;font-size:11px;white-space:nowrap;overflow:visible}</style></head><body>
       <h1>Transmerida — Notas Fiscais / Depósito</h1>
       <p>Emitido em: ${new Date().toLocaleString("pt-BR")}</p><p>Filtros: ${esc(filtros)}</p>
-      <p>NFs: ${filtered.length}${grouped ? ` em ${groups.size} linha(s) agrupada(s)` : ""} | Peso: ${totFiltro.peso.toLocaleString("pt-BR")} kg | Volumes: ${totFiltro.volumes.toLocaleString("pt-BR")} | Valor: ${totFiltro.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-      <table>${colgroup}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+      <p>NFs: ${filtered.length}${grouped ? ` em ${groups.size} linha(s) agrupada(s)` : ""}</p>
+      <table>${colgroup}<thead><tr>${head}</tr></thead><tbody>${body}${totalRow}</tbody></table></body></html>`;
     const w = window.open("", "_blank");
     if (!w) { toast.error("Permita pop-ups para imprimir"); return; }
     w.document.write(html); w.document.close(); w.focus();

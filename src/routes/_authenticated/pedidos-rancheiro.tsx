@@ -121,8 +121,9 @@ function PedidosPage() {
     const list = selRows.length ? selRows : rows;
     const filtros = [busca && `Busca: ${busca}`, `Situação: ${visao}`, ...Object.entries(cf).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(", ")}`), selRows.length ? `${selRows.length} selecionado(s)` : ""].filter(Boolean).join(" | ");
     const tt = tot(list);
-    const ok = openReport("Relatório de Pedidos — Rancheiro", [`Filtros: ${filtros || "Nenhum"}`, `Pedidos: ${tt.n} | Peso: ${fmtNum(tt.peso, 3)} | Valor: ${fmtBRL(tt.valor)} | M³: ${fmtNum(tt.m3, 3)}`],
-      (() => { const t = pickTable(PEDIDO_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: PEDIDO_PRINT_COLUMNS.map((c) => c.label), rows: list.map((p: any) => PEDIDO_PRINT_COLUMNS.map((c) => get[c.key]!(p))), right: [8, 9, 10] }); return tableHtml(t.head, t.rows, t.right); })());
+    const ok = openReport("Relatório de Pedidos — Rancheiro", [`Filtros: ${filtros || "Nenhum"}`, `Pedidos: ${tt.n}`],
+      (() => { const t = pickTable(PEDIDO_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: PEDIDO_PRINT_COLUMNS.map((c) => c.label), rows: list.map((p: any) => PEDIDO_PRINT_COLUMNS.map((c) => get[c.key]!(p))), right: [8, 9, 10],
+        totals: PEDIDO_PRINT_COLUMNS.map((c) => (c.key === "peso" ? fmtNum(tt.peso, 3) : c.key === "valor" ? fmtBRL(tt.valor) : c.key === "m3" ? fmtNum(tt.m3, 3) : "")) }); return tableHtml(t.head, t.rows, t.right, undefined, undefined, t.totals); })());
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 

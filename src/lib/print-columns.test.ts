@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickTable, resolvePrintColumns } from "./print-columns";
+import { totalsRowHtml } from "./print-report";
 
 const all = [{ key: "nf", label: "NF" }, { key: "cliente", label: "Cliente" }, { key: "peso", label: "Peso" }];
 describe("resolvePrintColumns", () => {
@@ -19,6 +20,13 @@ describe("pickTable", () => {
     expect(r.fit).toBeUndefined();
     expect(r.right).toEqual([]);
     expect(r.widths).toEqual([100]);
+  });
+  it("total fica embaixo da própria coluna e some quando a coluna não é impressa", () => {
+    const t = { ...table, totals: ["", "", "30"] };
+    expect(pickTable(["nf", "cliente", "peso"], ["nf", "peso"], t).totals).toEqual(["", "30"]);
+    expect(pickTable(["nf", "cliente", "peso"], ["nf", "cliente"], t).totals).toEqual(["", ""]);
+    expect(totalsRowHtml(["", "30"], [1])).toBe('<tr class="tot"><td><b>TOTAL</b></td><td class="r"><b>30</b></td></tr>');
+    expect(totalsRowHtml(["", ""])).toBe("");
   });
   it("nunca imprime uma tabela vazia", () => expect(pickTable(["nf", "cliente", "peso"], [], table).head).toEqual(["NF", "Cliente", "Peso"]));
 });
