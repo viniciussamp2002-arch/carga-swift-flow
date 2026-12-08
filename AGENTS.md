@@ -22,7 +22,7 @@
 - Financial city simulation and persisted calculations share the same destination-rule resolver so disabled components and city replacement tariffs behave identically.
 - Office delivery (loose and dispatched-load notes, keeping the load link) uses transactional baixa_direta_entrega with a required canhoto and proof approval triggers; no fictitious load, so finance and Notas Entregues stay consistent.
 - Inbound printing projects load and fiscal-note fields through a shared browser-safe column registry so column selection changes only the report, never operational records.
-- Column filters use the shared Excel-style `FilterPopover`/`FilterTh` (src/components/ColumnFilter.tsx) with `cascadeOptions`, including returns stock, the combined manual/document returns list and delivered notes; filter display projections only so every screen behaves alike without changing operational records.
+- Column filters use the shared Excel-style `FilterPopover`/`FilterTh` (src/components/ColumnFilter.tsx) with `cascadeOptions`, so every screen filters the same way.
 - NF and outbound-load numbers open the single shared consultation panel (`NotaLink`/`CargaLink` → `ConsultaHost` in src/components/Consulta.tsx), keyed by record id, so every module shows the same summary.
 - Client display names come from `useClientAliases` (alias by normalized CNPJ); scheduling uses `necessita_agendamento`, independent of the alias.
 - Freight billing uses office RPCs (enviar_cobranca, registrar/estornar pagamento, cancelar_cobranca) with append-only payments; stages are derived, and billed notes block freight recalculation.

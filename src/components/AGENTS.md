@@ -1,0 +1,1 @@
+- ReturnsWorkspace filters display projections using shared FilterTh/cascadeOptions; manual and photographed returns share one filtered sequence so sorting and counts include both origins without changing operational records.
