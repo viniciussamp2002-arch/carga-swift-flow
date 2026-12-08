@@ -63,3 +63,22 @@ export const lerDocumentoEscritorio = createServerFn({ method: "POST" })
     // Nested note rows are returned as one JSON string so the reply stays a plain serializable value.
     return { erro, json: JSON.stringify({ leitura, candidatos }) };
   });
+
+/** Reads one photo that may show several delivery receipts (grouped delivery of a romaneio). Suggests only; never writes. */
+export const lerCanhotosAgrupados = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ path: z.string().min(10).max(300) }))
+  .handler(async ({ data, context }) => {
+    if (!data.path.startsWith(`escritorio/${context.userId}/`)) throw new Error("Acesso não autorizado");
+    const { data: file, error: fe } = await context.supabase.storage.from("comprovantes").download(data.path);
+    if (fe || !file) throw new Error("Foto não encontrada ou acesso não autorizado");
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    try {
+      const { readGroupedProofs } = await import("./grouped-proofs.server");
+      return { erro: null as string | null, canhotos: await readGroupedProofs(`data:${file.type || "image/jpeg"};base64,${btoa(bin)}`) };
+    } catch (e) {
+      console.error("Leitura de canhotos agrupados falhou", e);
+      return { erro: "Leitura automática indisponível — marque as notas manualmente" as string | null, canhotos: [] };
+    }
+  });

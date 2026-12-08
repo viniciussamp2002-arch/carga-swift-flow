@@ -21,6 +21,8 @@ import { canAddNotesToOutboundLoad } from "@/lib/load-lifecycle";
 import { cityKey } from "@/lib/planning";
 import { RomaneioFormDialog } from "@/components/RomaneioEdit";
 import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
+import { BaixaAgrupadaDialog } from "@/components/BaixaAgrupadaDialog";
+import { CanhotoButtons } from "@/components/Canhoto";
 import { canEditRomaneio, finalizationIssues, returnIsPending, romaneioFinance, romaneioProgress, romaneioSituacao, ROMANEIO_STATUS_LABEL } from "@/lib/romaneio";
 import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
@@ -30,7 +32,7 @@ import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
 const ROMANEIO_PRINT_COLUMNS = [{ key: "nf", label: "Nota fiscal", w: 14 }, { key: "cliente", label: "Cliente", w: 40 }, { key: "cidade", label: "Cidade", w: 24 }, { key: "peso", label: "Peso (kg)", w: 12, right: true }, { key: "volumes", label: "Volumes", w: 10, right: true }];
 import { NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtKg, fmtNum } from "@/lib/format";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ListChecks, PackagePlus, Calculator, Pencil, Printer, RotateCcw, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, ChevronDown, ChevronRight, ListChecks, PackagePlus, Calculator, Pencil, Printer, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 const NOTE = "id,numero,cliente,cnpj_destinatario,cnpj_emissor,fornecedor,cidade,uf,peso,volumes,valor,status,recebida,carga_id,planejamento_id,romaneio_id,origem,cargas:carga_id(numero,status,situacao),planejamento:planejamento_id(numero)";
@@ -174,9 +176,10 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
 }
 
 function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: any; data: NonNullable<ReturnType<typeof useRomaneios>["data"]>; prog: ReturnType<typeof romaneioProgress>; alias: (c: string, cnpj: string | null) => string; onPrint: () => void }) {
-  const { canWrite, canFinance } = useAuth();
+  const { canWrite, canFinance, user } = useAuth();
   const qc = useQueryClient();
   const [devOpen, setDevOpen] = useState(false);
+  const [baixaOpen, setBaixaOpen] = useState(false);
   const [verFin, setVerFin] = useState(false);
   const [editar, setEditar] = useState(false);
   const editavel = canWrite && romaneio.id !== LEGACY && canEditRomaneio(romaneio.status);
@@ -186,6 +189,20 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
     onError: (e: Error) => toast.error(e.message),
   });
   const notas: any[] = romaneio.notas;
+  const notaIds = useMemo(() => notas.map((n) => n.id as string), [notas]);
+  // Approved receipt photo of each note (latest), so the photo stays visible inside the romaneio.
+  const { data: canhotos = new Map<string, any>() } = useQuery({
+    queryKey: ["romaneio-canhotos", notaIds], enabled: canWrite && notaIds.length > 0,
+    queryFn: async () => {
+      const map = new Map<string, any>();
+      for (const c of chunks(notaIds)) {
+        const q = await supabase.from("comprovantes").select("id,nota_id,storage_path,revisado_em").in("nota_id", c).eq("status", "aprovado").eq("tipo_documento", "canhoto").order("revisado_em", { ascending: false });
+        if (q.error) throw q.error;
+        for (const x of q.data ?? []) if (x.nota_id && !map.has(x.nota_id)) map.set(x.nota_id, x);
+      }
+      return map;
+    },
+  });
   const devs = data.devolucoes.filter((x) => notas.some((n) => n.id === x.nota_origem_id));
   const fin = romaneioFinance(notas, data.financeiro.map((f: any) => ({ nota_fiscal_id: f.nota_fiscal_id, valor_manual: f.valor_manual, calculo: Array.isArray(f.calculo) ? f.calculo[0] ?? null : f.calculo })), devs);
   const issues = finalizationIssues(prog, devs, canFinance ? fin.pendentes : 0);
@@ -204,6 +221,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
         {editavel && <Button size="sm" variant="outline" className="h-8" onClick={() => setEditar(true)}><Pencil className="h-3.5 w-3.5 mr-1" />Editar romaneio</Button>}
         {canWrite && (editavel || romaneio.id === LEGACY) && <Link to="/pedidos-rancheiro" search={{ area: "faturamento", rom: romaneio.id }}><Button size="sm" variant="outline" className="h-8"><ListChecks className="h-3.5 w-3.5 mr-1" />{romaneio.id === LEGACY ? "Dividir em romaneios" : "Organizar notas"}</Button></Link>}
         {editavel && notas.length === 0 && <Button size="sm" variant="outline" className="h-8 text-destructive" disabled={excluir.isPending} onClick={() => { if (window.confirm(`Excluir o romaneio ${romaneio.numero}? Ele está sem notas.`)) excluir.mutate(); }}><Trash2 className="h-3.5 w-3.5 mr-1" />Excluir romaneio</Button>}
+        {canWrite && user && romaneio.id !== LEGACY && romaneio.status !== "finalizado" && <Button size="sm" variant="outline" className="h-8" disabled={!notas.some((n) => n.status !== "entregue")} title={notas.some((n) => n.status !== "entregue") ? "Anexar fotos com vários canhotos e dar baixa em várias notas de uma vez" : "Todas as notas já estão entregues"} onClick={() => setBaixaOpen(true)}><Camera className="h-3.5 w-3.5 mr-1" />Dar baixa agrupada</Button>}
         {canWrite && romaneio.id !== LEGACY && <Button size="sm" variant="outline" className="h-8" onClick={() => setDevOpen(true)}><RotateCcw className="h-3.5 w-3.5 mr-1" />Registrar Devolução</Button>}
         {canWrite && romaneio.status === "faturado" && romaneio.id !== LEGACY && <Button size="sm" className="h-8" disabled={finalizar.isPending || issues.bloqueios.length > 0 || notas.length === 0} title={issues.bloqueios.join(" • ") || (notas.length ? undefined : "Romaneio sem notas")}
           onClick={() => { if (window.confirm(`Finalizar o romaneio ${romaneio.numero}?${issues.avisos.length ? `\n\nAtenção:\n- ${issues.avisos.join("\n- ")}` : ""}\n\nA cobrança não precisa estar paga. O romaneio vai para Finalizados com toda a composição preservada.`)) finalizar.mutate(); }}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Finalizar Romaneio</Button>}
@@ -220,7 +238,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
         <td>{!n.recebida ? "Aguardando disponibilidade física" : NOTA_STATUS_LABEL[n.status] ?? n.status}{data.pendentes.has(n.id) && n.status !== "entregue" ? " • canhoto aguardando aprovação" : ""}</td>
         <td><OcorrenciaBadge nota={n} /></td>
         <td>{ds.length ? <span className="inline-flex flex-wrap items-center gap-1">{ds.map((x) => <span key={x.id} className="inline-flex items-center gap-1">D{x.controle}{x.numero_nf ? ` (NF ${x.numero_nf})` : ""}{canWrite ? <ReturnWeightButton devolucao={x} /> : returnIsPending(x) ? " • peso pendente" : ` • ${fmtNum(Number(x.peso_devolvido), 3)} kg`}</span>)}</span> : "—"}</td>
-        {canWrite && <td><BaixaEntregaButton nota={n} /></td>}
+        {canWrite && <td><div className="flex flex-wrap items-center gap-1"><BaixaEntregaButton nota={n} />{canhotos.get(n.id) && <CanhotoButtons canhoto={canhotos.get(n.id)} numero={n.numero} />}</div></td>}
       </tr>; })}{!notas.length && <tr><td colSpan={canWrite ? 9 : 8} className="text-muted-foreground">Sem notas.</td></tr>}</tbody></table></div>
     {canFinance && <div className="rounded-md border bg-card p-2">
       <div className="flex flex-wrap items-center gap-2 mb-2"><h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Resumo Financeiro do Romaneio</h4>
