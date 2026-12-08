@@ -18,6 +18,8 @@ type PrintNote = {
   peso?: number | null;
   volumes?: number | null;
   valor?: number | null;
+  /** CT-e / NFS-e number already written on the note, when the report asks for it */
+  cte?: string | null;
 };
 type PrintColumn = {
   key: string;
@@ -45,6 +47,7 @@ export const INBOUND_PRINT_COLUMNS: PrintColumn[] = [
   { key: "peso", label: "Peso (kg)", weight: 7, numeric: true, value: (_, n) => fmtNum(n.peso, 3) },
   { key: "volumes", label: "Volumes", weight: 5, numeric: true, value: (_, n) => fmtNum(n.volumes) },
   { key: "valor", label: "Valor NF", weight: 8, numeric: true, value: (_, n) => fmtBRL(n.valor) },
+  { key: "cte", label: "CT-e", weight: 7, value: (_, n) => n.cte || "—" },
 ];
 
 export const DEFAULT_INBOUND_PRINT_COLUMNS = ["transporte", "transportadora", "carregamento", "nf", "fornecedor", "cliente", "cidade", "uf", "peso", "volumes", "valor"];
@@ -60,6 +63,7 @@ export function mergePrintNotes(notes: PrintNote[]): PrintNote {
     fornecedor: uniq(notes.map((n) => n.fornecedor)), cliente: uniq(notes.map((n) => n.cliente)),
     cidade: uniq(notes.map((n) => n.cidade)), uf: uniq(notes.map((n) => n.uf)),
     peso: total(notes.map((n) => n.peso)), volumes: total(notes.map((n) => n.volumes)), valor: total(notes.map((n) => n.valor)),
+    cte: [...new Set(notes.map((n) => (n.cte ?? "").trim()).filter(Boolean))].join(", "),
   };
 }
 

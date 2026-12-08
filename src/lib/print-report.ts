@@ -35,6 +35,12 @@ export function tableHtml(head: string[], rows: (string | number)[][], right: nu
   return `<table${cols ? ' class="fixed"' : ""}>${cols}<thead><tr>${head.map((h, i) => cell(h, i, "th")).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => cell(v, i, "td")).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
+/** Total line for a table whose numeric columns come last: the label spans the text columns; with none printed, everything goes on one line. */
+export function totalRowHtml(label: string, textCols: number, numbers: { label: string; value: string }[]) {
+  if (!textCols) return `<tr><td colspan="${Math.max(numbers.length, 1)}"><b>${esc(label)}${numbers.map((n) => ` | ${esc(n.label)}: ${esc(n.value)}`).join("")}</b></td></tr>`;
+  return `<tr><td colspan="${textCols}" class="r"><b>${esc(label)}</b></td>${numbers.map((n) => `<td class="r"><b>${esc(n.value)}</b></td>`).join("")}</tr>`;
+}
+
 export function openReport(title: string, meta: string[], body: string): boolean {
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
     @page{size:A4 landscape;margin:10mm}*{color:#000!important;background:#fff!important}

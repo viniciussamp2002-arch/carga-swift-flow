@@ -22,6 +22,12 @@ import { PEDIDO_FIELDS, PEDIDO_STATUS_LABEL, buildPedido, guessMapping, leadTime
 import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
 import { openReport, tableHtml } from "@/lib/print-report";
+import { pickTable } from "@/lib/print-columns";
+import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+
+/** Printed columns, in the order of the pedido getters (`get`) of the page. */
+const PEDIDO_PRINT_COLUMNS = [{ key: "numero", label: "Pedido" }, { key: "cliente", label: "Cliente" }, { key: "cnpj", label: "CNPJ" }, { key: "rota", label: "Rota" }, { key: "cidade", label: "Cidade" }, { key: "tela", label: "Data na tela" },
+  { key: "lead", label: "Lead time" }, { key: "fat", label: "Faturamento" }, { key: "peso", label: "Peso" }, { key: "valor", label: "Valor" }, { key: "m3", label: "M³" }, { key: "status", label: "Status" }, { key: "romaneio", label: "Romaneio" }];
 import { RomaneioPrepDialog, RomaneiosArea } from "@/components/Romaneios";
 import { FaturamentoArea } from "@/components/RancheiroFaturamento";
 import { RomaneioFormDialog } from "@/components/RomaneioEdit";
@@ -110,13 +116,13 @@ function PedidosPage() {
 
   const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(base, cf, get, k)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
 
+  const printCols = usePrintColumns("pedidos-rancheiro", PEDIDO_PRINT_COLUMNS);
   function imprimir() {
     const list = selRows.length ? selRows : rows;
     const filtros = [busca && `Busca: ${busca}`, `Situação: ${visao}`, ...Object.entries(cf).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(", ")}`), selRows.length ? `${selRows.length} selecionado(s)` : ""].filter(Boolean).join(" | ");
     const tt = tot(list);
     const ok = openReport("Relatório de Pedidos — Rancheiro", [`Filtros: ${filtros || "Nenhum"}`, `Pedidos: ${tt.n} | Peso: ${fmtNum(tt.peso, 3)} | Valor: ${fmtBRL(tt.valor)} | M³: ${fmtNum(tt.m3, 3)}`],
-      tableHtml(["Pedido", "Cliente", "CNPJ", "Rota", "Cidade", "Data na tela", "Lead time", "Faturamento", "Peso", "Valor", "M³", "Status", "Romaneio"],
-        list.map((p: any) => Object.keys(get).map((k) => get[k]!(p))), [8, 9, 10]));
+      (() => { const t = pickTable(PEDIDO_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: PEDIDO_PRINT_COLUMNS.map((c) => c.label), rows: list.map((p: any) => PEDIDO_PRINT_COLUMNS.map((c) => get[c.key]!(p))), right: [8, 9, 10] }); return tableHtml(t.head, t.rows, t.right); })());
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 
@@ -126,6 +132,7 @@ function PedidosPage() {
         actions={<>
           {canWrite && <><Button size="sm" variant="outline" className="h-9" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4 mr-1" />IMPORTAR PEDIDOS</Button>
             <Button size="sm" variant="outline" className="h-9" onClick={() => setForm({})}><Plus className="h-4 w-4 mr-1" />Pedido manual</Button></>}
+          <PrintColumnsMenu cols={printCols} />
           <Button size="sm" variant="outline" className="h-9" onClick={imprimir}><Printer className="h-4 w-4 mr-1" />IMPRIMIR</Button>
           {canWrite && <Button size="sm" className="h-9" disabled={!aptos.length} onClick={() => setFaturar(true)}><Receipt className="h-4 w-4 mr-1" />GERAR ROMANEIO{aptos.length ? ` (${aptos.length})` : ""}</Button>}
         </>} />

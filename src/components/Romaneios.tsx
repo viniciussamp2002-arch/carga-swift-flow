@@ -24,7 +24,10 @@ import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
 import { canEditRomaneio, finalizationIssues, returnIsPending, romaneioFinance, romaneioProgress, romaneioSituacao, ROMANEIO_STATUS_LABEL } from "@/lib/romaneio";
 import { hojeTeresina } from "@/lib/deadline-rules";
 import { parseNFeXml, type ParsedNFe } from "@/lib/xml-parser";
-import { esc, openReport } from "@/lib/print-report";
+import { esc, openReport, totalRowHtml } from "@/lib/print-report";
+import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+
+const ROMANEIO_PRINT_COLUMNS = [{ key: "nf", label: "Nota fiscal", w: 14 }, { key: "cliente", label: "Cliente", w: 40 }, { key: "cidade", label: "Cidade", w: 24 }, { key: "peso", label: "Peso (kg)", w: 12, right: true }, { key: "volumes", label: "Volumes", w: 10, right: true }];
 import { NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtKg, fmtNum } from "@/lib/format";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, ListChecks, PackagePlus, Calculator, Pencil, Printer, RotateCcw, Trash2, Upload, X } from "lucide-react";
@@ -104,13 +107,18 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
   const selNotas = rows.filter((l: any) => sel.has(l.id)).flatMap((l: any) => l.notas);
   const toggle = (set: Set<string>, id: string) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); return s; };
 
+  const printCols = usePrintColumns("romaneios", ROMANEIO_PRINT_COLUMNS);
   function imprimir(list: any[]) {
+    const cols = ROMANEIO_PRINT_COLUMNS.filter((c) => printCols.selected.includes(c.key));
+    const total = cols.reduce((a, c) => a + c.w, 0);
+    const text = cols.filter((c) => !c.right).length;
+    const value: Record<string, (n: any) => string> = { nf: (n) => String(n.numero ?? ""), cliente: (n) => alias(n.cliente, n.cnpj_destinatario), cidade: (n) => cityKey(n), peso: (n) => fmtNum(n.peso, 3), volumes: (n) => fmtNum(n.volumes) };
     const body = list.map((l) => `<h2>${l.id === LEGACY ? "Notas sem romaneio" : `ROMANEIO ${esc(l.numero)}`} — ${esc(supplierName(l.fornecedor || l.notas[0]?.fornecedor || "Rancheiro"))}${l.data ? ` — ${d(l.data)}` : ""}</h2>
       <p>Cidades: ${esc([...new Set(l.notas.map(cityKey))].join(", ") || "—")}</p>
-      <table class="fixed"><colgroup><col style="width:14%"><col style="width:40%"><col style="width:24%"><col style="width:12%"><col style="width:10%"></colgroup>
-      <thead><tr><th>Nota fiscal</th><th>Cliente</th><th>Cidade</th><th class="r">Peso (kg)</th><th class="r">Volumes</th></tr></thead><tbody>
-      ${[...l.notas].sort((a: any, b: any) => cityKey(a).localeCompare(cityKey(b), "pt-BR") || String(a.cliente).localeCompare(String(b.cliente), "pt-BR")).map((n: any) => `<tr><td>${esc(n.numero)}</td><td>${esc(alias(n.cliente, n.cnpj_destinatario))}</td><td>${esc(cityKey(n))}</td><td class="r">${fmtNum(n.peso, 3)}</td><td class="r">${fmtNum(n.volumes)}</td></tr>`).join("")}
-      <tr><td colspan="3" class="r"><b>TOTAL — ${l.notas.length} nota(s)</b></td><td class="r"><b>${fmtNum(sum(l.notas, "peso"), 3)}</b></td><td class="r"><b>${fmtNum(sum(l.notas, "volumes"))}</b></td></tr></tbody></table>`).join("");
+      <table class="fixed"><colgroup>${cols.map((c) => `<col style="width:${((c.w / total) * 100).toFixed(2)}%">`).join("")}</colgroup>
+      <thead><tr>${cols.map((c) => `<th${c.right ? ' class="r"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
+      ${[...l.notas].sort((a: any, b: any) => cityKey(a).localeCompare(cityKey(b), "pt-BR") || String(a.cliente).localeCompare(String(b.cliente), "pt-BR")).map((n: any) => `<tr>${cols.map((c) => `<td${c.right ? ' class="r"' : ""}>${esc(value[c.key]!(n))}</td>`).join("")}</tr>`).join("")}
+      ${totalRowHtml(`TOTAL — ${l.notas.length} nota(s)`, text, cols.filter((c) => c.right).map((c) => ({ label: c.label, value: c.key === "peso" ? fmtNum(sum(l.notas, "peso"), 3) : fmtNum(sum(l.notas, "volumes")) })))}</tbody></table>`).join("");
     if (!openReport("Relação de Romaneios — Rancheiro", [`${list.length} romaneio(s)`], body)) toast.error("Permita pop-ups para imprimir");
   }
 
@@ -121,7 +129,8 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
       <div><Label className="text-[10px] block">Até</Label><Input type="date" className="h-8 w-36" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
       <select aria-label="Situação" className="h-8 rounded-md border bg-background px-2 text-sm" value={sit} onChange={(e) => setSit(e.target.value)}><option value="">Todas as situações</option>{situacoes.map((s) => <option key={s}>{s}</option>)}</select>
       {(busca || de || ate || sit) && <Button size="sm" variant="ghost" className="h-8" onClick={() => { setBusca(""); setDe(""); setAte(""); setSit(""); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}
-      <Button size="sm" variant="outline" className="h-8 ml-auto" disabled={!rows.length} onClick={() => imprimir(sel.size ? rows.filter((l: any) => sel.has(l.id)) : rows.filter((l: any) => l.notas.length))}><Printer className="h-4 w-4 mr-1" />Imprimir relação{sel.size ? ` (${sel.size})` : ""}</Button>
+      <span className="ml-auto"><PrintColumnsMenu cols={printCols} className="h-8" /></span>
+      <Button size="sm" variant="outline" className="h-8" disabled={!rows.length} onClick={() => imprimir(sel.size ? rows.filter((l: any) => sel.has(l.id)) : rows.filter((l: any) => l.notas.length))}><Printer className="h-4 w-4 mr-1" />Imprimir relação{sel.size ? ` (${sel.size})` : ""}</Button>
     </div>
     {sel.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
       <b>{sel.size} romaneio(s)</b><span>{selNotas.length} nota(s)</span><span>Peso <b>{fmtKg(sum(selNotas, "peso"))}</b></span><span>Volumes <b>{fmtNum(sum(selNotas, "volumes"))}</b></span>

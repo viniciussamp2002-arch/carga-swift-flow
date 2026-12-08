@@ -27,6 +27,13 @@ import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { canAddNotesToOutboundLoad, canOfficeDeliverNote } from "@/lib/load-lifecycle";
 import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
 import { openReport, tableHtml, widenColumn } from "@/lib/print-report";
+import { pickTable } from "@/lib/print-columns";
+import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+
+const AG_PRINT_COLUMNS = [{ key: "cliente", label: "Cliente" }, { key: "fornecedor", label: "Fornecedor" }, { key: "cidade", label: "Cidade" }, { key: "nf", label: "Nota fiscal" }, { key: "data", label: "Data de agendamento" },
+  { key: "solicitado", label: "Solicitado" }, { key: "peso", label: "Peso" }, { key: "volumes", label: "Volumes" }, { key: "obs", label: "Observação" },
+  { key: "horario", label: "Horário" }, { key: "protocolo", label: "Protocolo" }, { key: "recebimento", label: "Recebimento" }, { key: "situacao", label: "Situação" }, { key: "carga", label: "Carga" }];
+const AG_PRINT_DEFAULT = ["cliente", "fornecedor", "cidade", "nf", "data", "solicitado", "peso", "volumes", "obs"];
 import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import { FilterTh } from "@/components/ColumnFilter";
@@ -155,6 +162,7 @@ function AgendamentosPage() {
   const selNotas = rows.filter((r: any) => marc.has(r.nota.id)).map((r: any) => r.nota);
   const totSel = selNotas.reduce((a: { peso: number; volumes: number }, n: any) => ({ peso: a.peso + Number(n.peso ?? 0), volumes: a.volumes + Number(n.volumes ?? 0) }), { peso: 0, volumes: 0 });
   const pickNotas = (ids: string[], on: boolean) => { const s = new Set(marc); ids.forEach((i) => (on ? s.add(i) : s.delete(i))); setMarc(s); };
+  const printCols = usePrintColumns("agendamentos", AG_PRINT_COLUMNS, AG_PRINT_DEFAULT);
   function imprimir() {
     const list = marc.size ? visible.filter((r: any) => marc.has(r.nota.id)) : visible;
     // The print follows the screen: grouped view prints one line per client + supplier + date, on a fixed column grid.
@@ -164,11 +172,14 @@ function AgendamentosPage() {
     const rowsOut = lines.map((rs) => {
       const st = triState(rs.map((r) => !!r.solicitado));
       return [clienteNome(rs[0].nota), supplierName(rs[0].nota.fornecedor, rs[0].nota.cnpj_emissor), uniq(rs.map((r) => colGet.cid!(r))), rs.map((r) => r.nota.numero).join(", "), colGet.data!(rs[0]) || "Sem data",
-        st === true ? "Sim" : st === false ? "Não" : "Parcial", fmtNum(sum(rs, "peso"), 3), fmtNum(sum(rs, "volumes")), uniq(rs.map((r) => r.observacoes ?? ""))];
+        st === true ? "Sim" : st === false ? "Não" : "Parcial", fmtNum(sum(rs, "peso"), 3), fmtNum(sum(rs, "volumes")), uniq(rs.map((r) => r.observacoes ?? "")),
+        uniq(rs.map((r) => r.horario ?? "")), uniq(rs.map((r) => colGet.prot!(r))), uniq(rs.map((r) => colGet.rec!(r))), uniq(rs.map((r) => colGet.sit!(r))), uniq(rs.map((r) => colGet.carga!(r)))];
     });
-    const widths = widenColumn([20, 16, 13, 8, 9, 7, 8, 6, 13], 3, rowsOut.map((r) => String(r[3])));
+    // Only the columns chosen in "Colunas da impressão" are printed.
+    const t = pickTable(AG_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: AG_PRINT_COLUMNS.map((c) => c.label), rows: rowsOut, right: [6, 7], widths: [20, 16, 13, 8, 9, 7, 8, 6, 13, 6, 9, 8, 11, 6], fit: 3 });
+    const widths = t.fit == null ? t.widths : widenColumn(t.widths ?? [], t.fit, t.rows.map((r) => String(r[t.fit!])));
     const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`} | Peso: ${fmtNum(sum(list, "peso"), 3)} kg | Volumes: ${fmtNum(sum(list, "volumes"))}`],
-      tableHtml(["Cliente", "Fornecedor", "Cidade", "Nota fiscal", "Data de agendamento", "Solicitado", "Peso", "Volumes", "Observação"], rowsOut, [6, 7], widths, 3));
+      tableHtml(t.head, t.rows, t.right, widths, t.fit));
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 
@@ -202,6 +213,7 @@ function AgendamentosPage() {
           <Button size="icon" variant="outline" className="h-9 w-9" disabled={!hist.canUndo} title={hist.nextUndo ? `Desfazer: ${hist.nextUndo} (Ctrl+Z)` : "Nada para desfazer"} aria-label="Desfazer" onClick={() => hist.undo().catch((e) => toast.error(e.message))}><Undo2 className="h-4 w-4" /></Button>
           <Button size="icon" variant="outline" className="h-9 w-9" disabled={!hist.canRedo} title={hist.nextRedo ? `Refazer: ${hist.nextRedo} (Ctrl+Y)` : "Nada para refazer"} aria-label="Refazer" onClick={() => hist.redo().catch((e) => toast.error(e.message))}><Redo2 className="h-4 w-4" /></Button>
           <AgendaBell />
+          <PrintColumnsMenu cols={printCols} />
           <Button size="sm" variant="outline" className="h-9" onClick={imprimir}><Printer className="h-4 w-4 mr-1" />Imprimir relação</Button>
           <Button size="sm" variant="outline" className="h-9" onClick={exportar}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button></div>} />
       <div className="mb-2 flex gap-1">

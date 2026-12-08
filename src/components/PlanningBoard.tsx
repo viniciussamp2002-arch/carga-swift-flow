@@ -18,7 +18,8 @@ import { useClientAliases } from "@/hooks/useClientAliases";
 import { useAuth } from "@/hooks/useAuth";
 import { fmtDate, fmtKg, fmtNum } from "@/lib/format";
 import { orderedCities, planLayout, planTotals, planTree, splitRomaneios, withWholeRomaneios, type PlanNote } from "@/lib/planning";
-import { printPlans } from "@/lib/planning-print";
+import { PLAN_PRINT_COLUMNS, printPlans } from "@/lib/planning-print";
+import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
 import { toast } from "sonner";
 import { ChevronDown, ChevronRight, GripVertical, Merge, Plus, Printer, Send, Trash2 } from "lucide-react";
 
@@ -33,12 +34,14 @@ export function PlanningBoard({ focus }: { focus?: string | undefined }) {
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [novo, setNovo] = useState(false);
   useEffect(() => { if (focus) setOpen((s) => new Set(s).add(focus)); }, [focus]);
-  const print = (list: Planejamento[]) => { if (!list.length) return; if (!printPlans(list, name, supplierName)) toast.error("Permita pop-ups para imprimir"); };
+  const printCols = usePrintColumns("planejamentos", PLAN_PRINT_COLUMNS);
+  const print = (list: Planejamento[]) => { if (!list.length) return; if (!printPlans(list, name, supplierName, printCols.selected)) toast.error("Permita pop-ups para imprimir"); };
   const toggle = (set: Set<string>, id: string) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); return s; };
 
   return <div>
     <div className="mb-2 flex flex-wrap items-center gap-2">
       {canWrite && <Button size="sm" className="h-8" onClick={() => setNovo(true)}><Plus className="h-4 w-4 mr-1" />Novo planejamento</Button>}
+      <PrintColumnsMenu cols={printCols} className="h-8" />
       <Button size="sm" variant="outline" className="h-8" disabled={!marked.size} onClick={() => print(planos.filter((p) => marked.has(p.id)))}><Printer className="h-4 w-4 mr-1" />Imprimir selecionados{marked.size ? ` (${marked.size})` : ""}</Button>
       <Button size="sm" variant="outline" className="h-8" disabled={!planos.length} onClick={() => print(planos)}><Printer className="h-4 w-4 mr-1" />Imprimir todos</Button>
       <span className="text-xs text-muted-foreground">Para incluir notas, selecione-as em Depósito, Agendamentos ou Rancheiro e use <b>Planejar</b>.</span>

@@ -30,14 +30,14 @@ import { useOcorrencias } from "@/components/Ocorrencias";
 import { InboundOccurrenceItems } from "@/components/InboundOccurrenceItems";
 import { LoadLifecycleActions, LoadStateFilter, LoadStateInfo } from "@/components/LoadLifecycle";
 import { canAddInboundNotes, inboundStatusOptions, LOAD_STATE_LABEL } from "@/lib/load-lifecycle";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ReceivingOccurrenceDocuments } from "@/components/ReceivingOccurrenceDocuments";
 import { useSearch, useNavigate } from "@tanstack/react-router";
 import { FilterTh } from "@/components/ColumnFilter";
 import { sortByDataCarregamento } from "@/lib/default-order";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
 import { esc, openReport, tableHtml, widenColumn } from "@/lib/print-report";
-import { Printer, Columns3 } from "lucide-react";
+import { Printer } from "lucide-react";
 import { inboundSuppliers, supplierCards } from "@/lib/inbound-supplier-cards";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { NotaLink } from "@/components/Consulta";
@@ -46,6 +46,9 @@ import { picklistPdf } from "@/lib/picklist-pdf";
 import { downloadBlob } from "@/lib/occurrence-pdf";
 import { ClipboardList, Layers } from "lucide-react";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
+import { CteImportButton, useNoteDocs } from "@/components/CteImport";
+import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { docLabel } from "@/lib/cte-import";
 import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData } from "@/lib/inbound-print-columns";
 
 export const Route = createFileRoute("/_authenticated/cargas-previstas")({
@@ -90,7 +93,8 @@ function CargasEntradaPage() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [printing, setPrinting] = useState(false);
   const [freteOpen, setFreteOpen] = useState(false);
-  const [printColumns, setPrintColumns] = useState<string[]>(DEFAULT_INBOUND_PRINT_COLUMNS);
+  const printCols = usePrintColumns("cargas-entrada", INBOUND_PRINT_COLUMNS, DEFAULT_INBOUND_PRINT_COLUMNS);
+  const printColumns = printCols.selected;
   const alias = useClientAliases();
   const supplierName = useSupplierNames();
   const [visao, setVisao] = useState<"fornecedor" | "todas">("fornecedor");
@@ -117,9 +121,14 @@ function CargasEntradaPage() {
     try {
       const { data: ns, error } = await supabase.from("notas_fiscais").select("id,carga_entrada_id,grupo_importacao,numero,fornecedor,cnpj_emissor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor").in("carga_entrada_id", list.map((c: any) => c.id)).order("numero");
       if (error) throw error;
+      const docs = new Map<string, string>();
+      if (printColumns.includes("cte")) for (let i = 0; i < (ns ?? []).length; i += 200) {
+        const r = await supabase.from("documentos_cobranca_nota").select("nota_id,tipo,numero").in("nota_id", (ns ?? []).slice(i, i + 200).map((n) => n.id));
+        for (const d of r.data ?? []) docs.set(d.nota_id, docLabel(d));
+      }
       let body = ""; const all = new Map<string, any>();
       for (const c of list) {
-        const notas = [...new Map((ns ?? []).filter((n) => n.carga_entrada_id === c.id).map((n) => [n.id, { ...n, cliente: alias(n.cliente, n.cnpj_destinatario), fornecedor: supplierName(n.fornecedor, n.cnpj_emissor) }])).values()];
+        const notas = [...new Map((ns ?? []).filter((n) => n.carga_entrada_id === c.id).map((n) => [n.id, { ...n, cliente: alias(n.cliente, n.cnpj_destinatario), fornecedor: supplierName(n.fornecedor, n.cnpj_emissor), cte: docs.get(n.id) ?? "" }])).values()];
         notas.forEach((n) => all.set(n.id, n));
         const t = sum(notas);
         // Notes imported together (same import group) print on one line, as in the grouped view.
@@ -160,20 +169,8 @@ function CargasEntradaPage() {
               {Object.entries(ENTRADA_STATUS_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
           </Select>
           {hasActiveFilters(cf) || sort ? <Button size="sm" variant="ghost" className="h-9" onClick={() => { setCf({}); setSort(null); }}>Limpar filtros</Button> : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-9" disabled={printing}><Columns3 className="h-4 w-4 mr-1" />Colunas da impressão</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              {INBOUND_PRINT_COLUMNS.map((column) => <DropdownMenuCheckboxItem key={column.key}
-                checked={printColumns.includes(column.key)} onSelect={(e) => e.preventDefault()}
-                disabled={printColumns.length === 1 && printColumns.includes(column.key)}
-                onCheckedChange={(checked) => setPrintColumns((current) => checked ? [...current, column.key] : current.filter((key) => key !== column.key))}>
-                {column.label}
-              </DropdownMenuCheckboxItem>)}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setPrintColumns(INBOUND_PRINT_COLUMNS.map((column) => column.key))}>Selecionar todas</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setPrintColumns(DEFAULT_INBOUND_PRINT_COLUMNS)}>Restaurar padrão</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <CteImportButton />
+          <PrintColumnsMenu cols={printCols} disabled={printing} />
           {canFinance && <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id))} onClick={() => setFreteOpen(true)}><Calculator className="h-4 w-4 mr-1" />CONSULTAR FRETE{sel.size ? ` (${sel.size})` : ""}</Button>}
           <Button size="sm" variant="outline" className="h-9" disabled={!rows.some((c) => sel.has(c.id)) || !printColumns.length || printing} onClick={imprimirCargas}><Printer className="h-4 w-4 mr-1" />IMPRIMIR CARGAS{sel.size ? ` (${sel.size})` : ""}</Button>
           {canWrite && <Button size="sm" className="h-9" onClick={() => setForm({ ...EMPTY })}><Plus className="h-4 w-4 mr-1" />Nova carga de entrada</Button>}
@@ -300,6 +297,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const [freteNotas, setFreteNotas] = useState<any[] | null>(null);
   const [ocNota, setOcNota] = useState<any>(null);
   const [agrupando, setAgrupando] = useState(false);
+  const noteDocs = useNoteDocs();
   const { data } = useQuery({
     queryKey: ["carga-entrada", id],
     queryFn: async () => {
@@ -436,6 +434,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Agrupado</Button>
               <Button size="sm" variant="outline" disabled={importando} onClick={() => { importMode.current = "individual"; xmlRef.current?.click(); }}><Upload className="h-4 w-4 mr-1" />Importar Individual</Button>
             </>}
+            <CteImportButton className="h-8" />
             {!inativa && <Button size="sm" variant="outline" onClick={() => onEdit(data)}>Editar dados</Button>}
             <LoadLifecycleActions id={id} kind="entrada" state={data.situacao} onDone={refresh} />
             {podeAdicionar && notas.some((n) => !n.recebida) && <Button size="sm" className="ml-auto" onClick={() => setConfirmar(true)}><CheckCircle2 className="h-4 w-4 mr-1" />{data.data_chegada ? "Confirmar novas notas" : "Confirmar Chegada"}</Button>}
@@ -456,19 +455,20 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
           </div>
           <div className="border rounded-md overflow-auto">
             {modo === "individual" ? <table className="table-erp">
-              <thead><tr>{podeSelecionar && <th className="w-8"><Checkbox aria-label="Selecionar todas as notas da carga " checked={notas.length > 0 && notas.every(n => selNotas.has(n.id))} onCheckedChange={value => setSelNotas(value === true ? new Set(notas.map(n => n.id)) : new Set())} /></th>}<th>Nº NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade/UF</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>Recebida</th><th></th></tr></thead>
+              <thead><tr>{podeSelecionar && <th className="w-8"><Checkbox aria-label="Selecionar todas as notas da carga " checked={notas.length > 0 && notas.every(n => selNotas.has(n.id))} onCheckedChange={value => setSelNotas(value === true ? new Set(notas.map(n => n.id)) : new Set())} /></th>}<th>Nº NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade/UF</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>CT-e</th><th>Recebida</th><th></th></tr></thead>
               <tbody>
                 {notas.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id) ? "occurrence-row" : ""}>
                   {podeSelecionar && <td><Checkbox aria-label={`Selecionar NF ${n.numero}`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
                   <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} />{n.grupo_importacao && <span title="Nota agrupada com outras do mesmo cliente" className="ml-1 rounded bg-muted px-1 text-[10px] font-sans text-muted-foreground">agrupada</span>}</td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
                   <td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td>
+                  <td className="font-mono">{docLabel(noteDocs.get(n.id)) || "—"}</td>
                   <td>{n.recebida ? "Sim" : "Não"}</td>
                   <td>{acoes(n)}</td>
                 </tr>)}
-                {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 10 : 9} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
+                {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
               </tbody>
             </table> : <table className="table-erp">
-              <thead><tr><th></th>{podeSelecionar && <th></th>}<th>Cliente / destinatário</th><th>CNPJ</th><th>Cidade/UF</th><th className="text-right">Notas</th><th>Nº das NFs</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th></tr></thead>
+              <thead><tr><th></th>{podeSelecionar && <th></th>}<th>Cliente / destinatário</th><th>CNPJ</th><th>Cidade/UF</th><th className="text-right">Notas</th><th>Nº das NFs</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>CT-e</th></tr></thead>
               <tbody>
                 {grupos.map((g) => { const aberto = abertos.has(g.k); const f = g.ns[0]; return [
                   <tr key={g.k} className={`cursor-pointer ${g.ns.some(n=>occurrenceMap.has(n.id))?"occurrence-row":""}`} onClick={() => { const s = new Set(abertos); aberto ? s.delete(g.k) : s.add(g.k); setAbertos(s); }}>
@@ -477,17 +477,18 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                     <td className="font-semibold">{f.cliente}<OcorrenciaGrupoBadge notas={g.ns} /></td><td className="font-mono">{f.cnpj_destinatario || "—"}</td><td>{f.cidade}{f.uf && `/${f.uf}`}</td>
                     <td className="text-right">{g.t.notas}</td><td className="font-mono text-xs">{g.ns.map((n) => n.numero).join(", ")}</td>
                     <td className="text-right">{fmtNum(g.t.peso, 3)}</td><td className="text-right">{fmtNum(g.t.volumes)}</td><td className="text-right">{fmtBRL(g.t.valor)}</td>
+                    <td className="font-mono">{[...new Set(g.ns.map((n) => docLabel(noteDocs.get(n.id))).filter(Boolean))].join(", ") || "—"}</td>
                   </tr>,
-                  aberto && <tr key={g.k + "-x"}><td></td>{podeSelecionar && <td></td>}<td colSpan={8} className="p-0">
-                    <table className="table-erp"><thead><tr>{podeSelecionar && <th></th>}<th>Nº NF</th><th>Chave de acesso</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th></th></tr></thead>
+                  aberto && <tr key={g.k + "-x"}><td></td>{podeSelecionar && <td></td>}<td colSpan={9} className="p-0">
+                    <table className="table-erp"><thead><tr>{podeSelecionar && <th></th>}<th>Nº NF</th><th>Chave de acesso</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>CT-e</th><th></th></tr></thead>
                       <tbody>{g.ns.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id)?"occurrence-row":""}>
                         {podeSelecionar && <td><Checkbox aria-label={`Selecionar NF ${n.numero}`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
                         <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td className="font-mono text-[10px]">{n.chave_nfe || "—"}</td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
-                        <td>{n.cidade}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td><td>{acoes(n)}</td>
+                        <td>{n.cidade}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td><td className="font-mono">{docLabel(noteDocs.get(n.id)) || "—"}</td><td>{acoes(n)}</td>
                       </tr>)}</tbody></table>
                   </td></tr>,
                 ]; })}
-                {notas.length === 0 && <tr><td colSpan={9} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
+                {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
               </tbody>
             </table>}
           </div>

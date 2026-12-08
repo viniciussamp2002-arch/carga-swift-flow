@@ -43,6 +43,9 @@ import { Link } from "@tanstack/react-router";
 import { RotaEntregaDialog } from "@/components/RotaEntregaDialog";
 import { toast } from "sonner";
 import { classificarPrazo, hojeTeresina, permanencia, PRAZO_CLASS, PRAZO_LABEL, type Prazo } from "@/lib/deadline-rules";
+import { CteImportButton, useNoteDocs } from "@/components/CteImport";
+import { PrintColumnsMenu, usePrintColumns } from "@/components/PrintColumns";
+import { docLabel } from "@/lib/cte-import";
 import { AlertTriangle, CalendarClock, ListChecks, Truck, PackageX, Calculator } from "lucide-react";
 import { Upload, Plus, PackagePlus, X, ArrowUp, ArrowDown, Filter, FileDown, ChevronDown, Trash2, CalendarCog, Search, EyeOff, Columns3, Printer, CheckCircle2 } from "lucide-react";
 import {
@@ -84,6 +87,7 @@ const COLS: ColDef[] = [
   { key: "peso", label: "Peso (kg)", width: 110, align: "right", get: (n) => Number(n.peso ?? 0), render: (n) => fmtNum(n.peso, 3), edit: { field: "peso", type: "number" } },
   { key: "volumes", label: "Volumes", width: 80, align: "right", get: (n) => Number(n.volumes ?? 0), edit: { field: "volumes", type: "int" } },
   { key: "valor", label: "Valor NF", width: 120, align: "right", get: (n) => Number(n.valor ?? 0), render: (n) => fmtBRL(n.valor) },
+  { key: "cte", label: "CT-e", width: 110, options: true, get: (n) => n.doc_transporte ?? "", render: (n) => n.doc_transporte ? <span className="font-mono" title="Documento de transporte informado nesta nota">{n.doc_transporte}</span> : "—" },
   { key: "previsao_entrega", label: "Previsão entrega", width: 170, get: (n) => n.previsao_entrega ?? "9999-12-31",
     render: (n) => { const c = classificarPrazo(n.previsao_entrega, hojeTeresina());
       const a = Array.isArray(n.agendamentos) ? n.agendamentos[0] : n.agendamentos;
@@ -166,6 +170,7 @@ function NotasPage() {
         place("transporte", "data_chegada");
         place("carga", "status");
         place("planejamento", "carga");
+        if (!saved.includes("cte")) place("cte", "valor");
         setView({ order, hidden: v.hidden ?? [], widths: v.widths ?? {} });
       }
     } catch { /* ignore */ }
@@ -174,6 +179,8 @@ function NotasPage() {
   const cols = view.order.filter((k) => !view.hidden.includes(k)).map((k) => colMap[k]);
 
   const occurrenceMap = useOcorrencias();
+  const noteDocs = useNoteDocs();
+  const printCols = usePrintColumns("notas", view.order.flatMap((k) => colMap[k] ? [{ key: k, label: colMap[k].label }] : []), cols.map((c) => c.key));
   const { data: fiscalNotes = [] } = useQuery({
     queryKey: ["notas"],
     queryFn: async () => {
@@ -196,7 +203,7 @@ function NotasPage() {
 
   const rancheiro = useRancheiroCnpjs();
   /** Depósito shows general suppliers only; Rancheiro and scheduling clients are handled in their own tabs (same records, no copies). */
-  const notas = useMemo(() => fiscalNotes.filter((n) => noteArea(n, rancheiro) === "deposito").map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro]);
+  const notas = useMemo(() => fiscalNotes.filter((n) => noteArea(n, rancheiro) === "deposito").map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)), doc_transporte: docLabel(noteDocs.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro, noteDocs]);
   const foraDoDeposito = fiscalNotes.length - notas.length;
 
   const cellValue = (n: any, k: string) => String(colMap[k]?.get(n) ?? "").trim() || EMPTY_VALUE;
@@ -394,6 +401,8 @@ function NotasPage() {
   }
 
   function printTable() {
+    // Printed columns are chosen beside the button; without a choice they follow the columns shown on screen.
+    const cols = printCols.selected.flatMap((k) => colMap[k] ? [colMap[k]] : []);
     const esc = (v: any) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
     const fmt = (v: any) => typeof v === "number" ? v.toLocaleString("pt-BR") : v;
     const filtros = [busca.trim() && `Busca: ${busca.trim()}`, ...Object.entries(filters).filter(([, v]) => v.length).map(([k, v]) => `${colMap[k]?.label ?? k}: ${v.join(", ")}`)].filter(Boolean).join(" | ") || "Nenhum";
@@ -539,6 +548,7 @@ function NotasPage() {
     if (col.key === "valor") return fmtBRL(totals.valor);
     if (col.key === "carga") { const cs = [...new Map(ns.filter((n) => n.carga_id).map((n) => [n.carga_id, n])).values()]; return cs.length ? <span className="inline-flex flex-wrap gap-1">{cs.map((n) => <CargaLink key={n.carga_id} id={n.carga_id} numero={n.cargas?.numero} />)}</span> : "—"; }
     const values = [...new Set(ns.map((n) => String(col.get(n) ?? "")))];
+    if (col.key === "cte") return <span className="font-mono">{values.filter(Boolean).join(", ") || "—"}</span>;
     if (values.length === 1) return col.render ? col.render(ns[0]) : (values[0] || "—");
     return <span title={values.filter(Boolean).join(" • ")} className="italic text-muted-foreground">Diversos ({values.length})</span>;
   }
@@ -609,6 +619,8 @@ function NotasPage() {
               </>
             )}
             <Button onClick={exportExcel} variant="outline" size="sm" className="h-9"><FileDown className="h-4 w-4 mr-1" /> Exportar Excel</Button>
+            <CteImportButton />
+            <PrintColumnsMenu cols={printCols} />
             <Button onClick={printTable} variant="outline" size="sm" className="h-9"><Printer className="h-4 w-4 mr-1" /> Imprimir</Button>
           </>
         }
