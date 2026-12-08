@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { isNfeAccessKey, normalizeAccessKey } from "@/lib/meudanfe";
+import { continuousCameraFocus, nativeCode128Detector } from "@/lib/barcode-camera";
 
 function BarcodeCamera({ onRead }: { onRead: (key: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -11,40 +12,74 @@ function BarcodeCamera({ onRead }: { onRead: (key: string) => void }) {
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const onReadRef = useRef(onRead);
+  useEffect(() => { onReadRef.current = onRead; }, [onRead]);
   useEffect(() => {
     let active = true;
     let stop: (() => void) | undefined;
+    let stream: MediaStream | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const element = video.current;
     setReady(false); setError("");
+    const release = () => {
+      active = false;
+      clearTimeout(timer);
+      stop?.();
+      stream?.getTracks().forEach(track => track.stop());
+    };
+    const accept = (text: string) => {
+      if (!active) return;
+      const key = normalizeAccessKey(text);
+      if (!isNfeAccessKey(key)) { setError("Código lido não é uma chave de NF-e válida de 44 dígitos"); return; }
+      release(); onReadRef.current(key);
+    };
     async function start() {
       try {
         const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import("@zxing/browser"), import("@zxing/library")]);
         if (!active || !element) return;
-        const reader = new BrowserMultiFormatReader(new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]]]));
-        const controls = await reader.decodeFromConstraints({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } }, element, (result, _error, controls) => {
-          if (!active || !result) return;
-          const key = normalizeAccessKey(result.getText());
-          if (!isNfeAccessKey(key)) { setError("Código lido não é uma chave de NF-e válida de 44 dígitos"); return; }
-          controls.stop(); active = false; onRead(key);
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        if (!active) { release(); return; }
+        const track = stream.getVideoTracks()[0];
+        if (track) await continuousCameraFocus(track);
+        if (!active) { release(); return; }
+        const hints = new Map<import("@zxing/library").DecodeHintType, unknown>([
+          [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]],
+          [DecodeHintType.TRY_HARDER, true],
+        ]);
+        const reader = new BrowserMultiFormatReader(hints);
+        const controls = await reader.decodeFromStream(stream, element, (result) => {
+          if (result) accept(result.getText());
         });
         stop = () => controls.stop();
-        if (!active) controls.stop(); else setReady(true);
+        if (!active) { release(); return; }
+        setReady(true);
+        const detector = await nativeCode128Detector(window);
+        const detect = async () => {
+          if (!active || !detector) return;
+          try {
+            if (element && element.readyState >= 2) {
+              for (const result of await detector.detect(element)) accept(result.rawValue);
+            }
+          } catch { /* ZXing keeps running if native detection fails. */ }
+          if (active) timer = setTimeout(() => void detect(), 200);
+        };
+        void detect();
       } catch {
-        if (active) setError("Câmera indisponível. Autorize o acesso ou envie uma foto do código de barras");
+        if (active) { release(); setError("Câmera indisponível. Autorize o acesso ou envie uma foto do código de barras"); }
       }
     }
     void start();
     return () => {
-      active = false; stop?.();
+      release();
       if (element?.srcObject instanceof MediaStream) element.srcObject.getTracks().forEach(t => t.stop());
     };
-  }, [attempt, onRead]);
+  }, [attempt]);
   async function readPhoto(file: File | undefined) {
     if (!file) return;
     const url = URL.createObjectURL(file);
     try {
       const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import("@zxing/browser"), import("@zxing/library")]);
-      const reader = new BrowserMultiFormatReader(new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]]]));
+      const reader = new BrowserMultiFormatReader(new Map<import("@zxing/library").DecodeHintType, unknown>([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128]], [DecodeHintType.TRY_HARDER, true]]));
       const key = normalizeAccessKey((await reader.decodeFromImageUrl(url)).getText());
       if (!isNfeAccessKey(key)) { setError("Código não contém uma chave de NF-e válida"); return; }
       onRead(key);
@@ -53,8 +88,8 @@ function BarcodeCamera({ onRead }: { onRead: (key: string) => void }) {
   }
   return <div className="space-y-3">
     <div className="relative aspect-video overflow-hidden border rounded-md bg-muted">
-      <video ref={video} autoPlay muted playsInline className="h-full w-full object-cover" aria-label="Câmera do leitor de código de barras" />
-      <div className="absolute inset-x-6 top-1/3 h-1/3 border-2 border-primary rounded pointer-events-none" />
+      <video ref={video} autoPlay muted playsInline className="h-full w-full object-contain" aria-label="Câmera do leitor de código de barras" />
+      <div className="absolute inset-x-2 top-1/3 h-1/3 border-2 border-primary rounded pointer-events-none" />
       {!ready && !error && <Loader2 className="absolute top-1/2 left-1/2 size-6 animate-spin text-primary" />}
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

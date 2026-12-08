@@ -1,2 +1,2 @@
 - ReturnsWorkspace filters display projections using shared FilterTh/cascadeOptions; manual and photographed returns share one filtered sequence so sorting and counts include both origins without changing operational records.
-- AccessKeyInput reads Code 128 through a dynamically loaded ZXing camera/photo reader, validates the full NF-e key, and stops camera tracks on close; scanning alone never imports or delivers.
+- AccessKeyInput reads Code 128 with dynamically loaded ZXing TRY_HARDER and optional native detection on the same stream; barcode-camera capability-checks native reading and continuous focus. Keep the complete frame visible, callbacks stable, and release all tracks on close; scanning validates the full NF-e key and never imports or delivers.

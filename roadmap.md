@@ -182,3 +182,4 @@
 - [x] MeuDANFE: conexão segura, XML/PDF por chave e importação pelo fluxo existente no depósito, carga de entrada e portal; consulta compartilhada abre DANFE. Busca de nova NF-e separada e confirmada, nunca automática.
 - [x] Validar leitura e permissões: 13 testes passaram; tela mobile e desktop com conta operacional de teste, consulta real retorna ausência de documento no MeuDANFE; sem busca paga ou alteração de notas reais.
 - [ ] Conferir download de XML/PDF e importação completa com documento disponível na conta MeuDANFE; as 8 notas existentes consultadas não estavam na conta. Câmera física depende de aparelho.
+- [x] Reforçar leitor ao vivo: foco contínuo quando disponível, Code 128 nativo com alternativa, leitura profunda e enquadramento sem corte; validação em vídeo de teste.
