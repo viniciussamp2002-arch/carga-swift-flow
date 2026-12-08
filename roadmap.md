@@ -177,3 +177,7 @@
 
 - [x] Filtros no cabeçalho: Estoque de Devoluções, Notas de Devolução e Notas Entregues, seguindo FilterTh/FilterPopover; seleção em cascata, ordenação e limpeza. 16 testes passaram e compilação OK; sem alteração de registros ou publicação.
 - [ ] Conferência dos filtros nas três abas com registros reais — bloqueada porque a sessão disponível abre somente o portal do motorista, sem acesso às abas do escritório.
+
+- [ ] Leitor de Code 128 no Portal do Escritório; chave digitada ou lida com validação.
+- [ ] MeuDANFE: conexão segura, XML/PDF por chave e importação pelo fluxo existente.
+- [ ] Validar leitura, download/importação e permissões; credencial e câmera física podem exigir o usuário.
