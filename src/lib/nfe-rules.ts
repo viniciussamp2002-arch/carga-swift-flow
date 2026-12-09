@@ -23,9 +23,13 @@ export function manualGroupError(notes: { cnpj_destinatario?: string | null }[])
   if (new Set(docs).size > 1) return "Só é possível agrupar notas do mesmo cliente (mesmo CNPJ/CPF)";
   return null;
 }
-/** Presentation guard; database protections still decide whether deletion is safe. */
-export function inboundDeleteError(notes: { recebida: boolean | null }[]) {
+/** Presentation guard; `excluir_notas_entrada` decides whether deletion is safe (received notes included). */
+export function inboundDeleteError(notes: { status?: string | null; carga_id?: string | null }[]) {
   if (!notes.length) return "Selecione ao menos uma nota";
-  if (notes.some(n => n.recebida !== false)) return "Notas já recebidas não podem ser excluídas";
+  if (notes.some(n => n.carga_id || (n.status != null && n.status !== "disponivel"))) return "Nota em carga de saída ou já entregue não pode ser excluída";
   return null;
+}
+/** Deleting a note that already arrived must be justified. */
+export function inboundDeleteNeedsReason(notes: { recebida: boolean | null }[]) {
+  return notes.some(n => n.recebida !== false);
 }

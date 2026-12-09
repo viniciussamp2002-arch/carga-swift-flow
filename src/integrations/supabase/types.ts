@@ -3104,6 +3104,10 @@ export type Database = {
         Args: { _motivo: string; _pagamento: string }
         Returns: undefined
       }
+      excluir_notas_entrada: {
+        Args: { _carga: string; _motivo?: string; _notas: string[] }
+        Returns: number
+      }
       faturar_pedidos: {
         Args: {
           _completos: string[]

@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { classifyKey, recipientGroupKey, validFiscalKey, inboundDeleteError } from "./nfe-rules";
+import { classifyKey, recipientGroupKey, validFiscalKey, inboundDeleteError, inboundDeleteNeedsReason } from "./nfe-rules";
 const key = "1".repeat(44);
 describe("exclusão de notas de entrada selecionadas", () => {
   it("exige seleção", () => expect(inboundDeleteError([])).not.toBeNull());
-  it("permite uma ou várias notas não recebidas", () => {
-    expect(inboundDeleteError([{ recebida: false }])).toBeNull();
-    expect(inboundDeleteError([{ recebida: false }, { recebida: false }])).toBeNull();
+  it("permite notas recebidas ou não, ainda disponíveis", () => {
+    expect(inboundDeleteError([{ status: "disponivel", carga_id: null }])).toBeNull();
+    expect(inboundDeleteError([{ status: "disponivel" }, { status: "disponivel" }])).toBeNull();
   });
-  it("bloqueia a seleção inteira se uma nota já foi recebida", () => {
-    expect(inboundDeleteError([{ recebida: false }, { recebida: true }])).not.toBeNull();
-    expect(inboundDeleteError([{ recebida: null }])).not.toBeNull();
+  it("bloqueia a seleção inteira se uma nota está em carga de saída ou entregue", () => {
+    expect(inboundDeleteError([{ status: "disponivel" }, { status: "disponivel", carga_id: "c1" }])).not.toBeNull();
+    expect(inboundDeleteError([{ status: "entregue" }])).not.toBeNull();
+  });
+  it("exige motivo quando alguma nota já foi recebida", () => {
+    expect(inboundDeleteNeedsReason([{ recebida: false }])).toBe(false);
+    expect(inboundDeleteNeedsReason([{ recebida: false }, { recebida: true }])).toBe(true);
   });
 });
 describe("fiscal import rules", () => {
