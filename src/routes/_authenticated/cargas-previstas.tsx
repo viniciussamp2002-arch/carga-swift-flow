@@ -18,7 +18,7 @@ import { ENTRADA_STATUS_LABEL } from "@/lib/agenda";
 import { fmtBRL, fmtDate, fmtDateTime, fmtNum } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
 import { MeuDanfeDialog } from "@/components/MeuDanfe";
-import { importGroupKey, manualGroupError } from "@/lib/nfe-rules";
+import { importGroupKey, manualGroupError, inboundDeleteError } from "@/lib/nfe-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Plus, Upload, CheckCircle2, Trash2, ChevronRight, ChevronDown, AlertTriangle, Calculator } from "lucide-react";
@@ -325,7 +325,8 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   }, [notas]);
   const inativa = data && data.situacao !== "ativa";
   const podeAdicionar = data && canAddInboundNotes(data);
-  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [removeIds, setRemoveIds] = useState<string[]>([]);
+  const [removendo, setRemovendo] = useState(false);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["carga-entrada", id] }); qc.invalidateQueries({ queryKey: ["cargas-entrada"] }); qc.invalidateQueries({ queryKey: ["notas"] }); };
 
   async function importar(files: FileList | File[]) {
@@ -386,20 +387,32 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível gerar o picklist"); } finally { setGerandoPicklist(false); }
   }
 
-  async function remover(nid: string) {
-    const { data: del, error } = await supabase.from("notas_fiscais").delete().eq("id", nid).eq("recebida", false).select("id");
-    if (error) toast.error(error.message);
-    else if (!del?.length) toast.error("Nota não excluída: já recebida ou sem permissão");
-    else { toast.success("Nota excluída da carga"); setRemoveId(null); refresh(); }
+  async function remover() {
+    if (!canWrite || inativa || removendo) return;
+    const selected = notas.filter(n => removeIds.includes(n.id));
+    const blocked = inboundDeleteError(selected);
+    if (blocked || selected.length !== removeIds.length) { toast.error(blocked ?? "Seleção desatualizada; selecione novamente"); return; }
+    setRemovendo(true);
+    try {
+      const { data: del, error } = await supabase.from("notas_fiscais").delete().in("id", removeIds).eq("carga_entrada_id", id).eq("recebida", false).select("id");
+      if (error) throw error;
+      const deleted = new Set((del ?? []).map(n => n.id));
+      if (deleted.size) toast.success(`${deleted.size} nota(s) excluída(s) da carga`);
+      if (deleted.size !== removeIds.length) toast.error("Uma ou mais notas não foram excluídas: já recebidas ou sem permissão");
+      setSelNotas(current => new Set([...current].filter(nid => !deleted.has(nid))));
+      setRemoveIds([]);
+      refresh();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível excluir as notas"); }
+    finally { setRemovendo(false); }
   }
 
   const acoes = (n: any) => canWrite && !inativa && <div className="flex items-center gap-2 justify-end">
     <Button variant="ghost" size="sm" title="Registrar Ocorrência" onClick={() => setOcNota(n)} className="text-warning-foreground"><AlertTriangle className="h-3.5 w-3.5" />Ocorrência</Button>
-    {!n.recebida && <Button variant="ghost" size="icon" title="Excluir nota" aria-label={`Excluir nota ${n.numero}`} onClick={() => setRemoveId(n.id)} className="text-destructive h-8 w-8"><Trash2 className="h-4 w-4" /></Button>}
+    {n.recebida === false && <Button variant="ghost" size="icon" title="Excluir nota" aria-label={`Excluir nota ${n.numero}`} onClick={() => setRemoveIds([n.id])} className="text-destructive h-8 w-8"><Trash2 className="h-4 w-4" /></Button>}
   </div>;
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o && !importando) onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o && !importando && !removendo) onClose(); }}>
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-auto" onInteractOutside={(e) => e.preventDefault()} onFocusOutside={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => { if (importando) e.preventDefault(); }}>
         {importando && <div role="status" className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 text-sm font-semibold">Importando XMLs, aguarde…</div>}
         <DialogHeader><DialogTitle>Carga de entrada {data?.numero_transporte || ""} {data && <StatusBadge className={STATUS_COLOR[data.status]}>{ENTRADA_STATUS_LABEL[data.status]}</StatusBadge>}</DialogTitle></DialogHeader>
@@ -462,6 +475,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => alterarGrupo("cliente")}>Agrupar todas por cliente</DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu>}
+            {canWrite && !inativa && <Button size="sm" variant="outline" className="h-8 text-destructive" title={inboundDeleteError(selecionadas) ?? "Excluir as notas selecionadas sem movimentação ou vínculos"} disabled={!!inboundDeleteError(selecionadas) || agrupando || removendo || importando} onClick={() => setRemoveIds(selecionadas.map(n => n.id))}><Trash2 className="h-4 w-4 mr-1" />Excluir notas selecionadas{selecionadas.length ? ` (${selecionadas.length})` : ""}</Button>}
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8">Visualização <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={modo} onValueChange={value => { if(value === "individual" || value === "agrupada") setModo(value); }}><DropdownMenuRadioItem value="individual">Visualização Individual</DropdownMenuRadioItem><DropdownMenuRadioItem value="agrupada">Visualização Agrupada por Cliente</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
           </div>
           <div className="border rounded-md overflow-auto">
@@ -512,7 +526,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
         {freteNotas && <ConsultaFreteDialog open onOpenChange={open => { if (!open) setFreteNotas(null); }} notes={freteNotas} title={`Consulta de Frete — Carga de Entrada ${data?.numero_transporte ?? ""}`} />}
         {ocNota && <RegistrarOcorrencia nota={ocNota} transporte={data?.numero_transporte} cargaEntradaId={id} onClose={() => setOcNota(null)} />}
         {confirmar && data && <ConfirmarChegada carga={data} onClose={() => setConfirmar(false)} onDone={refresh} />}
-        {removeId && <Dialog open onOpenChange={o => !o && setRemoveId(null)}><DialogContent><DialogHeader><DialogTitle>Excluir nota {notas.find(n => n.id === removeId)?.numero}</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. A nota será apagada somente se não houver movimentação ou vínculos. Esta ação não pode ser desfeita.</p><DialogFooter><Button variant="outline" onClick={() => setRemoveId(null)}>Voltar</Button><Button variant="destructive" onClick={() => remover(removeId)}>Excluir nota</Button></DialogFooter></DialogContent></Dialog>}
+        {removeIds.length > 0 && <Dialog open onOpenChange={o => { if (!o && !removendo) setRemoveIds([]); }}><DialogContent><DialogHeader><DialogTitle>Excluir {removeIds.length === 1 ? "nota" : `${removeIds.length} notas`} da carga de entrada?</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. Somente notas não recebidas e sem movimentação ou vínculos podem ser apagadas. Esta ação não pode ser desfeita.</p><p className="text-sm break-words">NF: {notas.filter(n => removeIds.includes(n.id)).map(n => n.numero).join(", ")}</p><DialogFooter><Button variant="outline" disabled={removendo} onClick={() => setRemoveIds([])}>Voltar</Button><Button variant="destructive" disabled={removendo} onClick={remover}>{removendo ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter></DialogContent></Dialog>}
       </DialogContent>
     </Dialog>
   );

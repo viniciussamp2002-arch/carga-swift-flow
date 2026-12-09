@@ -23,3 +23,9 @@ export function manualGroupError(notes: { cnpj_destinatario?: string | null }[])
   if (new Set(docs).size > 1) return "Só é possível agrupar notas do mesmo cliente (mesmo CNPJ/CPF)";
   return null;
 }
+/** Presentation guard; database protections still decide whether deletion is safe. */
+export function inboundDeleteError(notes: { recebida: boolean | null }[]) {
+  if (!notes.length) return "Selecione ao menos uma nota";
+  if (notes.some(n => n.recebida !== false)) return "Notas já recebidas não podem ser excluídas";
+  return null;
+}

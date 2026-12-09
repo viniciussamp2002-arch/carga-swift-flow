@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { classifyKey, recipientGroupKey, validFiscalKey } from "./nfe-rules";
+import { classifyKey, recipientGroupKey, validFiscalKey, inboundDeleteError } from "./nfe-rules";
 const key = "1".repeat(44);
+describe("exclusão de notas de entrada selecionadas", () => {
+  it("exige seleção", () => expect(inboundDeleteError([])).not.toBeNull());
+  it("permite uma ou várias notas não recebidas", () => {
+    expect(inboundDeleteError([{ recebida: false }])).toBeNull();
+    expect(inboundDeleteError([{ recebida: false }, { recebida: false }])).toBeNull();
+  });
+  it("bloqueia a seleção inteira se uma nota já foi recebida", () => {
+    expect(inboundDeleteError([{ recebida: false }, { recebida: true }])).not.toBeNull();
+    expect(inboundDeleteError([{ recebida: null }])).not.toBeNull();
+  });
+});
 describe("fiscal import rules", () => {
   it("requires 44 digits", () => { expect(validFiscalKey(key)).toBe(true); expect(validFiscalKey("1".repeat(43))).toBe(false); expect(validFiscalKey("a".repeat(44))).toBe(false); });
   it("rejects a duplicate but accepts another file", () => { const seen = new Set<string>(); expect(classifyKey(key, seen, [])).toBeNull(); expect(classifyKey(key, seen, [])).toBe("XML repetido neste lote"); expect(classifyKey("2".repeat(44), seen, [])).toBeNull(); });
