@@ -1,0 +1,1 @@
+CREATE POLICY finance_loads_read ON public.cargas_entrada FOR SELECT TO authenticated USING (private.can_finance(auth.uid()));

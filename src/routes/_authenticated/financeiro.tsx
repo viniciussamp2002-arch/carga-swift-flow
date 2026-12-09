@@ -16,6 +16,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FreightParameters } from "@/components/FreightParameters";
 import { FinanceDashboard } from "@/components/FinanceDashboard";
+import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
+import { billingLayout } from "@/lib/supplier-billing";
 import { EditableFreight } from "@/components/ManualFreight";
 import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
@@ -40,17 +42,18 @@ function useFinanceData(enabled: boolean) {
     queryFn: async () => {
       const fin: any[] = [];
       for (let from = 0; ; from += 1000) {
-        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome), calculos_frete(total,memoria)").range(from, from + 999);
+        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,grupo_importacao,carga_entrada:carga_entrada_id(numero_transporte),carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome,cnpj), calculos_frete(total,memoria)").range(from, from + 999);
         if (r.error) throw r.error; fin.push(...r.data); if (r.data.length < 1000) break;
       }
-      const [c, i, p, docs] = await Promise.all([
+      const [c, i, p, docs, dff] = await Promise.all([
         supabase.from("cobrancas").select("*").order("numero", { ascending: false }),
         supabase.from("cobranca_itens").select("*"),
         supabase.from("cobranca_pagamentos").select("*").order("created_at"),
         supabase.from("documentos_cobranca_nota").select("nota_id,tipo,numero"),
+        supabase.from("notas_dff").select("nota_id,dff,chave_cte"),
       ]);
-      for (const x of [c, i, p, docs]) if (x.error) throw x.error;
-      return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []) as any[], pagamentos: (p.data ?? []) as any[], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])) };
+      for (const x of [c, i, p, docs, dff]) if (x.error) throw x.error;
+      return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []) as any[], pagamentos: (p.data ?? []) as any[], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])) };
     },
   });
 }
@@ -130,6 +133,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const cobById = new Map(data.cobrancas.map((c: any) => [c.id, c]));
   const itemByFin = new Map((data.items as Item[]).filter((i) => i.ativo).map((i) => [i.financeiro_id, i]));
   const mine = rows.filter((r) => supplierKey(r) === supplierKeyValue);
+  const layout = billingLayout(mine[0]?.raw.fornecedores?.cnpj ?? mine[0]?.raw.notas_fiscais?.cnpj_emissor);
+  const stageOf = (r: FinRow) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined); };
   const pend = mine.filter((r) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined) === "pendente"; })
     .filter((r) => inPeriod(r.data_entrega, f.de, f.ate) || (!f.de && !f.ate))
     .filter((r) => !f.busca || `${r.raw.notas_fiscais?.numero} ${alias(r.raw.notas_fiscais?.cliente, r.raw.notas_fiscais?.cnpj_destinatario)} ${r.raw.notas_fiscais?.cidade} ${r.raw.notas_fiscais?.romaneio?.numero ? `romaneio ${r.raw.notas_fiscais.romaneio.numero}` : ""}`.toLowerCase().includes(f.busca.toLowerCase()))
@@ -156,7 +161,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <TabBtn k="enviada" label="2. Enviadas para cobrança" n={cobs.filter((c) => c.situacao === "enviada").length} />
       <TabBtn k="paga" label="3. Pagas" n={cobs.filter((c) => c.situacao === "paga").length} />
     </div>
-    {tab === "pendente" && <>
+    {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} onParams={setParams} />}
+    {tab === "pendente" && layout === "padrao" && <>
       <div className="flex flex-wrap gap-2 items-end mb-2">
         <div><Label className="text-[11px]">Entrega de</Label><Input aria-label="Entrega de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
         <div><Label className="text-[11px]">Entrega até</Label><Input aria-label="Entrega até" type="date" className="h-9" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} /></div>

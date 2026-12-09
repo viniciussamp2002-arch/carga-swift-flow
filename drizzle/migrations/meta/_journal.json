@@ -491,6 +491,27 @@
       "when": 1796698479138,
       "tag": "0069_finalizar_carga_quando_todas_notas_entregues",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796786823510,
+      "tag": "0070_notas_dff",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796787054763,
+      "tag": "0071_notas_dff_chave_cte",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796787186786,
+      "tag": "0072_financeiro_le_cargas_entrada",
+      "breakpoints": true
     }
   ]
 }

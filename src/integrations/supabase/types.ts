@@ -1898,6 +1898,39 @@ export type Database = {
         }
         Relationships: []
       }
+      notas_dff: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          chave_cte: string
+          dff: string
+          nota_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          chave_cte?: string
+          dff?: string
+          nota_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          chave_cte?: string
+          dff?: string
+          nota_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notas_dff_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: true
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notas_fiscais: {
         Row: {
           agendamento: boolean

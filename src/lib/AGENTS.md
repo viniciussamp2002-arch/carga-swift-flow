@@ -20,3 +20,5 @@
 - Grouped romaneio delivery (`BaixaAgrupadaDialog`): `lerCanhotosAgrupados` lists every receipt in a photo, `assignGroupedProofs` pre-selects only unique matches, and each confirmed note goes through `baixa_direta_entrega` with its own full copy of the photo (`comprovantes.storage_path` is unique); reading never delivers by itself.
 
 - MeuDANFE uses an office-authenticated server function through the linked connector; downloads are read-only, paid searches explicit, and XML imports reuse `lerXmls` with normal per-note insertion.
+- Supplier-specific Finance screens are chosen by `billingLayout` (CNPJ root) in `supplier-billing.ts` and only change how pending notes are listed/exported; stages, charges and `enviar_cobranca` stay shared. `billingLines` puts one import group per line and a line is sendable only when no note of the group is undelivered.
+- Per-note supplier references (DFF, CT-e access key) live in `notas_dff`; the CT-e import writes the key and a database trigger clears it whenever the note's document number changes, so a key never outlives its CT-e.

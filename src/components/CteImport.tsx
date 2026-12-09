@@ -95,7 +95,11 @@ export function useCteImport() {
       const ids = targets(p).map((n) => n.id);
       if (!ids.length) continue;
       const r = await supabase.rpc("vincular_documento_transporte", { _notas: ids, _tipo: "cte", _numero: p.cte.numero, _substituir: substituir });
-      if (r.error) erros.push(`CT-e ${p.cte.numero}: ${r.error.message}`); else { notas += ids.length; docs++; }
+      if (r.error) { erros.push(`CT-e ${p.cte.numero}: ${r.error.message}`); continue; }
+      notas += ids.length; docs++;
+      // The CT-e access key is kept beside each note for supplier spreadsheets; linking above clears any older key first.
+      const k = await supabase.from("notas_dff").upsert([...ids, ...p.ja.map((n) => n.id)].map((nota_id) => ({ nota_id, chave_cte: p.cte.chave })));
+      if (k.error) erros.push(`CT-e ${p.cte.numero}: número preenchido, mas a chave de acesso não foi guardada (${k.error.message})`);
     }
     setBusy(false);
     for (const key of ["docs-cobranca", "transporte-doc", "consulta-nota-extra", "finance-billing"]) qc.invalidateQueries({ queryKey: [key] });

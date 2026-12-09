@@ -185,3 +185,6 @@
 - [x] Reforçar leitor ao vivo: foco contínuo quando disponível, Code 128 nativo com alternativa, leitura profunda e enquadramento sem corte; validação em vídeo de teste.
 - [x] Substituir leitor ao vivo por foto direta (`capture="environment"`): leitura local da imagem inteira, alternativa de orientação/escala, chave validada e nova tentativa; conferido no Portal do Escritório com conta operacional de teste, fotos normal/girada e ilegível, sem erros e sem alterar notas. 8 testes passaram; permissão temporária removida.
 - [ ] Confirmar abertura da câmera nativa e leitura de DANFE real no celular físico — depende do aparelho/navegador do usuário; a seleção da foto e o preenchimento foram conferidos no navegador de teste. Sem publicação.
+- [x] Financeiro Piracanjuba (09/12): linhas agrupadas, trava de entrega do grupo, filtros por coluna, CT-e/carga/DFF e copiar para a planilha deles; DFF digitado na linha.
+- [x] Piracanjuba: cópia na ordem carga, notas, valor do frete, DFF, CT-e, chave de acesso do CT-e (guardar a chave do CT-e na importação do XML).
+- [ ] Piracanjuba: conferir com o dono se o XML do CT-e precisa ser anexado/baixado pelo sistema e se "carga" é o número do transporte da carga de entrada.
