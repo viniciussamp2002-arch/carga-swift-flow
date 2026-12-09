@@ -6,6 +6,14 @@ const notes = [
   { id: "c", numero: "3", cliente: "Y", cnpj_destinatario: "22", cidade: "Piripiri", uf: "PI", fornecedor: "F1", peso: 1, volumes: 1 },
 ];
 describe("load layout", () => {
+  it("removes a selected note from a saved group without losing the remaining notes or their sequence", () => {
+    const saved = [{ id: "g", descricao: "Grupo manual", notas: ["a", "b"], valor_unit: 2 }, { id: "c", descricao: "Última parada", notas: ["c"] }];
+    const remaining = notes.filter(n => n.id !== "a");
+    const layout = buildLayout("personalizado", remaining, saved);
+    expect(layout.map(g => g.notas)).toEqual([["b"], ["c"]]);
+    expect(layout[0]).toMatchObject({ descricao: "Grupo manual", valor_unit: 2 });
+    expect(layoutRows(layout, remaining).reduce((total, row) => total + row.peso, 0)).toBe(6);
+  });
   it("client mode joins same client and sums without duplicating", () => {
     const rows = layoutRows(buildLayout("cliente", notes, []), notes);
     expect(rows).toHaveLength(2);

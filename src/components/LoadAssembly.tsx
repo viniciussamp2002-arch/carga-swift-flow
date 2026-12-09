@@ -1,7 +1,7 @@
 import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Map as MapIcon, Route as RouteIcon, Paperclip } from "lucide-react";
+import { Map as MapIcon, Route as RouteIcon, Paperclip, Trash2 } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -9,6 +9,7 @@ import { SortableMapRow } from "@/components/SortableMapRow";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { canRemoveOutboundNotes } from "@/lib/load-lifecycle";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { buildLayout, kmRodado, layoutRows, mergeGroups, moveGroup, splitGroup, unloadingTotal, type MapGroup, type MapMode } from "@/lib/load-layout";
 import { loadMapPdf } from "@/lib/load-map-pdf";
@@ -23,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const MODE_LABEL: Record<MapMode, string> = { individual: "Individual (uma NF por linha)", cliente: "Agrupada por cliente", personalizado: "Agrupamento personalizado" };
@@ -39,6 +40,8 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   const [mode, setMode] = useState<MapMode>((carga.mapa_modo as MapMode) ?? "individual");
   const [layout, setLayout] = useState<MapGroup[]>(() => buildLayout(mode, notas, savedLayout, nome));
   const [picked, setPicked] = useState<string[]>([]);
+  const [removing, setRemoving] = useState<string[]>([]);
+  const [removeReason, setRemoveReason] = useState("");
   const [desc, setDesc] = useState("");
   const [dirty, setDirty] = useState(false);
   const [common, setCommon] = useState("");
@@ -52,6 +55,24 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   const occs = useMemo(() => mapOccurrences(notas.flatMap((n) => ocMap.get(n.id) ?? []), layout.flatMap((g) => g.notas).map((id) => notas.find((n) => n.id === id)).filter(Boolean), OC_TIPO_LABEL), [ocMap, notas, layout]);
   const rows = useMemo(() => layoutRows(layout, notas.map(n => ({ ...n, fornecedor: supplierName(n.fornecedor, n.cnpj_emissor) })), occs.notas), [layout, notas, occs, supplierName]);
   const byId = new Map(notas.map((n) => [n.id, n]));
+  const selectedNotes = [...new Set(layout.filter(g => picked.includes(g.id)).flatMap(g => g.notas))];
+  const canRemoveSelected = canRemoveOutboundNotes(carga) && selectedNotes.length > 0
+    && selectedNotes.every(id => ["separacao", "carregamento"].includes(byId.get(id)?.status));
+  const remove = useMutation({
+    mutationFn: async () => {
+      if (!canWrite || !canRemoveOutboundNotes(carga) || !removing.length || !removeReason.trim()) throw new Error("Selecione as notas e informe o motivo da exclusão");
+      const result = await supabase.rpc("remover_notas_carga_saida", { _carga: carga.id, _notas: removing, _motivo: removeReason.trim() });
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    onSuccess: (quantity) => {
+      setLayout(current => current.map(g => ({ ...g, notas: g.notas.filter(id => !removing.includes(id)) })).filter(g => g.notas.length > 0));
+      setPicked([]); setRemoving([]); setRemoveReason("");
+      toast.success(`${quantity} nota(s) retirada(s) da carga e disponível(is) para nova entrega`);
+      qc.invalidateQueries();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const save = useMutation({
     mutationFn: async () => { const r = await supabase.rpc("salvar_mapa_carga", { _id: carga.id, _dados: { modo: mode, layout } as any }); if (r.error) throw r.error; },
     onSuccess: () => { toast.success("Sequência e agrupamentos salvos"); setDirty(false); qc.invalidateQueries({ queryKey: ["carga", carga.id] }); },
@@ -82,6 +103,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
     {editable && mode === "personalizado" && <div className="flex flex-wrap gap-2 items-end mb-2 text-sm">
       <Input aria-label="Descrição do novo grupo" className="h-8 w-64" placeholder="Ex.: Campo Maior, Romaneio 0058" value={desc} onChange={(e) => setDesc(e.target.value)} />
       <Button size="sm" variant="outline" disabled={picked.length < 2} onClick={() => { change(mergeGroups(layout, picked, desc)); setPicked([]); setDesc(""); }}>Agrupar selecionadas ({picked.length})</Button>
+      <Button size="sm" variant="outline" className="text-destructive" disabled={!canRemoveSelected || save.isPending || remove.isPending} title={canRemoveOutboundNotes(carga) ? "Retirar as notas selecionadas da carga" : "Somente cargas em separação ou carregamento permitem excluir notas"} onClick={() => { setRemoving(selectedNotes); setRemoveReason(""); }}><Trash2 className="h-4 w-4 mr-1" />Excluir nota{selectedNotes.length > 1 ? `s (${selectedNotes.length})` : ""}</Button>
     </div>}
     {editable && <div className="flex flex-wrap gap-2 items-end mb-2 text-sm">
       <Input aria-label="Valor unitário comum de descarga" className="h-8 w-40" type="number" min="0" step="0.01" placeholder="Valor unit. comum" value={common} onChange={(e) => setCommon(e.target.value)} />
@@ -113,6 +135,14 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
     </SortableContext></DndContext>
     {occs.linhas.length > 0 && <p className="text-xs mt-1"><span className="text-destructive font-bold">*</span> {occs.linhas.length} ocorrência(s) em aberto nesta carga — serão impressas no quadro de divergências do mapa.</p>}
     {dirty && <p className="text-xs text-warning-foreground mt-1">Alterações não salvas. A impressão usa a sequência exibida.</p>}
+    <Dialog open={removing.length > 0} onOpenChange={open => { if (!open && !remove.isPending) setRemoving([]); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Excluir {removing.length === 1 ? "nota" : "notas"} da carga #{carga.numero}?</DialogTitle><DialogDescription>As notas serão retiradas desta carga e voltarão a ficar disponíveis para nova entrega. A nota fiscal, o recebimento, o agendamento e o histórico não serão apagados.</DialogDescription></DialogHeader>
+        <p className="text-sm">NF: {removing.map(id => byId.get(id)?.numero ?? id).join(", ")}</p>
+        <div className="space-y-1"><Label htmlFor={`excluir-notas-${carga.id}`}>Motivo</Label><Textarea id={`excluir-notas-${carga.id}`} value={removeReason} onChange={e => setRemoveReason(e.target.value)} disabled={remove.isPending} /></div>
+        <DialogFooter><Button variant="outline" disabled={remove.isPending} onClick={() => setRemoving([])}>Voltar</Button><Button variant="destructive" disabled={!removeReason.trim() || remove.isPending} onClick={() => remove.mutate()}>{remove.isPending ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </section>;
 }
 

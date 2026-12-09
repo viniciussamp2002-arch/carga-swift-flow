@@ -189,3 +189,4 @@
 - [x] Piracanjuba: cópia na ordem carga, notas, valor do frete, DFF, CT-e, chave de acesso do CT-e (guardar a chave do CT-e na importação do XML).
 - [ ] Piracanjuba: conferir com o dono se o XML do CT-e precisa ser anexado/baixado pelo sistema e se "carga" é o número do transporte da carga de entrada.
 - [x] Retorno de nota em carga em rota (09/12): botão Retorno na carga, registro em carga_retornos, nota volta disponível, carga finaliza. Testado no banco com a carga 25 (desfeito); o retorno real da NF 249784 fica para o usuário clicar.
+- [x] Excluir notas selecionadas junto do agrupamento manual do mapa: confirmação com motivo reutiliza a retirada segura da carga, preservando registros fiscais. Seleção, motivo obrigatório, retorno visual simulado e bloqueio em rota conferidos na tela; 46 testes passaram. Nenhuma nota real foi excluída; sem publicação.
