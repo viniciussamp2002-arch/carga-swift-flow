@@ -183,3 +183,5 @@
 - [x] Validar leitura e permissões: 13 testes passaram; tela mobile e desktop com conta operacional de teste, consulta real retorna ausência de documento no MeuDANFE; sem busca paga ou alteração de notas reais.
 - [ ] Conferir download de XML/PDF e importação completa com documento disponível na conta MeuDANFE; as 8 notas existentes consultadas não estavam na conta. Câmera física depende de aparelho.
 - [x] Reforçar leitor ao vivo: foco contínuo quando disponível, Code 128 nativo com alternativa, leitura profunda e enquadramento sem corte; validação em vídeo de teste.
+- [x] Substituir leitor ao vivo por foto direta (`capture="environment"`): leitura local da imagem inteira, alternativa de orientação/escala, chave validada e nova tentativa; conferido no Portal do Escritório com conta operacional de teste, fotos normal/girada e ilegível, sem erros e sem alterar notas. 8 testes passaram; permissão temporária removida.
+- [ ] Confirmar abertura da câmera nativa e leitura de DANFE real no celular físico — depende do aparelho/navegador do usuário; a seleção da foto e o preenchimento foram conferidos no navegador de teste. Sem publicação.
