@@ -188,3 +188,4 @@
 - [x] Financeiro Piracanjuba (09/12): linhas agrupadas, trava de entrega do grupo, filtros por coluna, CT-e/carga/DFF e copiar para a planilha deles; DFF digitado na linha.
 - [x] Piracanjuba: cópia na ordem carga, notas, valor do frete, DFF, CT-e, chave de acesso do CT-e (guardar a chave do CT-e na importação do XML).
 - [ ] Piracanjuba: conferir com o dono se o XML do CT-e precisa ser anexado/baixado pelo sistema e se "carga" é o número do transporte da carga de entrada.
+- [x] Retorno de nota em carga em rota (09/12): botão Retorno na carga, registro em carga_retornos, nota volta disponível, carga finaliza. Testado no banco com a carga 25 (desfeito); o retorno real da NF 249784 fica para o usuário clicar.

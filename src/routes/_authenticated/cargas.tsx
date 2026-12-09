@@ -53,7 +53,7 @@ function CargasPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("cargas")
-        .select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa), notas_fiscais(id, status, peso, volumes)")
+        .select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa), notas_fiscais(id, status, peso, volumes), carga_retornos(id)")
         .order("numero", { ascending: false });
       return data ?? [];
     },
@@ -88,10 +88,10 @@ function CargasPage() {
   const get: Record<string, (c: any) => string> = {
     num: (c) => `#${c.numero}`, data: (c) => fmtDate(c.created_at) ?? "", mot: (c) => c.motoristas?.nome ?? "", vei: (c) => c.veiculos?.placa ?? "",
     notas: (c) => String(c.notas_fiscais?.length ?? 0), peso: (c) => fmtKg(totals(c).peso), vol: (c) => fmtNum(totals(c).vol),
-    baixas: (c) => { const p = loadDeliveryProgress(c.notas_fiscais); return `${p.delivered}/${p.total} (${p.percent}%)`; },
+    baixas: (c) => { const p = loadDeliveryProgress(c.notas_fiscais, c.carga_retornos?.length ?? 0); return `${p.delivered}/${p.total} (${p.percent}%)${p.returned ? ` · ${p.returned} retorno(s)` : ""}`; },
     status: (c) => CARGA_STATUS_LABEL[c.status] ?? c.status, sit: (c) => LOAD_STATE_LABEL[c.situacao] ?? c.situacao,
   };
-  const numeric: Record<string, (c: any) => number> = { num: (c) => Number(c.numero), data: (c) => Date.parse(c.created_at), notas: (c) => c.notas_fiscais?.length ?? 0, baixas: (c) => loadDeliveryProgress(c.notas_fiscais).percent, peso: (c) => totals(c).peso, vol: (c) => totals(c).vol };
+  const numeric: Record<string, (c: any) => number> = { num: (c) => Number(c.numero), data: (c) => Date.parse(c.created_at), notas: (c) => c.notas_fiscais?.length ?? 0, baixas: (c) => loadDeliveryProgress(c.notas_fiscais, c.carga_retornos?.length ?? 0).percent, peso: (c) => totals(c).peso, vol: (c) => totals(c).vol };
   const base = cargas.filter(c => stateF === "todas" || c.situacao === stateF);
   const filteredRows = applyColumnFilters(base, cf, get);
   const rows = sort ? sortRows(filteredRows, sort, get, numeric) : sortCargasFluxo(filteredRows);
@@ -130,7 +130,7 @@ function CargasPage() {
                     <td>{c.motoristas?.nome ?? "—"}</td>
                     <td className="font-mono">{c.veiculos?.placa ?? "—"}</td>
                     <td className="text-right">{c.notas_fiscais?.length ?? 0}</td>
-                    <td>{["em_rota", "finalizada"].includes(c.status) ? <LoadDeliveryProgress notes={c.notas_fiscais} /> : <span className="text-muted-foreground">—</span>}</td>
+                    <td>{["em_rota", "finalizada"].includes(c.status) ? <LoadDeliveryProgress notes={c.notas_fiscais} returned={c.carga_retornos?.length ?? 0} /> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="text-right">{fmtKg(t.peso)}</td>
                     <td className="text-right">{fmtNum(t.vol)}</td>
                     <td><StatusBadge className={STATUS_COLOR[c.status]}>{CARGA_STATUS_LABEL[c.status]}</StatusBadge></td>

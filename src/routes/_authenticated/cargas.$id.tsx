@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { LoadLifecycleActions, LoadStateInfo } from "@/components/LoadLifecycle";
 import { ReceivingHistory } from "@/components/ReceivingDocuments";
-import { EditarCargaButton, RemoverNotaCargaButton } from "@/components/OutboundLoadActions";
+import { EditarCargaButton, RemoverNotaCargaButton, RetornoNotaButton } from "@/components/OutboundLoadActions";
 import { ColocarEmRotaButton, FinanceiroCarga, MapaEditor, RegistroMapa } from "@/components/LoadAssembly";
 import { NotaLink } from "@/components/Consulta";
 import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
@@ -43,6 +43,17 @@ function CargaDetail() {
     queryFn: async () => (await supabase.from("notas_fiscais").select("*").eq("carga_id", id)).data ?? [],
   });
 
+  const { data: retornos = [] } = useQuery({
+    queryKey: ["carga-retornos", id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("carga_retornos")
+        .select("id, motivo, created_at, registrado_por_nome, nota:nota_id(id, numero, cliente, cnpj_destinatario, cidade, uf, peso, volumes)")
+        .eq("carga_id", id).order("created_at");
+      if (error) throw error;
+      return (data ?? []) as any[];
+    },
+  });
+
   if (!carga) return <div className="p-4 text-sm text-muted-foreground">Carregando...</div>;
 
   const totPeso = notas.reduce((s: number, n: any) => s + Number(n.peso || 0), 0);
@@ -63,7 +74,7 @@ function CargaDetail() {
         <Info label="Motorista" value={carga.motoristas?.nome ?? "—"} sub={carga.motoristas?.telefone} />
         <Info label="Veículo / placa" value={carga.placa || carga.veiculos?.placa || "—"} sub={`${carga.veiculos?.marca ?? ""} ${carga.veiculos?.modelo ?? ""}${carga.conferente ? ` • Conferente: ${carga.conferente}` : ""}`} />
         <Info label="Data prevista" value={fmtDate(carga.data_prevista_saida)} />
-        <Info label="Totais" value={`${notas.length} notas`} sub={`${fmtKg(totPeso)} • ${fmtNum(totVol)} vol`} />
+        <Info label="Totais" value={`${notas.length} notas${retornos.length ? ` + ${retornos.length} retorno${retornos.length === 1 ? "" : "s"}` : ""}`} sub={`${fmtKg(totPeso)} • ${fmtNum(totVol)} vol`} />
       </div>
 
       <div className="flex flex-wrap gap-2 mb-4">
@@ -94,8 +105,20 @@ function CargaDetail() {
                     <Button size="sm" variant="outline" className="h-7 text-xs">Entregas</Button>
                   </Link>
                   <BaixaEntregaButton nota={{ ...n, cargas: carga }} />
+                  <RetornoNotaButton carga={carga} nota={n} />
                   <RemoverNotaCargaButton carga={carga} nota={n} />
                 </div></td>
+              </tr>
+            ))}
+            {retornos.map((r: any) => (
+              <tr key={r.id} className="text-muted-foreground">
+                <td className="font-mono"><NotaLink id={r.nota.id} numero={r.nota.numero} /></td>
+                <td title={r.nota.cliente}>{alias(r.nota.cliente, r.nota.cnpj_destinatario)}</td>
+                <td>{r.nota.cidade}/{r.nota.uf}</td>
+                <td className="text-right">{fmtKg(r.nota.peso)}</td>
+                <td className="text-right">{r.nota.volumes}</td>
+                <td><StatusBadge className="bg-warning/15 text-warning-foreground border-warning/40">Retorno</StatusBadge></td>
+                <td className="!whitespace-normal text-xs">Voltou em {fmtDateTime(r.created_at)}{r.registrado_por_nome ? ` • ${r.registrado_por_nome}` : ""}{r.motivo ? ` • ${r.motivo}` : ""}</td>
               </tr>
             ))}
           </tbody>

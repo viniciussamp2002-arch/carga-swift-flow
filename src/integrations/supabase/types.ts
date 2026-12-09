@@ -240,6 +240,52 @@ export type Database = {
           },
         ]
       }
+      carga_retornos: {
+        Row: {
+          carga_id: string
+          created_at: string
+          id: string
+          motivo: string
+          nota_id: string
+          registrado_por: string | null
+          registrado_por_nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          carga_id: string
+          created_at?: string
+          id?: string
+          motivo?: string
+          nota_id: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+        }
+        Update: {
+          carga_id?: string
+          created_at?: string
+          id?: string
+          motivo?: string
+          nota_id?: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carga_retornos_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "cargas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carga_retornos_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cargas: {
         Row: {
           conferente: string | null
@@ -3197,6 +3243,10 @@ export type Database = {
       reservar_devolucao: {
         Args: { _dados?: Json; _id: string; _item: string; _quantidade: number }
         Returns: string
+      }
+      retornar_nota_carga: {
+        Args: { _carga: string; _motivo?: string; _nota: string }
+        Returns: Json
       }
       reverter_aprovacao: {
         Args: { _id: string; _motivo: string }

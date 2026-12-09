@@ -146,18 +146,19 @@ function CargaResumo({ id }: { id: string }) {
   const { data, isPending } = useQuery({
     queryKey: ["consulta-carga", id],
     queryFn: async () => {
-      const [c, notas, docs] = await Promise.all([
+      const [c, notas, docs, rets] = await Promise.all([
         supabase.from("cargas").select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa,modelo)").eq("id", id).maybeSingle(),
         supabase.from("notas_fiscais").select("id,numero,fornecedor,cnpj_emissor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor,status,ocorrencias(id,status)").eq("carga_id", id).order("numero"),
         supabase.from("comprovantes").select("nota_id,status").eq("carga_id", id).eq("status", "pendente"),
+        supabase.from("carga_retornos").select("id,motivo,nota:nota_id(id,numero,cliente,cnpj_destinatario,cidade,uf,peso,volumes)").eq("carga_id", id).order("created_at"),
       ]);
       if (c.error) throw c.error;
-      return { carga: c.data as any, notas: (notas.data ?? []) as any[], pendentes: new Set((docs.data ?? []).map((d: any) => d.nota_id)) };
+      return { carga: c.data as any, notas: (notas.data ?? []) as any[], pendentes: new Set((docs.data ?? []).map((d: any) => d.nota_id)), retornos: (rets.data ?? []) as any[] };
     },
   });
   if (isPending) return <p className="text-sm p-4">Carregando…</p>;
   if (!data?.carga) return <p className="text-sm p-4">Carga não encontrada.</p>;
-  const { carga, notas, pendentes } = data;
+  const { carga, notas, pendentes, retornos } = data;
   const entregues = notas.filter((n) => n.status === "entregue").length;
   const ocorr = notas.reduce((s, n) => s + (n.ocorrencias?.length ?? 0), 0);
   const peso = notas.reduce((s, n) => s + Number(n.peso || 0), 0);
@@ -175,6 +176,7 @@ function CargaResumo({ id }: { id: string }) {
       <KV k="Volumes totais" v={fmtNum(vol)} />
       <KV k="Entregues" v={entregues} />
       <KV k="Pendentes" v={notas.length - entregues} />
+      {retornos.length > 0 && <KV k="Retornos" v={retornos.length} />}
       <KV k="Aguardando análise" v={pendentes.size} />
       <KV k="Ocorrências" v={ocorr} />
     </div>
@@ -184,6 +186,7 @@ function CargaResumo({ id }: { id: string }) {
     <Sec title="Notas fiscais">
       <table className="table-erp w-full"><thead><tr><th>NF</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol</th><th>Status</th></tr></thead><tbody>
         {notas.map((n) => <tr key={n.id}><td><NotaLink id={n.id} numero={n.numero} /></td><td>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}/{n.uf}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td>{NOTA_STATUS_LABEL[n.status]}{pendentes.has(n.id) ? " · aguardando análise" : ""}</td></tr>)}
+        {retornos.map((r) => <tr key={r.id} className="text-muted-foreground"><td><NotaLink id={r.nota.id} numero={r.nota.numero} /></td><td>{alias(r.nota.cliente, r.nota.cnpj_destinatario)}</td><td>{r.nota.cidade}/{r.nota.uf}</td><td className="text-right">{fmtNum(r.nota.peso, 3)}</td><td className="text-right">{r.nota.volumes}</td><td title={r.motivo || undefined}>Retorno</td></tr>)}
       </tbody></table>
     </Sec>
   </div>;

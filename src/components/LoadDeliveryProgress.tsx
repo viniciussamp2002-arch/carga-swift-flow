@@ -4,11 +4,12 @@ const RADIUS = 16;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /** Compact circular indicator: the ring shows the percentage and the adjacent count shows exact notes. */
-export function LoadDeliveryProgress({ notes }: { notes: DeliveryProgressNote[] | null | undefined }) {
-  const progress = loadDeliveryProgress(notes);
+export function LoadDeliveryProgress({ notes, returned = 0 }: { notes: DeliveryProgressNote[] | null | undefined; returned?: number }) {
+  const progress = loadDeliveryProgress(notes, returned);
+  const retornos = progress.returned ? `${progress.returned} ${progress.returned === 1 ? "retorno" : "retornos"}` : "";
   const label = progress.total === 0
     ? "Nenhuma nota nesta carga"
-    : `${progress.delivered} de ${progress.total} notas entregues (${progress.percent}%)`;
+    : `${progress.delivered} de ${progress.total} notas entregues${retornos ? ` e ${retornos}` : ""} (${progress.percent}%)`;
 
   return (
     <div className="inline-flex items-center gap-2 align-middle" role="img" aria-label={label} title={label}>
@@ -34,6 +35,7 @@ export function LoadDeliveryProgress({ notes }: { notes: DeliveryProgressNote[] 
       <div className="flex items-center gap-1 text-xs leading-tight whitespace-nowrap">
         <span className="font-semibold tabular-nums">{progress.delivered}/{progress.total}</span>
         <span className="text-muted-foreground">entregas</span>
+        {retornos && <span className="text-warning-foreground">· {retornos}</span>}
       </div>
     </div>
   );
