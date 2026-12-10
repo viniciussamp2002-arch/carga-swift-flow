@@ -16,3 +16,8 @@ export function noteArea(n: AreaNote, cnpjs: ReadonlySet<string>): OperationalAr
   if (isRancheiroNote(n, cnpjs)) return "rancheiro";
   return needsScheduling(n) ? "agendamentos" : "deposito";
 }
+/** Notes listed in Depósito: general depot by default, or depot + scheduling when "Mostrar todas" is active. Rancheiro stays in its own tab. */
+export function visibleInDeposito(n: AreaNote, cnpjs: ReadonlySet<string>, includeAgendamentos: boolean) {
+  const area = noteArea(n, cnpjs);
+  return area === "deposito" || (includeAgendamentos && area === "agendamentos");
+}

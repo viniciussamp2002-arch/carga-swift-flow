@@ -39,7 +39,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
 import { GerarCargaDialog } from "@/components/GerarCargaDialog";
 import { PlanejarButton } from "@/components/Planning";
-import { noteArea } from "@/lib/operational-area";
+import { noteArea, visibleInDeposito } from "@/lib/operational-area";
 import { useRancheiroCnpjs } from "@/hooks/useRancheiroCnpjs";
 import { Link } from "@tanstack/react-router";
 import { RotaEntregaDialog } from "@/components/RotaEntregaDialog";
@@ -127,6 +127,7 @@ function NotasPage() {
   const { q } = Route.useSearch() ?? {};
   const qc = useQueryClient();
   const [modoXml, setModoXml] = useState<"individual" | "agrupada">("agrupada");
+  const [mostrarTodas, setMostrarTodas] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [importando, setImportando] = useState(false);
   const [resultadoXml, setResultadoXml] = useState<{ importadas: number; erros: string[] } | null>(null);
@@ -206,8 +207,9 @@ function NotasPage() {
   });
 
   const rancheiro = useRancheiroCnpjs();
-  /** Depósito shows general suppliers only; Rancheiro and scheduling clients are handled in their own tabs (same records, no copies). */
-  const notas = useMemo(() => fiscalNotes.filter((n) => noteArea(n, rancheiro) === "deposito").map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)), doc_transporte: docLabel(noteDocs.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro, noteDocs]);
+  /** Depósito shows general suppliers by default; "Mostrar todas" also includes scheduling notes (same records, no copies). */
+  const agendamentoCount = useMemo(() => fiscalNotes.filter((n) => noteArea(n, rancheiro) === "agendamentos").length, [fiscalNotes, rancheiro]);
+  const notas = useMemo(() => fiscalNotes.filter((n) => visibleInDeposito(n, rancheiro, mostrarTodas)).map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)), doc_transporte: docLabel(noteDocs.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro, noteDocs, mostrarTodas]);
   const foraDoDeposito = fiscalNotes.length - notas.length;
 
   const cellValue = (n: any, k: string) => String(colMap[k]?.get(n) ?? "").trim() || EMPTY_VALUE;
@@ -258,7 +260,7 @@ function NotasPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  useEffect(() => { setPage(0); }, [filters, busca, sortKey, sortDir, prazoFiltro]);
+  useEffect(() => { setPage(0); }, [filters, busca, sortKey, sortDir, prazoFiltro, mostrarTodas]);
   const pages = Math.max(1, Math.ceil((modoXml === "agrupada" ? new Set(filtered.map((n: any) => importGroupKey(n))).size : filtered.length) / PAGE));
   const pageRows = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
@@ -607,7 +609,7 @@ function NotasPage() {
       <DepositoTabs />
       <PageHeader
         title="Notas Fiscais / Depósito"
-        subtitle={`${fmtNum(filtered.length)} de ${fmtNum(notas.length)} notas${foraDoDeposito ? ` • ${fmtNum(foraDoDeposito)} tratada(s) em Agendamentos ou Rancheiro` : ""}`}
+        subtitle={`${fmtNum(filtered.length)} de ${fmtNum(notas.length)} notas${mostrarTodas ? ` • incluindo Agendamentos${foraDoDeposito ? ` • ${fmtNum(foraDoDeposito)} no Rancheiro` : ""}` : foraDoDeposito ? ` • ${fmtNum(foraDoDeposito)} tratada(s) em Agendamentos ou Rancheiro` : ""}`}
         actions={
           <>
             {cte.element}
@@ -652,6 +654,9 @@ function NotasPage() {
                 </>}
               </DropdownMenuContent>
             </DropdownMenu>}
+            <Button type="button" onClick={() => setMostrarTodas((v) => !v)} variant={mostrarTodas ? "default" : "outline"} size="sm" className="h-9" aria-pressed={mostrarTodas} title="Mostrar também as notas de clientes com agendamento">
+              <CalendarClock className="h-4 w-4 mr-1" /> {mostrarTodas ? "Mostrando todas" : "Mostrar todas"}{agendamentoCount > 0 ? ` (${fmtNum(agendamentoCount)})` : ""}
+            </Button>
             <Button onClick={exportExcel} variant="outline" size="sm" className="h-9"><FileDown className="h-4 w-4 mr-1" /> Exportar Excel</Button>
             <PrintColumnsDialog cols={printCols} />
             <Button onClick={() => printCols.ask(printTable)} variant="outline" size="sm" className="h-9"><Printer className="h-4 w-4 mr-1" /> Imprimir</Button>

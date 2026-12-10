@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRancheiroNote, needsScheduling, noteArea } from "./operational-area";
+import { isRancheiroNote, needsScheduling, noteArea, visibleInDeposito } from "./operational-area";
 
 const ranch = new Set(["02924249001786"]);
 describe("áreas operacionais", () => {
@@ -18,5 +18,14 @@ describe("áreas operacionais", () => {
   });
   it("nota do Rancheiro com agendamento mantém o vínculo principal com o Rancheiro", () => {
     expect(noteArea({ cnpj_emissor: "02924249001786", agendamentos: [{}] }, ranch)).toBe("rancheiro");
+  });
+  it("no Depósito, 'Mostrar todas' inclui notas de agendamento sem misturar o Rancheiro", () => {
+    const deposito = { cnpj_emissor: "11111111000111", agendamentos: [] };
+    const agendamento = { cnpj_emissor: "11111111000111", agendamentos: [{ status: "solicitado" }] };
+    const rancheiroNota = { cnpj_emissor: "02924249001786", agendamentos: [{ status: "solicitado" }] };
+    expect(visibleInDeposito(deposito, ranch, false)).toBe(true);
+    expect(visibleInDeposito(agendamento, ranch, false)).toBe(false);
+    expect(visibleInDeposito(agendamento, ranch, true)).toBe(true);
+    expect(visibleInDeposito(rancheiroNota, ranch, true)).toBe(false);
   });
 });
