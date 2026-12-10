@@ -2,9 +2,8 @@ import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
 import { useClientAliases, useClientColors } from "@/hooks/useClientAliases";
 import { NotaLinks } from "@/components/Consulta";
-import { groupSchedules, triState } from "@/lib/schedule-groups";
+import { groupSchedules } from "@/lib/schedule-groups";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Paperclip, Eye as EyeIcon } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { AgendaBell } from "@/components/AgendaBell";
@@ -16,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { DepositoTabs } from "@/components/DepositoTabs";
 import { Button } from "@/components/ui/button";
-import { AG_STATUS_LABEL, REC_CLIENTE_LABEL } from "@/lib/agenda";
+import { MANUAL_STAGES, REC_CLIENTE_LABEL, STAGE_CLASS, STAGE_FLAGS, STAGE_LABEL, scheduleStage, type ManualStage, type ScheduleStage } from "@/lib/agenda";
 import { NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtDateTime, fmtNum } from "@/lib/format";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
@@ -30,10 +29,13 @@ import { openReport, tableHtml, widenColumn } from "@/lib/print-report";
 import { pickTable } from "@/lib/print-columns";
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 
-const AG_PRINT_COLUMNS = [{ key: "cliente", label: "Cliente" }, { key: "fornecedor", label: "Fornecedor" }, { key: "cidade", label: "Cidade" }, { key: "nf", label: "Nota fiscal" }, { key: "data", label: "Data de agendamento" },
-  { key: "solicitado", label: "Solicitado" }, { key: "peso", label: "Peso" }, { key: "volumes", label: "Volumes" }, { key: "obs", label: "Observação" },
-  { key: "horario", label: "Horário" }, { key: "protocolo", label: "Protocolo" }, { key: "recebimento", label: "Recebimento" }, { key: "situacao", label: "Situação" }, { key: "carga", label: "Carga" }];
-const AG_PRINT_DEFAULT = ["cliente", "fornecedor", "cidade", "nf", "data", "solicitado", "peso", "volumes", "obs"];
+// Printed columns in order; the scheduling date comes first because it is printed once per day (merged cell).
+const AG_PRINT: { key: string; label: string; width: number }[] = [{ key: "data", label: "Data de agendamento", width: 9 }, { key: "cliente", label: "Cliente", width: 20 }, { key: "fornecedor", label: "Fornecedor", width: 15 },
+  { key: "cidade", label: "Cidade", width: 12 }, { key: "nf", label: "Nota fiscal", width: 8 }, { key: "status", label: "Status", width: 9 }, { key: "peso", label: "Peso", width: 8 }, { key: "volumes", label: "Volumes", width: 6 },
+  { key: "obs", label: "Observação", width: 13 }, { key: "horario", label: "Horário", width: 6 }, { key: "recebimento", label: "Recebimento", width: 8 }, { key: "situacao", label: "Situação", width: 11 },
+  { key: "carga", label: "Carga", width: 6 }, { key: "planejamento", label: "Planejamento", width: 8 }];
+const AG_PRINT_COLUMNS = AG_PRINT.map(({ key, label }) => ({ key, label }));
+const AG_PRINT_DEFAULT = ["data", "cliente", "fornecedor", "cidade", "nf", "status", "peso", "volumes", "obs"];
 import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import { FilterTh } from "@/components/ColumnFilter";
@@ -45,7 +47,8 @@ export const Route = createFileRoute("/_authenticated/agendamentos")({
   component: AgendamentosPage,
 });
 
-const FILTROS = ["todos", "nao_solicitado", "solicitado", "aguardando_confirmacao", "confirmado", "reagendado", "cancelado"];
+const FILTROS: ("todos" | ScheduleStage)[] = ["todos", "nao_solicitado", "solicitado", "agendado", "entrada", "em_entrega"];
+const stageOf = (r: any) => scheduleStage(r, r.nota.status);
 
 function AgendamentosPage() {
   const { canWrite, canFinance, user } = useAuth();
@@ -55,7 +58,7 @@ function AgendamentosPage() {
   const [freteOpen, setFreteOpen] = useState(false);
   const [baixaNota, setBaixaNota] = useState<any>(null);
   const qc = useQueryClient();
-  const [filtro, setFiltro] = useState("todos");
+  const [filtro, setFiltro] = useState<"todos" | ScheduleStage>("todos");
   const [busca, setBusca] = useState("");
   const [colF, setColF] = useState<ColFilters>({});
   const [sort, setSort] = useState<ColSort>(null);
@@ -82,7 +85,7 @@ function AgendamentosPage() {
   const clienteNome = (n: any) => alias(n.cliente, n.cnpj_destinatario);
   const filtered = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    return rows.filter((r: any) => (visao === "historico" ? isDelivered(r.nota.status) : !isDelivered(r.nota.status)) && (filtro === "todos" || r.status === filtro) &&
+    return rows.filter((r: any) => (visao === "historico" ? isDelivered(r.nota.status) : !isDelivered(r.nota.status)) && (filtro === "todos" || stageOf(r) === filtro) &&
       (!t || [r.nota.numero, clienteNome(r.nota), r.nota.cliente, supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), r.nota.fornecedor, r.nota.cidade, r.protocolo].some((v) => String(v ?? "").toLowerCase().includes(t))));
   }, [rows, filtro, busca, visao, alias, supplierName]);
   const entrega = (r: any) => {
@@ -93,11 +96,12 @@ function AgendamentosPage() {
   const colGet: Record<string, (r: any) => string> = {
     nf: (r) => String(r.nota.numero ?? ""), forn: (r) => supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), cli: (r) => clienteNome(r.nota) ?? "",
     cid: (r) => `${r.nota.cidade ?? ""}/${r.nota.uf ?? ""}`, data: (r) => r.data_agendada ? fmtDate(r.data_agendada + "T12:00") : "",
-    prot: (r) => r.protocolo ?? "", st: (r) => AG_STATUS_LABEL[r.status] ?? "", ent: (r) => REC_CLIENTE_LABEL[r.status_recebimento] ?? "",
+    st: (r) => STAGE_LABEL[stageOf(r)], ent: (r) => REC_CLIENTE_LABEL[r.status_recebimento] ?? "",
   };
   colGet.carga = (r) => r.nota.cargas?.numero ? `#${r.nota.cargas.numero}` : "";
+  colGet.plan = (r) => r.nota.planejamento?.numero ? `Plan. ${r.nota.planejamento.numero}` : r.nota.romaneio?.numero ? `Romaneio ${r.nota.romaneio.numero}` : "";
   colGet.peso = (r) => fmtNum(r.nota.peso, 3); colGet.sit = (r) => operationalSituation(r, r.nota.status, hoje); colGet.rec = (r) => r.nota.data_chegada ? fmtDate(r.nota.data_chegada + "T12:00") : "";
-  colGet.obs = (r) => r.observacoes ?? ""; colGet.solic = (r) => r.solicitado ? "Sim" : "Não"; colGet.agend = (r) => r.agendado ? "Sim" : "Não"; colGet.entr = (r) => r.entrada_realizada ? "Sim" : "Não"; colGet.prot = (r) => r.protocolo_path ? "Anexado" : "Sem protocolo";
+  colGet.obs = (r) => r.observacoes ?? "";
   colGet.stn = (r) => NOTA_STATUS_LABEL[r.nota.status] ?? ""; colGet.dent = (r) => fmtDateTime(entrega(r)) ?? "";
   const visible = useMemo(() => {
     const base = applyColumnFilters(filtered, colF, colGet);
@@ -106,7 +110,7 @@ function AgendamentosPage() {
   }, [filtered, colF, sort, alias, supplierName]);
   const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(filtered, colF, colGet, k)} filters={colF} setFilters={setColF} sort={sort} setSort={setSort} />;
   const base = rows.filter((r: any) => (visao === "historico") === isDelivered(r.nota.status));
-  const contagem = (s: string) => s === "todos" ? base.length : base.filter((r: any) => r.status === s).length;
+  const contagem = (s: string) => s === "todos" ? base.length : base.filter((r: any) => stageOf(r) === s).length;
 
   const upd = useMutation({
     mutationFn: async ({ r, campo, valor, label, fromHistory }: { r: any; campo: string; valor: any; label: string; fromHistory?: boolean }) => {
@@ -170,17 +174,19 @@ function AgendamentosPage() {
     const sum = (rs: any[], k: "peso" | "volumes") => rs.reduce((a: number, r: any) => a + Number(r.nota[k] ?? 0), 0);
     const uniq = (vs: string[]) => [...new Set(vs.filter(Boolean))].join(" / ");
     const rowsOut = lines.map((rs) => {
-      const st = triState(rs.map((r) => !!r.solicitado));
-      return [clienteNome(rs[0].nota), supplierName(rs[0].nota.fornecedor, rs[0].nota.cnpj_emissor), uniq(rs.map((r) => colGet.cid!(r))), rs.map((r) => r.nota.numero).join(", "), colGet.data!(rs[0]) || "Sem data",
-        st === true ? "Sim" : st === false ? "Não" : "Parcial", fmtNum(sum(rs, "peso"), 3), fmtNum(sum(rs, "volumes")), uniq(rs.map((r) => r.observacoes ?? "")),
-        uniq(rs.map((r) => r.horario ?? "")), uniq(rs.map((r) => colGet.prot!(r))), uniq(rs.map((r) => colGet.rec!(r))), uniq(rs.map((r) => colGet.sit!(r))), uniq(rs.map((r) => colGet.carga!(r)))];
+      const by: Record<string, string> = { data: colGet.data!(rs[0]) || "Sem data", cliente: clienteNome(rs[0].nota), fornecedor: supplierName(rs[0].nota.fornecedor, rs[0].nota.cnpj_emissor), cidade: uniq(rs.map((r) => colGet.cid!(r))),
+        nf: rs.map((r) => r.nota.numero).join(", "), status: uniq(rs.map((r) => colGet.st!(r))), peso: fmtNum(sum(rs, "peso"), 3), volumes: fmtNum(sum(rs, "volumes")), obs: uniq(rs.map((r) => r.observacoes ?? "")),
+        horario: uniq(rs.map((r) => r.horario ?? "")), recebimento: uniq(rs.map((r) => colGet.rec!(r))), situacao: uniq(rs.map((r) => colGet.sit!(r))), carga: uniq(rs.map((r) => colGet.carga!(r))), planejamento: uniq(rs.map((r) => colGet.plan!(r))) };
+      return AG_PRINT.map((c) => by[c.key] ?? "");
     });
+    const at = (k: string) => AG_PRINT.findIndex((c) => c.key === k);
     // Only the columns chosen before printing are printed.
-    const t = pickTable(AG_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: AG_PRINT_COLUMNS.map((c) => c.label), rows: rowsOut, right: [6, 7], widths: [20, 16, 13, 8, 9, 7, 8, 6, 13, 6, 9, 8, 11, 6], fit: 3,
-      totals: AG_PRINT_COLUMNS.map((_, i) => (i === 6 ? fmtNum(sum(list, "peso"), 3) : i === 7 ? fmtNum(sum(list, "volumes")) : "")) });
+    const t = pickTable(AG_PRINT.map((c) => c.key), printCols.selected, { head: AG_PRINT.map((c) => c.label), rows: rowsOut, right: [at("peso"), at("volumes")], widths: AG_PRINT.map((c) => c.width), fit: at("nf"), merge: at("data"),
+      totals: AG_PRINT.map((c) => (c.key === "peso" ? fmtNum(sum(list, "peso"), 3) : c.key === "volumes" ? fmtNum(sum(list, "volumes")) : "")) });
     const widths = t.fit == null ? t.widths : widenColumn(t.widths ?? [], t.fit, t.rows.map((r) => String(r[t.fit!])));
     const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`}`],
-      tableHtml(t.head, t.rows, t.right, widths, t.fit, t.totals));
+      // One date per day (merged cell) and a thick line between days, even when the date column is not printed.
+      tableHtml(t.head, t.rows, t.right, widths, t.fit, t.totals, { groups: lines.map((rs) => rs[0].data_agendada ?? ""), merge: t.merge }));
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 
@@ -189,7 +195,7 @@ function AgendamentosPage() {
       "Nº NF": r.nota.numero, Fornecedor: supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), Cliente: clienteNome(r.nota),
       CNPJ: r.nota.cnpj_destinatario, "Cidade/UF": `${r.nota.cidade}/${r.nota.uf ?? ""}`, Peso: r.nota.peso, Volumes: r.nota.volumes,
       Valor: r.nota.valor, Recebimento: r.nota.data_chegada ,
-      "Data agendada": r.data_agendada, Horário: r.horario, Protocolo: r.protocolo, Status: AG_STATUS_LABEL[r.status],
+      "Data agendada": r.data_agendada, Horário: r.horario, Status: STAGE_LABEL[stageOf(r)], Carga: colGet.carga!(r), Planejamento: colGet.plan!(r),
       "Entrada cliente": REC_CLIENTE_LABEL[r.status_recebimento],
       "Status entrega": NOTA_STATUS_LABEL[r.nota.status], "Data entrega": entrega(r), Observações: r.observacoes,
     })));
@@ -213,7 +219,7 @@ function AgendamentosPage() {
         actions={<div className="flex gap-2 items-center">
           <Button size="icon" variant="outline" className="h-9 w-9" disabled={!hist.canUndo} title={hist.nextUndo ? `Desfazer: ${hist.nextUndo} (Ctrl+Z)` : "Nada para desfazer"} aria-label="Desfazer" onClick={() => hist.undo().catch((e) => toast.error(e.message))}><Undo2 className="h-4 w-4" /></Button>
           <Button size="icon" variant="outline" className="h-9 w-9" disabled={!hist.canRedo} title={hist.nextRedo ? `Refazer: ${hist.nextRedo} (Ctrl+Y)` : "Nada para refazer"} aria-label="Refazer" onClick={() => hist.redo().catch((e) => toast.error(e.message))}><Redo2 className="h-4 w-4" /></Button>
-          <AgendaBell />
+          <AgendaBell counts={(["nao_solicitado", "solicitado", "agendado"] as const).map((stage) => ({ stage, n: rows.filter((r: any) => stageOf(r) === stage).length }))} onPick={(stage) => { setVisao("pendentes"); setFiltro(stage); }} />
           <PrintColumnsDialog cols={printCols} />
           <Button size="sm" variant="outline" className="h-9" onClick={() => printCols.ask(imprimir)}><Printer className="h-4 w-4 mr-1" />Imprimir relação</Button>
           <Button size="sm" variant="outline" className="h-9" onClick={exportar}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button></div>} />
@@ -223,8 +229,8 @@ function AgendamentosPage() {
         <Button size="sm" variant="outline" className="h-8 ml-2" onClick={() => setIndividual(!individual)}>{individual ? "Visualizar Agrupado" : "Visualizar Individual"}</Button>
       </div>
       <div className="mb-2 flex flex-wrap gap-2 items-center">
-        <select aria-label="Situação do agendamento" value={filtro} onChange={(e) => setFiltro(e.target.value)} className="h-8 border rounded-md px-2 bg-card text-sm">
-          {FILTROS.map((f) => <option key={f} value={f}>{f === "todos" ? "Todas as situações" : AG_STATUS_LABEL[f]} ({contagem(f)})</option>)}</select>
+        <select aria-label="Status do agendamento" value={filtro} onChange={(e) => setFiltro(e.target.value as "todos" | ScheduleStage)} className="h-8 border rounded-md px-2 bg-card text-sm">
+          {FILTROS.map((f) => <option key={f} value={f}>{f === "todos" ? "Todos os status" : STAGE_LABEL[f]} ({contagem(f)})</option>)}</select>
         {(hasActiveFilters(colF) || sort) && <Button size="sm" variant="ghost" className="h-8" onClick={() => { setColF({}); setSort(null); }}>Limpar filtros</Button>}
         <div className="flex items-center gap-2 border rounded-md px-2 h-8 bg-card ml-auto min-w-[220px]">
           <Search className="h-4 w-4 text-muted-foreground" />
@@ -250,8 +256,8 @@ function AgendamentosPage() {
         <table className="table-erp [&_th]:px-1.5 [&_td]:px-1.5 [&_td]:py-0.5">
           <thead><tr>
             <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visible.length > 0 && visible.every((r: any) => marc.has(r.nota.id))} onCheckedChange={(c) => setMarc(c === true ? new Set(visible.map((r: any) => r.nota.id)) : new Set())} /></th>
-            {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("peso", "Peso (kg)", "text-right")}{th("carga", "Carga")}{th("data", "Data de Agendamento")}
-            {th("solic", "Solicitado")}{th("obs", "Observação")}{th("prot", "Protocolo")}
+            {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("peso", "Peso (kg)", "text-right")}{th("carga", "Carga")}{th("plan", "Planejamento")}{th("data", "Data de Agendamento")}
+            {th("st", "Status")}{th("obs", "Observação")}
           </tr></thead>
           <tbody>
             {groupSchedules(visible).map((g) => g.header
@@ -272,32 +278,10 @@ function GroupRow({ rows, canWrite, nome, cor, saveMany, checked, onCheck }: { r
   const n = rows[0].nota;
   const notas = rows.map((r) => ({ id: r.nota.id, numero: r.nota.numeros_agrupados?.length ? r.nota.numeros_agrupados.join(" + ") : r.nota.numero }));
   const obs = [...new Set(rows.map((r) => r.observacoes ?? ""))];
-  const box = (campo: "solicitado" | "agendado" | "entrada_realizada", label: string) => {
-    const st = triState(rows.map((r) => !!r[campo]));
-    const which = rows.filter((r) => !!r[campo]).map((r) => r.nota.numero).join(", ");
-    return <td className="text-center" title={st === "indeterminate" ? `Marcadas: ${which}. Clique para aplicar a todas: ${notas.map((x) => x.numero).join(", ")}` : `Aplica-se a: ${notas.map((x) => x.numero).join(", ")}`}>
-      <Checkbox aria-label={`${label} NF ${notas.map((x) => x.numero).join(", ")}`} disabled={!canWrite} checked={st} onCheckedChange={(v) => saveMany(rows, { [campo]: v === true }, label)} />
-      {st === "indeterminate" && <div className="text-[10px] text-muted-foreground">parcial</div>}
-    </td>;
-  };
-  const [busy, setBusy] = useState(false);
-  async function upload(file: File) {
-    if (!/\.(pdf|jpe?g)$/i.test(file.name)) { toast.error("Envie PDF, JPG ou JPEG"); return; }
-    setBusy(true);
-    try {
-      const { data: u } = await supabase.auth.getUser();
-      const path = `agendamentos/${u.user?.id}/${Date.now()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
-      const up = await supabase.storage.from("ocorrencias").upload(path, file, { contentType: file.type || undefined });
-      if (up.error) throw up.error;
-      await saveMany(rows, { protocolo_path: path, protocolo_nome: file.name }, "Protocolo anexado");
-    } catch (e: any) { toast.error(e.message ?? "Falha ao anexar"); } finally { setBusy(false); }
-  }
-  async function view(download: boolean) {
-    const r = await supabase.storage.from("ocorrencias").createSignedUrl(rows[0].protocolo_path, 600, download ? { download: rows[0].protocolo_nome ?? true } : undefined);
-    if (r.error || !r.data) { toast.error("Não foi possível abrir o protocolo"); return; }
-    window.open(r.data.signedUrl, "_blank");
-  }
-  const protocolos = [...new Set(rows.map((r) => r.protocolo_path ?? ""))];
+  const stages = [...new Set(rows.map((r) => scheduleStage(r, r.nota.status)))];
+  const stage = stages.length === 1 ? stages[0]! : null;
+  // Delivery steps come from the note itself (load on the road / delivery confirmed), so they are not chosen here.
+  const fixed = stages.every((x) => x === "em_entrega" || x === "entregue");
   const date = [...new Set(rows.map((r) => r.data_agendada ?? ""))];
   const planos = [...new Map(rows.filter((r) => r.nota.planejamento).map((r) => [r.nota.planejamento_id, r.nota.planejamento.numero])).entries()];
   const cargas = [...new Map(rows.filter((r) => r.nota.cargas?.numero).map((r) => [r.nota.carga_id as string, r.nota.cargas.numero])).entries()];
@@ -307,25 +291,23 @@ function GroupRow({ rows, canWrite, nome, cor, saveMany, checked, onCheck }: { r
     <td title={n.cliente} className="font-semibold">{nome}</td>
     <td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td>
     <td>{n.cidade}{n.uf && `/${n.uf}`}</td>
-    <td className="font-mono"><NotaLinks notas={notas} />
-      {(planos.length > 0 || romaneios.length > 0) && <div className="font-sans text-[10px] text-muted-foreground">
-        {planos.map(([id, num]) => <Link key={id} to="/cargas" search={{ aba: "planejamentos", p: id }} className="mr-1 underline decoration-dotted">Plan. {num}</Link>)}
-        {romaneios.map((r) => <span key={r} className="mr-1">Romaneio {r}</span>)}</div>}</td>
+    <td className="font-mono"><NotaLinks notas={notas} /></td>
     <td className="text-right font-mono whitespace-nowrap">{fmtNum(rows.reduce((s, r) => s + Number(r.nota.peso ?? 0), 0), 3)}</td>
     <td className="font-mono whitespace-nowrap">{cargas.length ? cargas.map(([id, num]) => <Link key={id} to="/cargas/$id" params={{ id }} className="mr-1 font-semibold text-primary hover:underline" title="Abrir a carga">#{num}</Link>) : <span className="text-muted-foreground">—</span>}</td>
+    <td className="whitespace-nowrap">{planos.length || romaneios.length ? <>
+      {planos.map(([id, num]) => <Link key={id} to="/cargas" search={{ aba: "planejamentos", p: id }} className="mr-1 underline decoration-dotted underline-offset-2 hover:text-primary" title="Abrir o planejamento">Plan. {num}</Link>)}
+      {romaneios.map((r) => <span key={r} className="mr-1">Romaneio {r}</span>)}</> : <span className="text-muted-foreground">—</span>}</td>
     <td>{canWrite ? <input type="date" aria-label={`Data de agendamento NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={date.length === 1 ? date[0] : ""} key={date.join("|")} className="h-7 w-32 border rounded px-1 bg-background"
       onBlur={(e) => { if (date.length === 1 && e.target.value === date[0]) return; saveMany(rows, { data_agendada: e.target.value || null }, "Data agendada"); }} /> : (date[0] ? fmtDate(date[0] + "T12:00") : "—")}</td>
-    {box("solicitado", "Solicitado")}
+    <td className="whitespace-nowrap">{fixed || !canWrite
+      ? <span className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${stage ? STAGE_CLASS[stage] : "bg-muted"}`} title={fixed ? "Definido pela carga em rota ou pela baixa da entrega" : undefined}>{stage ? STAGE_LABEL[stage] : stages.map((x) => STAGE_LABEL[x]).join(" / ")}</span>
+      : <select aria-label={`Status NF ${notas.map((x) => x.numero).join(", ")}`} value={stage && stage !== "em_entrega" && stage !== "entregue" ? stage : ""} title={stage ? undefined : `Status diferentes: ${stages.map((x) => STAGE_LABEL[x]).join(", ")}. Escolha um para aplicar a todas as notas da linha.`}
+          className={`h-7 cursor-pointer rounded border px-1 text-xs font-semibold ${stage ? STAGE_CLASS[stage] : "bg-background"}`}
+          onChange={(e) => { const v = e.target.value as ManualStage; if (v) saveMany(rows, STAGE_FLAGS[v], `Status: ${STAGE_LABEL[v]}`); }}>
+          {!stage && <option value="">Diversos</option>}
+          {MANUAL_STAGES.map((k) => <option key={k} value={k} className="bg-background text-foreground">{STAGE_LABEL[k]}</option>)}</select>}</td>
     <td>{canWrite ? <input aria-label={`Observação NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={obs.length === 1 ? obs[0] : ""} placeholder={obs.length > 1 ? "Observações diferentes" : "Responsável, orientações…"} key={obs.join("|")} className="h-7 w-48 border rounded px-1 bg-background"
       onBlur={(e) => { if (obs.length === 1 && e.target.value === obs[0]) return; if (obs.length > 1 && !e.target.value) return; saveMany(rows, { observacoes: e.target.value }, "Observação"); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /> : (obs.join(" / ") || "—")}</td>
-    <td className="whitespace-nowrap">
-      {protocolos.length === 1 && protocolos[0] ? <span className="inline-flex gap-1 items-center"><Paperclip className="h-3.5 w-3.5 text-success" aria-label="Protocolo anexado" />
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => view(false)}><EyeIcon className="h-3 w-3 mr-1" />Ver</Button>
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => view(true)}>Baixar</Button></span>
-        : protocolos.length > 1 ? <span className="text-xs text-muted-foreground">Protocolos diferentes</span> : null}
-      {canWrite && <label className="ml-1 inline-flex items-center text-xs underline cursor-pointer">{busy ? "Enviando…" : protocolos[0] ? "Substituir" : "Anexar"}
-        <input type="file" accept=".pdf,.jpg,.jpeg,application/pdf,image/jpeg" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} /></label>}
-    </td>
   </tr>;
 }
 

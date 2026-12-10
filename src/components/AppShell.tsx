@@ -2,7 +2,6 @@ import { Rows3, Rows4, Sun, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck, MapPinned, Receipt, Smartphone } from "lucide-react";
-import { AgendaBell } from "./AgendaBell";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -50,7 +49,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Button>
           <Link to={isDriver ? "/motorista" : "/dashboard"} className="font-bold tracking-wide">TRANSMERIDA</Link>
           <div className="flex-1 flex justify-center text-foreground">{!isDriver && <GlobalSearch />}</div>
-           {!isDriver && <AgendaBell variant="header" />}
            {!isDriver && <Button size="icon" variant="ghost" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={toggleDense} aria-label={dense ? "Visualização confortável" : "Visualização planilha (compacta)"} title={dense ? "Visualização confortável" : "Visualização planilha (compacta)"}>{dense ? <Rows3 className="h-5 w-5" /> : <Rows4 className="h-5 w-5" />}</Button>}
            <Button size="icon" variant="ghost" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={toggleDark} aria-label={dark ? "Modo claro" : "Modo noturno"} title={dark ? "Modo claro" : "Modo noturno"}>{dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</Button>
            <div className="hidden sm:flex items-center gap-1.5 text-xs opacity-90">

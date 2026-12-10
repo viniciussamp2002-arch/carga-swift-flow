@@ -27,7 +27,7 @@ export function totalsRowHtml(totals: string[], right: number[] = [], label = "T
   return `<tr class="tot">${totals.map((t, i) => `<td${t && right.includes(i) ? ' class="r"' : ""}><b>${esc(t || (i === at ? label : ""))}</b></td>`).join("")}</tr>`;
 }
 
-export function tableHtml(head: string[], rows: (string | number)[][], right: number[] = [], widths?: number[], fit?: number, totals?: string[]) {
+export function tableHtml(head: string[], rows: (string | number)[][], right: number[] = [], widths?: number[], fit?: number, totals?: string[], opts?: { groups?: string[]; merge?: number }) {
   const fixed = widths?.length === head.length ? widths : undefined;
   const fitPx = fixed && fit != null ? ((fixed[fit] ?? 0) / 100) * REPORT_PAGE_PX - 10 : 0;
   const cell = (v: string | number, i: number, tag: string) => {
@@ -39,7 +39,16 @@ export function tableHtml(head: string[], rows: (string | number)[][], right: nu
     return `<${tag}${cls}>${esc(v)}</${tag}>`;
   };
   const cols = fixed ? `<colgroup>${fixed.map((w) => `<col style="width:${w.toFixed(2)}%">`).join("")}</colgroup>` : "";
-  return `<table${cols ? ' class="fixed"' : ""}>${cols}<thead><tr>${head.map((h, i) => cell(h, i, "th")).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, i) => cell(v, i, "td")).join("")}</tr>`).join("")}${totals?.length === head.length ? totalsRowHtml(totals, right) : ""}</tbody></table>`;
+  // `groups` holds one key per row: a thick line separates consecutive runs and the `merge` column prints once per run.
+  const groups = opts?.groups?.length === rows.length ? opts.groups : undefined;
+  const body = rows.map((r, ri) => {
+    const first = !groups || ri === 0 || groups[ri] !== groups[ri - 1];
+    let span = 1;
+    if (groups && first) while (ri + span < rows.length && groups[ri + span] === groups[ri]) span++;
+    const cells = r.map((v, i) => groups && i === opts?.merge ? (first ? `<td class="mg" rowspan="${span}">${esc(v)}</td>` : "") : cell(v, i, "td")).join("");
+    return `<tr${groups && first && ri > 0 ? ' class="grp"' : ""}>${cells}</tr>`;
+  }).join("");
+  return `<table${cols ? ' class="fixed"' : ""}>${cols}<thead><tr>${head.map((h, i) => cell(h, i, "th")).join("")}</tr></thead><tbody>${body}${totals?.length === head.length ? totalsRowHtml(totals, right) : ""}</tbody></table>`;
 }
 
 /** Total line for a table whose numeric columns come last: the label spans the text columns; with none printed, everything goes on one line. */
@@ -53,7 +62,7 @@ export function openReport(title: string, meta: string[], body: string): boolean
     @page{size:A4 landscape;margin:10mm}*{color:#000!important;background:#fff!important}
     body{font-family:Arial,sans-serif;font-size:10px;margin:0}h1{font-size:14px;margin:0 0 4px}h2{font-size:12px;margin:10px 0 2px}p{margin:2px 0}
     table{border-collapse:collapse;width:100%;margin-top:4px}th,td{border:1px solid #000;padding:2px 4px;text-align:left;vertical-align:top;box-sizing:border-box}
-    th{font-weight:bold}.r{text-align:right}table.fixed{table-layout:fixed}table.fixed td,table.fixed th{overflow-wrap:anywhere;word-break:break-word}h2{page-break-after:avoid}thead{display:table-header-group}tr{page-break-inside:avoid}tr.tot td{border-top:2px solid #000;font-size:11px;white-space:nowrap;overflow:visible}.bar{margin:6px 0}
+    th{font-weight:bold}.r{text-align:right}table.fixed{table-layout:fixed}table.fixed td,table.fixed th{overflow-wrap:anywhere;word-break:break-word}h2{page-break-after:avoid}thead{display:table-header-group}tr{page-break-inside:avoid}tr.tot td{border-top:2px solid #000;font-size:11px;white-space:nowrap;overflow:visible}tr.grp td{border-top:4px solid #000}td.mg{vertical-align:middle;text-align:center;font-weight:bold;font-size:12px}.bar{margin:6px 0}
     @media print{.bar{display:none}}</style></head><body>
     <div class="bar"><button onclick="window.print()">Imprimir</button> <button onclick="window.close()">Fechar</button></div>
     <h1>Transmerida Operador Logístico — ${esc(title)}</h1><p>Emitido em: ${new Date().toLocaleString("pt-BR")}</p>
