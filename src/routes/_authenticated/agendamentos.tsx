@@ -29,13 +29,13 @@ import { openReport, tableHtml, widenColumn } from "@/lib/print-report";
 import { pickTable } from "@/lib/print-columns";
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 
-// Printed columns in order; the scheduling date comes first because it is printed once per day (merged cell).
-const AG_PRINT: { key: string; label: string; width: number }[] = [{ key: "data", label: "Data de agendamento", width: 9 }, { key: "cliente", label: "Cliente", width: 20 }, { key: "fornecedor", label: "Fornecedor", width: 15 },
-  { key: "cidade", label: "Cidade", width: 12 }, { key: "nf", label: "Nota fiscal", width: 8 }, { key: "status", label: "Status", width: 9 }, { key: "peso", label: "Peso", width: 8 }, { key: "volumes", label: "Volumes", width: 6 },
+// Printed columns in order; the scheduling date stays merged per day, immediately before weight.
+const AG_PRINT: { key: string; label: string; width: number }[] = [{ key: "cliente", label: "Cliente", width: 20 }, { key: "fornecedor", label: "Fornecedor", width: 15 },
+  { key: "cidade", label: "Cidade", width: 12 }, { key: "nf", label: "Nota fiscal", width: 8 }, { key: "status", label: "Status", width: 9 }, { key: "data", label: "Data de agendamento", width: 9 }, { key: "peso", label: "Peso", width: 8 }, { key: "volumes", label: "Volumes", width: 6 },
   { key: "obs", label: "Observação", width: 13 }, { key: "horario", label: "Horário", width: 6 }, { key: "recebimento", label: "Recebimento", width: 8 }, { key: "situacao", label: "Situação", width: 11 },
   { key: "carga", label: "Carga", width: 6 }, { key: "planejamento", label: "Planejamento", width: 8 }];
 const AG_PRINT_COLUMNS = AG_PRINT.map(({ key, label }) => ({ key, label }));
-const AG_PRINT_DEFAULT = ["data", "cliente", "fornecedor", "cidade", "nf", "status", "peso", "volumes", "obs"];
+const AG_PRINT_DEFAULT = ["cliente", "fornecedor", "cidade", "nf", "status", "data", "peso", "volumes", "obs"];
 import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import { FilterTh } from "@/components/ColumnFilter";
