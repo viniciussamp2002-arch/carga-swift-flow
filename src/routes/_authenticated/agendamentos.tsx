@@ -25,7 +25,7 @@ import { PlanejarButton } from "@/components/Planning";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { canAddNotesToOutboundLoad, canOfficeDeliverNote } from "@/lib/load-lifecycle";
 import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
-import { openReport, tableHtml, widenColumn } from "@/lib/print-report";
+import { openReport, tableHtml } from "@/lib/print-report";
 import { pickTable } from "@/lib/print-columns";
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 
@@ -183,10 +183,9 @@ function AgendamentosPage() {
     // Only the columns chosen before printing are printed.
     const t = pickTable(AG_PRINT.map((c) => c.key), printCols.selected, { head: AG_PRINT.map((c) => c.label), rows: rowsOut, right: [at("peso"), at("volumes")], widths: AG_PRINT.map((c) => c.width), fit: at("nf"), merge: at("data"),
       totals: AG_PRINT.map((c) => (c.key === "peso" ? fmtNum(sum(list, "peso"), 2) : c.key === "volumes" ? fmtNum(sum(list, "volumes")) : "")) });
-    const widths = t.fit == null ? t.widths : widenColumn(t.widths ?? [], t.fit, t.rows.map((r) => String(r[t.fit!])));
     const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`}`],
       // One date per day (merged cell) and a thick line between days, even when the date column is not printed.
-      tableHtml(t.head, t.rows, t.right, widths, t.fit, t.totals, { groups: lines.map((rs) => rs[0].data_agendada ?? ""), merge: t.merge }));
+      tableHtml(t.head, t.rows, t.right, undefined, undefined, t.totals, { groups: lines.map((rs) => rs[0].data_agendada ?? ""), merge: t.merge, compact: true }));
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 
