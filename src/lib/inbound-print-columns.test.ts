@@ -27,7 +27,7 @@ describe("seleção de dados para impressão de cargas de entrada", () => {
       { numero: "3", cliente: "ASSAI", peso: 7, volumes: 1, valor: 20, g: "b" },
     ];
     const out = inboundPrintData(["nf", "cliente", "peso", "volumes"], load, grouped, (n) => n.g);
-    expect(out.rows).toEqual([["1, 2", "ATACADAO", "10,750", "5"], ["3", "ASSAI", "7,000", "1"]]);
+    expect(out.rows).toEqual([["1, 2", "ATACADAO", "10,75", "5"], ["3", "ASSAI", "7,00", "1"]]);
     expect(out.fit).toBe(0);
   });
 });

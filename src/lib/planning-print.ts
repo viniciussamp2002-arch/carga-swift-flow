@@ -14,7 +14,7 @@ export function planReportHtml(plans: PrintablePlan[], clientName: (n: PlanNote)
   const cols = picked.length ? picked : PLAN_PRINT_COLUMNS;
   const width = cols.reduce((a, c) => a + c.w, 0);
   const text = cols.filter((c) => !c.right).length;
-  const nums = (peso: number, volumes: number) => cols.filter((c) => c.right).map((c) => ({ label: c.label, value: c.key === "peso" ? fmtNum(peso, 3) : fmtNum(volumes) }));
+  const nums = (peso: number, volumes: number) => cols.filter((c) => c.right).map((c) => ({ label: c.label, value: c.key === "peso" ? fmtNum(peso, 2) : fmtNum(volumes) }));
   return plans.map((p, i) => {
     const t = planTotals(p.notas);
     const rows = planTree(p.notas, p.sequencia, clientName).map((c) => `
@@ -22,11 +22,11 @@ export function planReportHtml(plans: PrintablePlan[], clientName: (n: PlanNote)
       ${c.clientes.map((cl) => { const cell: Record<string, string> = {
         cliente: `${esc(cl.nome)}${cl.romaneios.length ? ` <b>(Romaneio ${esc(cl.romaneios.join(", "))} — Rancheiro)</b>` : ""}`,
         fornecedor: esc([...new Set(cl.notas.map(n => supplierName(n.fornecedor, n.cnpj_emissor)).filter(Boolean))].join(", ") || "—"),
-        nfs: esc(cl.notas.map((n) => n.numero).join(", ")), peso: fmtNum(cl.peso, 3), volumes: fmtNum(cl.volumes) };
+        nfs: esc(cl.notas.map((n) => n.numero).join(", ")), peso: fmtNum(cl.peso, 2), volumes: fmtNum(cl.volumes) };
         return `<tr>${cols.map((col) => `<td${col.right ? ' class="r"' : ""}>${cell[col.key]}</td>`).join("")}</tr>`; }).join("")}
       ${totalRowHtml(`Subtotal ${c.key} — ${c.notas} NF(s)`, text, nums(c.peso, c.volumes))}`).join("");
     return `<h2${i ? ' style="page-break-before:always"' : ""}>PLANEJAMENTO DE CARGA Nº ${esc(p.numero)}${p.identificacao ? ` — ${esc(p.identificacao)}` : ""}</h2>
-      <p>Cidades: ${t.cidades.length} | Clientes: ${t.clientes} | Notas fiscais: ${t.notas} | Peso total: ${fmtNum(t.peso, 3)} kg | Volumes totais: ${fmtNum(t.volumes)}</p>
+      <p>Cidades: ${t.cidades.length} | Clientes: ${t.clientes} | Notas fiscais: ${t.notas} | Peso total: ${fmtNum(t.peso, 2)} kg | Volumes totais: ${fmtNum(t.volumes)}</p>
       ${p.observacoes ? `<p>Observações: ${esc(p.observacoes)}</p>` : ""}
       <table class="fixed"><colgroup>${cols.map((c) => `<col style="width:${((c.w / width) * 100).toFixed(2)}%">`).join("")}</colgroup>
       <thead><tr>${cols.map((c) => `<th${c.right ? ' class="r"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead>

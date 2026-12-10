@@ -27,7 +27,7 @@ export function ReturnWeightButton({ devolucao, className = "" }: { devolucao: W
     if ("error" in p) { toast.error(p.error); return; }
     if (!(Number(p.peso) > 0)) { toast.warning("O XML não traz peso válido: informe o peso manualmente."); return; }
     setPeso(String(p.peso).replace(".", ",")); setOrigem("xml");
-    toast.success(`Peso lido do XML da NF ${p.numero}: ${fmtNum(p.peso, 3)} kg`);
+    toast.success(`Peso lido do XML da NF ${p.numero}: ${fmtNum(p.peso, 2)} kg`);
   }
   async function salvar(valor: number | null) {
     setBusy(true);
@@ -43,7 +43,7 @@ export function ReturnWeightButton({ devolucao, className = "" }: { devolucao: W
   return <>
     <Button size="sm" variant={has ? "ghost" : "outline"} className={`h-7 text-xs ${className}`} disabled={!devolucao.nota_origem_id} title={devolucao.nota_origem_id ? undefined : "Vincule a nota de origem primeiro"}
       onClick={() => { setPeso(has ? String(devolucao.peso_devolvido).replace(".", ",") : ""); setOrigem((devolucao.peso_origem as "xml" | "manual") ?? "manual"); setOpen(true); }}>
-      <Scale className="h-3.5 w-3.5 mr-1" />{has ? `${fmtNum(Number(devolucao.peso_devolvido), 3)} kg` : "Informar peso"}
+      <Scale className="h-3.5 w-3.5 mr-1" />{has ? `${fmtNum(Number(devolucao.peso_devolvido), 2)} kg` : "Informar peso"}
     </Button>
     {open && <Dialog open onOpenChange={(o) => !o && !busy && setOpen(false)}><DialogContent className="max-w-md">
       <DialogHeader><DialogTitle>Peso devolvido — devolução D{devolucao.controle}</DialogTitle>

@@ -134,7 +134,7 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, sel, setSel, busy
         <td><LineInput label={`CT-e / NFS-e NF ${nfsOf(l)}`} value={shared(l, (id) => docs.get(id)?.numero ?? "")} save={(v) => saveCte(l, v)} /></td>
         <td><LineInput className="w-44 font-mono text-[11px]" label={`Chave do CT-e NF ${nfsOf(l)}`} value={shared(l, (id) => dff.get(id)?.chave_cte ?? "")} save={(v) => saveChave(l, v)} /></td>
         <td title={first.cliente}>{get["cliente"]!(l)}</td><td>{get["cidade"]!(l)}</td><td>{day(entregaOf(l))}</td>
-        <td className="text-right">{fmtNum(numeric.peso(l), 3)}</td>
+        <td className="text-right">{fmtNum(numeric.peso(l), 2)}</td>
         <td><div className="flex flex-wrap gap-1">{l.pendentes.map((r) => <CanhotoButtons key={r.id} canhoto={canhotos.get(nota(r).id)} numero={nota(r).numero} />)}</div></td>
         <td>{ok ? <span className="text-success font-medium">Pronta para enviar</span> : <span className="text-destructive font-medium" title="Todas as notas do agrupamento precisam estar entregues">Falta entregar NF {l.faltam.map((r) => nota(r).numero).join(", ")}</span>}</td>
         <td><div className="flex flex-wrap gap-1">{l.notas.map((r) => <Button key={r.id} size="sm" variant="outline" className="h-7 text-xs" title={`Parâmetros do frete da NF ${nota(r).numero}`} onClick={() => onParams(nota(r))}>{l.notas.length > 1 ? `Parâm. ${nota(r).numero}` : "Parâmetros"}</Button>)}</div></td>

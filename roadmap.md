@@ -191,3 +191,7 @@
 - [x] Retorno de nota em carga em rota (09/12): botão Retorno na carga, registro em carga_retornos, nota volta disponível, carga finaliza. Testado no banco com a carga 25 (desfeito); o retorno real da NF 249784 fica para o usuário clicar.
 - [x] Excluir notas selecionadas junto do agrupamento manual do mapa: confirmação com motivo reutiliza a retirada segura da carga, preservando registros fiscais. Seleção, motivo obrigatório, retorno visual simulado e bloqueio em rota conferidos na tela; 46 testes passaram. Nenhuma nota real foi excluída; sem publicação.
 - [x] Corrigir local do botão: Excluir notas selecionadas junto de Agrupar notas nas Cargas de Entrada, usando a exclusão existente de notas não recebidas e sem vínculos. Conferidos botão, seleção de duas NFs, confirmação e bloqueio de NF recebida na tela; 12 testes passaram, revisão sem achados e compilação OK. Nenhuma exclusão real confirmada; sem publicação.
+
+## Padronização numérica 10/12
+- [x] Padronizar pesos e reais com duas casas decimais nas telas e impressões, preservando cálculos.
+- [x] Conferir testes e apresentação do padrão: 345 testes passaram; Agendamentos, impressão por dia e Depósito conferidos com conta temporária, sem alterar notas.

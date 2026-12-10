@@ -83,8 +83,8 @@ function printSummary(title: string, meta: string[], summary: FreightSummary, co
   const suppliers = tableHtml(["Fornecedor", "Notas fiscais", "Frete conhecido", "Cálculos pendentes"], summary.fornecedores.map(group => [group.fornecedor, group.notas, knownAmount(group.total, group.pendentes, group.notas), group.pendentes]), [1, 2, 3], [50, 15, 20, 15]);
   const uniq = (values: (string | null | undefined)[]) => [...new Set(values.map(v => v ?? "").filter(Boolean))].join(" / ") || "—";
   const notes = lines
-    ? pick(["Notas fiscais", "Fornecedor", "Cliente", "Cidade", "Peso (kg)", "Volumes", "Frete"], lines.map(line => [line.rows.map(row => row.numero).join(", "), uniq(line.rows.map(row => row.fornecedor)), uniq(line.rows.map(row => row.cliente)), uniq(line.rows.map(row => `${row.cidade ?? "—"}/${row.uf ?? ""}`)), fmtNum(line.peso, 3), line.volumes, lineAmount(line)]), [16, 18, 21, 14, 10, 7, 14])
-    : pick(["NF", "Fornecedor", "Cliente", "Cidade", "Peso (kg)", "Volumes", "Frete"], summary.notes.map(row => [row.numero, row.fornecedor ?? "—", row.cliente ?? "—", `${row.cidade ?? "—"}/${row.uf ?? ""}`, fmtNum(Number(row.peso ?? 0), 3), Number(row.volumes ?? 0), row.frete == null ? "Cálculo pendente" : fmtBRL(row.frete)]), [9, 20, 24, 15, 10, 7, 15]);
+    ? pick(["Notas fiscais", "Fornecedor", "Cliente", "Cidade", "Peso (kg)", "Volumes", "Frete"], lines.map(line => [line.rows.map(row => row.numero).join(", "), uniq(line.rows.map(row => row.fornecedor)), uniq(line.rows.map(row => row.cliente)), uniq(line.rows.map(row => `${row.cidade ?? "—"}/${row.uf ?? ""}`)), fmtNum(line.peso, 2), line.volumes, lineAmount(line)]), [16, 18, 21, 14, 10, 7, 14])
+    : pick(["NF", "Fornecedor", "Cliente", "Cidade", "Peso (kg)", "Volumes", "Frete"], summary.notes.map(row => [row.numero, row.fornecedor ?? "—", row.cliente ?? "—", `${row.cidade ?? "—"}/${row.uf ?? ""}`, fmtNum(Number(row.peso ?? 0), 2), Number(row.volumes ?? 0), row.frete == null ? "Cálculo pendente" : fmtBRL(row.frete)]), [9, 20, 24, 15, 10, 7, 15]);
   const totals: (string | number)[][] = [
     ["Notas fiscais", summary.notas], ["Peso total", fmtKg(summary.peso)], ["Volumes totais", fmtNum(summary.volumes)],
     ["Frete das notas entregues", knownAmount(summary.entregue, summary.entreguesPendentes, summary.entregues)], ["Frete das notas ainda não entregues", knownAmount(summary.naoEntregue, summary.naoEntreguesPendentes, summary.naoEntregues)],
@@ -112,7 +112,7 @@ function SupplierTable({ summary, onOpenNote }: { summary: FreightSummary; onOpe
 
 function NotesTable({ summary, onOpenNote }: { summary: FreightSummary; onOpenNote?: () => void }) {
   return <div className="overflow-auto rounded-md border"><table className="table-erp w-full min-w-[850px]"><thead><tr><th>NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Frete</th></tr></thead><tbody>
-    {summary.notes.map(row => <tr key={row.id}><td><NoteButton row={row} onOpen={onOpenNote} /></td><td>{row.fornecedor}</td><td>{row.cliente}</td><td>{row.cidade}/{row.uf}</td><td className="text-right">{fmtNum(Number(row.peso ?? 0), 3)}</td><td className="text-right">{fmtNum(Number(row.volumes ?? 0))}</td><td className="text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</td></tr>)}
+    {summary.notes.map(row => <tr key={row.id}><td><NoteButton row={row} onOpen={onOpenNote} /></td><td>{row.fornecedor}</td><td>{row.cliente}</td><td>{row.cidade}/{row.uf}</td><td className="text-right">{fmtNum(Number(row.peso ?? 0), 2)}</td><td className="text-right">{fmtNum(Number(row.volumes ?? 0))}</td><td className="text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</td></tr>)}
   </tbody></table></div>;
 }
 
@@ -121,7 +121,7 @@ function GroupedNotesTable({ lines, onOpenNote }: { lines: FreightGroupLine[]; o
   return <div className="overflow-auto rounded-md border"><table className="table-erp w-full min-w-[850px]"><thead><tr><th>Notas fiscais</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Frete</th></tr></thead><tbody>
     {lines.map(line => <tr key={line.key}><td className="!whitespace-normal"><span className="flex flex-wrap gap-x-2 items-center">{line.rows.map(row => <NoteButton key={row.id} row={row} onOpen={onOpenNote} />)}{line.rows.length > 1 && <span className="text-[10px] text-muted-foreground">{line.rows.length} notas agrupadas</span>}</span></td>
       <td>{uniq(line.rows.map(row => row.fornecedor))}</td><td>{uniq(line.rows.map(row => row.cliente))}</td><td>{uniq(line.rows.map(row => `${row.cidade ?? ""}/${row.uf ?? ""}`))}</td>
-      <td className="text-right">{fmtNum(line.peso, 3)}</td><td className="text-right">{fmtNum(line.volumes)}</td>
+      <td className="text-right">{fmtNum(line.peso, 2)}</td><td className="text-right">{fmtNum(line.volumes)}</td>
       <td className="text-right font-semibold" title={line.rows.length > 1 ? line.rows.map(row => `NF ${row.numero}: ${row.frete == null ? "pendente" : fmtBRL(row.frete)}`).join(" + ") : undefined}>{line.frete == null ? <span className="text-warning-foreground font-medium">Cálculo pendente</span> : <EditableFreight items={line.rows} className="font-semibold">{lineAmount(line)}</EditableFreight>}</td></tr>)}
   </tbody></table></div>;
 }

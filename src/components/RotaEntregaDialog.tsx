@@ -43,18 +43,18 @@ export function RotaEntregaDialog({ notas, onClose }: { notas: any[]; onClose: (
     <DialogHeader><DialogTitle>Adicionar à rota de entrega ({notas.length} nota(s))</DialogTitle></DialogHeader>
     <div className="space-y-3 text-sm">
       <p className="max-h-24 overflow-auto text-muted-foreground">{notas.map((n) => `NF ${n.numero} – ${n.cliente} (${n.cidade})`).join("; ")}</p>
-      <p>Peso <b>{fmtNum(tot.peso, 3)} kg</b> • Volumes <b>{fmtNum(tot.vol)}</b> • Valor <b>{fmtBRL(tot.valor)}</b></p>
+      <p>Peso <b>{fmtNum(tot.peso, 2)} kg</b> • Volumes <b>{fmtNum(tot.vol)}</b> • Valor <b>{fmtBRL(tot.valor)}</b></p>
       {bloqueadas.length > 0 && <p className="rounded border border-destructive/40 bg-destructive/10 p-2 text-destructive">{bloqueadas.map((n) => `NF ${n.numero}${n.status === "entregue" ? " já entregue" : ` já está na carga #${n.cargas?.numero ?? "?"}`}`).join("; ")}. Remova-as da seleção.</p>}
       <div className="grid sm:grid-cols-2 gap-2">
         <div><Label>Motorista</Label><select className={sel} value={motorista} onChange={(e) => { setMotorista(e.target.value); setCarga("__nova__"); }}><option value="">Selecione...</option>{motoristas.map((m: any) => <option key={m.id} value={m.id}>{m.nome}{m.situacao !== "disponivel" ? ` (${m.situacao})` : ""}</option>)}</select></div>
         <div><Label>Veículo</Label><select className={sel} value={veiculo} onChange={(e) => { setVeiculo(e.target.value); setCarga("__nova__"); const vv = veiculos.find((x: any) => x.id === e.target.value); if (vv?.motorista_id && !motorista) setMotorista(vv.motorista_id); }}><option value="">Selecione...</option>{veiculos.map((x: any) => <option key={x.id} value={x.id}>{x.placa} • {x.modelo}</option>)}</select></div>
       </div>
-      {v && <p className="text-xs text-muted-foreground">Placa <b>{v.placa}</b> • {v.marca} {v.modelo} • {v.tipo} • capacidade {fmtNum(v.capacidade_kg)} kg</p>}
+      {v && <p className="text-xs text-muted-foreground">Placa <b>{v.placa}</b> • {v.marca} {v.modelo} • {v.tipo} • capacidade {fmtNum(v.capacidade_kg, 2)} kg</p>}
       {motorista && veiculo && <div><Label>Carga de saída</Label>
         <div className="space-y-1 mt-1">
           <label className="flex items-center gap-2"><input type="radio" checked={carga === "__nova__"} onChange={() => setCarga("__nova__")} />Criar nova carga (em montagem)</label>
           {compat.map((c: any) => { const p = (c.notas_fiscais ?? []).reduce((s: number, n: any) => s + Number(n.peso ?? 0), 0); return <label key={c.id} className="flex items-center gap-2">
-            <input type="radio" checked={carga === c.id} onChange={() => setCarga(c.id)} />Carga #{c.numero} • {fmtDate(c.data_prevista_saida && c.data_prevista_saida + "T12:00") || "sem data"} • {c.status === "em_rota" ? "Em rota" : `Em montagem (${CARGA_STATUS_LABEL[c.status]})`} • {(c.notas_fiscais ?? []).length} NF • {fmtNum(p, 3)} kg</label>; })}
+            <input type="radio" checked={carga === c.id} onChange={() => setCarga(c.id)} />Carga #{c.numero} • {fmtDate(c.data_prevista_saida && c.data_prevista_saida + "T12:00") || "sem data"} • {c.status === "em_rota" ? "Em rota" : `Em montagem (${CARGA_STATUS_LABEL[c.status]})`} • {(c.notas_fiscais ?? []).length} NF • {fmtNum(p, 2)} kg</label>; })}
           {!compat.length && <p className="text-xs text-muted-foreground">Nenhuma carga ativa deste motorista com este veículo.</p>}
         </div></div>}
       {carga === "__nova__" && <div><Label>Data da rota</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>}

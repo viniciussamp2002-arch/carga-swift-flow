@@ -115,13 +115,13 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
     const cols = ROMANEIO_PRINT_COLUMNS.filter((c) => printCols.selected.includes(c.key));
     const total = cols.reduce((a, c) => a + c.w, 0);
     const text = cols.filter((c) => !c.right).length;
-    const value: Record<string, (n: any) => string> = { nf: (n) => String(n.numero ?? ""), cliente: (n) => alias(n.cliente, n.cnpj_destinatario), cidade: (n) => cityKey(n), peso: (n) => fmtNum(n.peso, 3), volumes: (n) => fmtNum(n.volumes) };
+    const value: Record<string, (n: any) => string> = { nf: (n) => String(n.numero ?? ""), cliente: (n) => alias(n.cliente, n.cnpj_destinatario), cidade: (n) => cityKey(n), peso: (n) => fmtNum(n.peso, 2), volumes: (n) => fmtNum(n.volumes) };
     const body = list.map((l) => `<h2>${l.id === LEGACY ? "Notas sem romaneio" : `ROMANEIO ${esc(l.numero)}`} — ${esc(supplierName(l.fornecedor || l.notas[0]?.fornecedor || "Rancheiro"))}${l.data ? ` — ${d(l.data)}` : ""}</h2>
       <p>Cidades: ${esc([...new Set(l.notas.map(cityKey))].join(", ") || "—")}</p>
       <table class="fixed"><colgroup>${cols.map((c) => `<col style="width:${((c.w / total) * 100).toFixed(2)}%">`).join("")}</colgroup>
       <thead><tr>${cols.map((c) => `<th${c.right ? ' class="r"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>
       ${[...l.notas].sort((a: any, b: any) => cityKey(a).localeCompare(cityKey(b), "pt-BR") || String(a.cliente).localeCompare(String(b.cliente), "pt-BR")).map((n: any) => `<tr>${cols.map((c) => `<td${c.right ? ' class="r"' : ""}>${esc(value[c.key]!(n))}</td>`).join("")}</tr>`).join("")}
-      ${totalRowHtml(`TOTAL — ${l.notas.length} nota(s)`, text, cols.filter((c) => c.right).map((c) => ({ label: c.label, value: c.key === "peso" ? fmtNum(sum(l.notas, "peso"), 3) : fmtNum(sum(l.notas, "volumes")) })))}</tbody></table>`).join("");
+      ${totalRowHtml(`TOTAL — ${l.notas.length} nota(s)`, text, cols.filter((c) => c.right).map((c) => ({ label: c.label, value: c.key === "peso" ? fmtNum(sum(l.notas, "peso"), 2) : fmtNum(sum(l.notas, "volumes")) })))}</tbody></table>`).join("");
     if (!openReport("Relação de Romaneios — Rancheiro", [`${list.length} romaneio(s)`], body)) toast.error("Permita pop-ups para imprimir");
   }
 
@@ -238,7 +238,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
         <td className="text-right">{fmtKg(n.peso)}</td><td className="text-right">{fmtNum(n.volumes)}</td>
         <td>{!n.recebida ? "Aguardando disponibilidade física" : NOTA_STATUS_LABEL[n.status] ?? n.status}{data.pendentes.has(n.id) && n.status !== "entregue" ? " • canhoto aguardando aprovação" : ""}</td>
         <td><OcorrenciaBadge nota={n} /></td>
-        <td>{ds.length ? <span className="inline-flex flex-wrap items-center gap-1">{ds.map((x) => <span key={x.id} className="inline-flex items-center gap-1">D{x.controle}{x.numero_nf ? ` (NF ${x.numero_nf})` : ""}{canWrite ? <ReturnWeightButton devolucao={x} /> : returnIsPending(x) ? " • peso pendente" : ` • ${fmtNum(Number(x.peso_devolvido), 3)} kg`}</span>)}</span> : "—"}</td>
+        <td>{ds.length ? <span className="inline-flex flex-wrap items-center gap-1">{ds.map((x) => <span key={x.id} className="inline-flex items-center gap-1">D{x.controle}{x.numero_nf ? ` (NF ${x.numero_nf})` : ""}{canWrite ? <ReturnWeightButton devolucao={x} /> : returnIsPending(x) ? " • peso pendente" : ` • ${fmtNum(Number(x.peso_devolvido), 2)} kg`}</span>)}</span> : "—"}</td>
         {canWrite && <td><div className="flex flex-wrap items-center gap-1"><BaixaEntregaButton nota={n} />{canhotos.get(n.id) && <CanhotoButtons canhoto={canhotos.get(n.id)} numero={n.numero} />}</div></td>}
       </tr>; })}{!notas.length && <tr><td colSpan={canWrite ? 9 : 8} className="text-muted-foreground">Sem notas.</td></tr>}</tbody></table></div>
     {canFinance && <div className="rounded-md border bg-card p-2">
@@ -393,7 +393,7 @@ export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { r
         <div><Label className="text-[11px]">Observações</Label><Input value={obs} onChange={(e) => setObs(e.target.value)} /></div>
       </div>
       <div className="overflow-auto max-h-44 border rounded"><table className="table-erp"><thead><tr><th>Pedido</th><th>Cliente</th><th>CNPJ</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Valor</th><th>Faturamento</th><th /></tr></thead>
-        <tbody>{pedidos.map((p) => <tr key={p.id}><td className="font-mono">{p.numero_pedido}</td><td>{p.cliente}</td><td>{p.cnpj}</td><td>{p.cidade}</td><td className="text-right">{fmtNum(p.peso, 3)}</td><td className="text-right">{fmtBRL(p.valor)}</td>
+        <tbody>{pedidos.map((p) => <tr key={p.id}><td className="font-mono">{p.numero_pedido}</td><td>{p.cliente}</td><td>{p.cnpj}</td><td>{p.cidade}</td><td className="text-right">{fmtNum(p.peso, 2)}</td><td className="text-right">{fmtBRL(p.valor)}</td>
           <td>{p.status === "faturado" ? "Já faturado — notas entram no romaneio" : !vinculados.has(p.id) ? <span className="text-muted-foreground">Sem XML — não será faturado</span>
             : <label className="flex items-center gap-1"><Checkbox checked={!parciais.has(p.id)} onCheckedChange={(c) => { const s = new Set(parciais); if (c === true) s.delete(p.id); else s.add(p.id); setParciais(s); }} />{parciais.has(p.id) ? "Parcial" : "Completo"}</label>}</td>
           <td><Button size="sm" variant="ghost" className="h-6" aria-label={`Retirar pedido ${p.numero_pedido} do romaneio`} onClick={() => setPedidos(pedidos.filter((x) => x.id !== p.id))}><X className="h-3 w-3" /></Button></td></tr>)}
@@ -409,7 +409,7 @@ export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { r
       {notas.map((n) => { const a = alertas(n); return <div key={n.chave_nfe} className="border rounded-md p-2">
         <div className="flex flex-wrap justify-between gap-2"><b>NF {n.numero} • {n.cliente} • {n.cidade}/{n.uf}{n.grupo_importacao ? " • agrupada por cliente" : ""}</b>
           <Button size="sm" variant="ghost" className="h-6" aria-label={`Remover XML da NF ${n.numero}`} onClick={() => setNotas(notas.filter((x) => x.chave_nfe !== n.chave_nfe))}><X className="h-3 w-3" /></Button></div>
-        <div className="text-xs text-muted-foreground">Chave {n.chave_nfe} • Emitente {supplierName(n.fornecedor, n.cnpj_emissor)} • CNPJ dest. {n.cnpj_destinatario} • Emissão {d(n.data_emissao)} • {fmtNum(n.peso, 3)} kg • {n.volumes} vol • {fmtBRL(n.valor)} • {n.itens_xml.length} produto(s){n.pedidosRef.length ? ` • Pedido no XML: ${n.pedidosRef.join(", ")}` : " • sem número de pedido no XML"}</div>
+        <div className="text-xs text-muted-foreground">Chave {n.chave_nfe} • Emitente {supplierName(n.fornecedor, n.cnpj_emissor)} • CNPJ dest. {n.cnpj_destinatario} • Emissão {d(n.data_emissao)} • {fmtNum(n.peso, 2)} kg • {n.volumes} vol • {fmtBRL(n.valor)} • {n.itens_xml.length} produto(s){n.pedidosRef.length ? ` • Pedido no XML: ${n.pedidosRef.join(", ")}` : " • sem número de pedido no XML"}</div>
         <div className="mt-1 flex flex-wrap gap-3 text-xs"><span className="font-semibold">Vincular aos pedidos:</span>{abertos.map((p) => <label key={p.id} className="flex items-center gap-1"><Checkbox checked={links[n.chave_nfe]?.has(p.id) ?? false} onCheckedChange={(c) => toggle(n.chave_nfe, p.id, c === true)} />{p.numero_pedido}{digits(p.cnpj) && digits(p.cnpj) === digits(n.cnpj_destinatario) ? " (mesmo CNPJ)" : ""}</label>)}</div>
         {a.length > 0 && <ul className="mt-1 text-xs text-warning-foreground bg-warning/15 rounded p-1 list-disc pl-5">{a.map((x) => <li key={x}>{x}</li>)}</ul>}
       </div>; })}

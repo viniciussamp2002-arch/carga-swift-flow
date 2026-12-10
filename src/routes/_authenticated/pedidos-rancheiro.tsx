@@ -95,7 +95,7 @@ function PedidosPage() {
   const get: Record<string, (p: any) => string> = {
     numero: (p) => p.numero_pedido, cliente: (p) => p.cliente, cnpj: (p) => p.cnpj, rota: (p) => p.rota, cidade: (p) => p.cidade,
     tela: (p) => d(p.data_tela), lead: (p) => { const l = lt(p); return l.futura ? "Data futura" : l.dias === null ? "Não definido" : `${l.dias} dia(s)`; },
-    fat: (p) => d(p.data_faturamento), peso: (p) => fmtNum(p.peso, 3), valor: (p) => fmtBRL(p.valor), m3: (p) => fmtNum(p.m3, 3),
+    fat: (p) => d(p.data_faturamento), peso: (p) => fmtNum(p.peso, 2), valor: (p) => fmtBRL(p.valor), m3: (p) => fmtNum(p.m3, 3),
     status: (p) => PEDIDO_STATUS_LABEL[p.status] ?? p.status,
     romaneio: (p) => p.romaneio?.numero ?? "",
   };
@@ -123,7 +123,7 @@ function PedidosPage() {
     const tt = tot(list);
     const ok = openReport("Relatório de Pedidos — Rancheiro", [`Filtros: ${filtros || "Nenhum"}`, `Pedidos: ${tt.n}`],
       (() => { const t = pickTable(PEDIDO_PRINT_COLUMNS.map((c) => c.key), printCols.selected, { head: PEDIDO_PRINT_COLUMNS.map((c) => c.label), rows: list.map((p: any) => PEDIDO_PRINT_COLUMNS.map((c) => get[c.key]!(p))), right: [8, 9, 10],
-        totals: PEDIDO_PRINT_COLUMNS.map((c) => (c.key === "peso" ? fmtNum(tt.peso, 3) : c.key === "valor" ? fmtBRL(tt.valor) : c.key === "m3" ? fmtNum(tt.m3, 3) : "")) }); return tableHtml(t.head, t.rows, t.right, undefined, undefined, t.totals); })());
+        totals: PEDIDO_PRINT_COLUMNS.map((c) => (c.key === "peso" ? fmtNum(tt.peso, 2) : c.key === "valor" ? fmtBRL(tt.valor) : c.key === "m3" ? fmtNum(tt.m3, 3) : "")) }); return tableHtml(t.head, t.rows, t.right, undefined, undefined, t.totals); })());
     if (!ok) toast.error("Permita pop-ups para imprimir");
   }
 
@@ -148,8 +148,8 @@ function PedidosPage() {
         {(hasActiveFilters(cf) || sort || busca) && <Button size="sm" variant="ghost" className="h-8" onClick={() => { setCf({}); setSort(null); setBusca(""); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}
       </div>
       <div className="mb-2 flex flex-wrap gap-4 text-xs rounded-md border bg-card px-3 py-1.5">
-        <span>Pedidos: <b>{t.n}</b></span><span>Peso: <b>{fmtNum(t.peso, 3)}</b></span><span>Valor: <b>{fmtBRL(t.valor)}</b></span><span>M³: <b>{fmtNum(t.m3, 3)}</b></span>
-        {selRows.length > 0 && <span className="text-primary">Selecionados: <b>{ts.n}</b> • {fmtNum(ts.peso, 3)} • {fmtBRL(ts.valor)} • {fmtNum(ts.m3, 3)} m³</span>}
+        <span>Pedidos: <b>{t.n}</b></span><span>Peso: <b>{fmtNum(t.peso, 2)}</b></span><span>Valor: <b>{fmtBRL(t.valor)}</b></span><span>M³: <b>{fmtNum(t.m3, 3)}</b></span>
+        {selRows.length > 0 && <span className="text-primary">Selecionados: <b>{ts.n}</b> • {fmtNum(ts.peso, 2)} • {fmtBRL(ts.valor)} • {fmtNum(ts.m3, 3)} m³</span>}
       </div>
       <div className="bg-card border rounded-md max-h-[calc(100vh-300px)] overflow-auto">
         <table className="table-erp">
@@ -166,7 +166,7 @@ function PedidosPage() {
                 <td>{d(p.data_tela) || "—"}</td>
                 <td className={l.futura ? "text-destructive" : ""}>{l.futura ? <span title="Data na tela posterior a hoje"><AlertTriangle className="inline h-3 w-3 mr-1" />Data futura</span> : l.dias === null ? "Não definido" : `${l.dias} dia(s)`}</td>
                 <td>{d(p.data_faturamento) || "—"}</td>
-                <td className="text-right">{fmtNum(p.peso, 3)}</td><td className="text-right">{fmtBRL(p.valor)}</td><td className="text-right">{fmtNum(p.m3, 3)}</td>
+                <td className="text-right">{fmtNum(p.peso, 2)}</td><td className="text-right">{fmtBRL(p.valor)}</td><td className="text-right">{fmtNum(p.m3, 3)}</td>
                 <td className={STATUS_CLASS[p.status]}>{PEDIDO_STATUS_LABEL[p.status]}{p.status_fornecedor ? <span className="text-muted-foreground"> • {p.status_fornecedor}</span> : null}</td>
                 <td>{p.romaneio ? <span title={p.romaneio.status === "preparacao" ? "Romaneio em preparação" : undefined}>{p.romaneio.numero}{p.romaneio.status === "preparacao" ? " (em preparação)" : ""}</span> : "—"}</td>
                 <td className="whitespace-nowrap">
@@ -311,13 +311,13 @@ function DetalhePedido({ pedido, onClose }: { pedido: any; onClose: () => void }
     <div className="text-sm grid sm:grid-cols-2 gap-1">
       <div>Cliente: <b>{pedido.cliente || "—"}</b> ({pedido.cnpj || "sem CNPJ"})</div><div>Rota / cidade: {pedido.rota || "—"} / {pedido.cidade || "—"}</div>
       <div>Data na tela: {d(pedido.data_tela) || "—"}</div><div>Faturamento: {d(pedido.data_faturamento) || "—"}{pedido.data_faturamento && l.dias !== null ? ` (lead time ${l.dias} dia(s))` : ""}</div>
-      <div>Peso {fmtNum(pedido.peso, 3)} • {fmtBRL(pedido.valor)} • {fmtNum(pedido.m3, 3)} m³</div><div>Status do fornecedor: {pedido.status_fornecedor || "—"}</div>
+      <div>Peso {fmtNum(pedido.peso, 2)} • {fmtBRL(pedido.valor)} • {fmtNum(pedido.m3, 3)} m³</div><div>Status do fornecedor: {pedido.status_fornecedor || "—"}</div>
       {pedido.faturado_em && <div className="sm:col-span-2">Registrado por {pedido.faturado_por_nome} em {fmtDateTime(pedido.faturado_em)}</div>}
     </div>
     <h3 className="font-semibold mt-2">Notas fiscais vinculadas</h3>
     <table className="table-erp"><thead><tr><th>NF</th><th>Chave</th><th>Emissão</th><th>Situação</th><th className="text-right">Peso</th><th className="text-right">Valor</th><th>Vinculado por</th></tr></thead><tbody>
       {(pedido.pedido_notas ?? []).map((v: any) => <tr key={v.nota_id}><td><NotaLink id={v.nota_id} numero={v.notas_fiscais?.numero} /></td><td className="font-mono text-[10px]">{v.notas_fiscais?.chave_nfe}</td><td>{d(v.notas_fiscais?.data_emissao)}</td>
-        <td>{v.notas_fiscais?.recebida ? v.notas_fiscais?.status : "Aguardando disponibilidade física"}</td><td className="text-right">{fmtNum(v.notas_fiscais?.peso, 3)}</td><td className="text-right">{fmtBRL(v.notas_fiscais?.valor)}</td><td>{v.registrado_por_nome} • {fmtDateTime(v.created_at)}</td></tr>)}
+        <td>{v.notas_fiscais?.recebida ? v.notas_fiscais?.status : "Aguardando disponibilidade física"}</td><td className="text-right">{fmtNum(v.notas_fiscais?.peso, 2)}</td><td className="text-right">{fmtBRL(v.notas_fiscais?.valor)}</td><td>{v.registrado_por_nome} • {fmtDateTime(v.created_at)}</td></tr>)}
       {!(pedido.pedido_notas ?? []).length && <tr><td colSpan={7} className="text-muted-foreground">Nenhuma nota vinculada.</td></tr>}
     </tbody></table>
     <h3 className="font-semibold mt-2">Histórico</h3>

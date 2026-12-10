@@ -199,7 +199,7 @@ function CargasEmMontagem() {
       <div className="overflow-auto"><table className="table-erp"><thead><tr><th>Carga</th><th>Motorista</th><th>Placa</th><th>Data</th><th className="text-right">NFs</th><th className="text-right">Peso</th><th className="text-right">Volumes</th><th className="text-right">Valor</th><th>Destinos</th><th /></tr></thead>
         <tbody>{data.map((c: any) => { const ns = c.notas_fiscais ?? []; const t = ns.reduce((a: any, n: any) => ({ p: a.p + Number(n.peso ?? 0), v: a.v + Number(n.volumes ?? 0), r: a.r + Number(n.valor ?? 0) }), { p: 0, v: 0, r: 0 });
           return <tr key={c.id}><td className="font-semibold">#{c.numero}</td><td>{c.motoristas?.nome ?? "—"}</td><td>{c.veiculos?.placa ?? "—"}</td><td>{c.data_prevista_saida ? fmtDate(c.data_prevista_saida + "T12:00") : "—"}</td>
-            <td className="text-right">{ns.length}</td><td className="text-right">{fmtNum(t.p, 3)}</td><td className="text-right">{fmtNum(t.v)}</td><td className="text-right">{fmtBRL(t.r)}</td>
+            <td className="text-right">{ns.length}</td><td className="text-right">{fmtNum(t.p, 2)}</td><td className="text-right">{fmtNum(t.v)}</td><td className="text-right">{fmtBRL(t.r)}</td>
             <td className="max-w-[260px] truncate" title={[...new Set(ns.map((n: any) => `${n.cliente} (${n.cidade})`))].join("; ")}>{[...new Set(ns.map((n: any) => n.cidade))].join(", ")}</td>
             <td><Link to="/cargas/$id" params={{ id: c.id }} className="text-primary underline text-xs">Abrir / iniciar rota</Link></td></tr>; })}</tbody></table></div>
     </div>

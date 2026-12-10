@@ -21,14 +21,14 @@ export async function receivingPdf(data: ReceivingData, kind: "checklist" | "rec
   line(`Placa: ${data.placa || "—"} | Reboque: ${data.reboque || "—"}`);
   line(`Recebimento / conferência: ${data.data ? fmtDateTime(data.data) : "—"}`);
   line(`Conferente: ${data.conferente || "—"}`);line(`Fornecedores: ${data.fornecedores.join("; ") || "—"}`);
-  line(`NFs: ${data.notas.length} | Peso: ${fmtNum(data.peso_kg,3)} kg | Volumes previstos: ${fmtNum(data.volumes_previstos)}`);
+  line(`NFs: ${data.notas.length} | Peso: ${fmtNum(data.peso_kg,2)} kg | Volumes previstos: ${fmtNum(data.volumes_previstos)}`);
   y += 4;
   if (kind === "recibo") {
     line("NOTAS FISCAIS",true,11);
     line(`NFs (${data.notas.length}): ${receiptNoteLabels(data.notas).join(", ")}`,false,9);y+=3;
     line("DISCRIMINAÇÃO DA DESCARGA",true,11);
-    if(data.cobrancas) for(const c of data.cobrancas) line(`${UNLOADING_LABELS[c.modalidade]} | ${fmtNum(c.quantidade,3)} ${c.modalidade==="peso"?"kg":c.modalidade==="volume"?"volumes":"pallets"} | ${fmtBRL(c.tarifa)}${c.modalidade==="peso"?"/t":"/un."} | Subtotal: ${fmtBRL(c.subtotal || 0)}`,false,9);
-    else {line(`Peso em toneladas: ${fmtNum(data.toneladas,3)} t`);line(`Tarifa por tonelada: ${fmtBRL(data.tarifa)}`);}
+    if(data.cobrancas) for(const c of data.cobrancas) line(`${UNLOADING_LABELS[c.modalidade]} | ${fmtNum(c.quantidade,c.modalidade === "peso" ? 2 : 3)} ${c.modalidade==="peso"?"kg":c.modalidade==="volume"?"volumes":"pallets"} | ${fmtBRL(c.tarifa)}${c.modalidade==="peso"?"/t":"/un."} | Subtotal: ${fmtBRL(c.subtotal || 0)}`,false,9);
+    else {line(`Peso em toneladas: ${fmtNum(data.toneladas,2)} t`);line(`Tarifa por tonelada: ${fmtBRL(data.tarifa)}`);}
     line(`VALOR TOTAL DA DESCARGA: ${fmtBRL(data.valor_total)}`,true,13);y += 7;
     line(`Declaramos a prestação do serviço de descarga das mercadorias do transporte ${data.transporte || "—"}, no valor de ${fmtBRL(data.valor_total)}.`);
     if(data.observacoes) line(`Observações: ${data.observacoes}`);
@@ -40,7 +40,7 @@ export async function receivingPdf(data: ReceivingData, kind: "checklist" | "rec
     line(`Volumes recebidos: ${data.volumes_recebidos == null ? "—" : fmtNum(data.volumes_recebidos)}`);
     if(data.observacoes) line(`Observações: ${data.observacoes}`);y += 3;
     line("Notas fiscais e fornecedores",true,12);
-    for(const n of data.notas) line(`NF ${n.numero} | ${n.fornecedor} | ${fmtNum(n.peso,3)} kg | ${n.volumes} volumes`,false,9);
+    for(const n of data.notas) line(`NF ${n.numero} | ${n.fornecedor} | ${fmtNum(n.peso,2)} kg | ${n.volumes} volumes`,false,9);
     y += 3;line("Ocorrências por nota fiscal",true,12);
     if(!data.ocorrencias.length) line("Nenhuma ocorrência registrada.");
     for(const o of data.ocorrencias) line(`NF ${o.numero} | ${OC_TIPO_LABEL[o.tipo] || o.tipo} | ${OC_STATUS_LABEL[o.status] || o.status}${o.quantidade == null ? "" : ` | ${o.quantidade} ${o.unidade || ""}`} — ${o.descricao}`,false,9);

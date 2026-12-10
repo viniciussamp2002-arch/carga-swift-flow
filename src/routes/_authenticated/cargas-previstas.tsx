@@ -107,7 +107,7 @@ function CargasEntradaPage() {
     transp: (c) => c.numero_transporte ?? "", transportadora: (c) => c.transportadora ?? "", forn: (c) => supplierLabelFromNotes(c.fornecedor, c.notas_fiscais ?? [], supplierName),
     mot: (c) => [c.motorista, c.placa].filter(Boolean).join(" • "), carreg: (c) => fmtDate(c.data_carregamento && c.data_carregamento + "T12:00") ?? "",
     prev: (c) => fmtDate(c.previsao_chegada && c.previsao_chegada + "T12:00") ?? "", cheg: (c) => fmtDateTime(c.data_chegada) ?? "",
-    notas: (c) => String(sum(c.notas_fiscais ?? []).notas), peso: (c) => fmtNum(sum(c.notas_fiscais ?? []).peso, 3), vol: (c) => fmtNum(sum(c.notas_fiscais ?? []).volumes),
+    notas: (c) => String(sum(c.notas_fiscais ?? []).notas), peso: (c) => fmtNum(sum(c.notas_fiscais ?? []).peso, 2), vol: (c) => fmtNum(sum(c.notas_fiscais ?? []).volumes),
     valor: (c) => fmtBRL(sum(c.notas_fiscais ?? []).valor), status: (c) => ENTRADA_STATUS_LABEL[c.status] ?? c.status, sit: (c) => LOAD_STATE_LABEL[c.situacao] ?? c.situacao,
   };
   const numeric: Record<string, (c: any) => number> = { notas: (c) => sum(c.notas_fiscais ?? []).notas, peso: (c) => sum(c.notas_fiscais ?? []).peso, vol: (c) => sum(c.notas_fiscais ?? []).volumes, valor: (c) => sum(c.notas_fiscais ?? []).valor,
@@ -137,12 +137,12 @@ function CargasEntradaPage() {
         const widths = printed.fit == null ? printed.widths : widenColumn(printed.widths, printed.fit, printed.rows.map((r) => String(r[printed.fit!] ?? "")));
         body += `<h2>Carga ${esc(c.numero_transporte || "—")} — ${esc(ENTRADA_STATUS_LABEL[c.status] ?? c.status)}${c.situacao !== "ativa" ? ` (${esc(LOAD_STATE_LABEL[c.situacao])})` : ""}</h2>`
           + tableHtml(printed.headers, printed.rows, printed.right, widths, printed.fit)
-          + `<p><b>Subtotal: ${t.notas} NF | ${fmtNum(t.peso, 3)} kg | ${fmtNum(t.volumes)} volumes | ${fmtBRL(t.valor)}</b></p>`;
+          + `<p><b>Subtotal: ${t.notas} NF | ${fmtNum(t.peso, 2)} kg | ${fmtNum(t.volumes)} volumes | ${fmtBRL(t.valor)}</b></p>`;
       }
       const g = sum([...all.values()]);
       const emTransito = list.filter((c: any) => c.status === "em_transito").length;
       const ok = openReport("Relatório de Cargas de Entrada em Trânsito", [`Cargas selecionadas: ${list.length} (${emTransito} em trânsito; demais com a situação real indicada em cada carga)`],
-        body + `<h2>Total geral</h2><p><b>${list.length} carga(s) | ${g.notas} NF | ${fmtNum(g.peso, 3)} kg | ${fmtNum(g.volumes)} volumes | ${fmtBRL(g.valor)}</b></p>`);
+        body + `<h2>Total geral</h2><p><b>${list.length} carga(s) | ${g.notas} NF | ${fmtNum(g.peso, 2)} kg | ${fmtNum(g.volumes)} volumes | ${fmtBRL(g.valor)}</b></p>`);
       if (!ok) toast.error("Permita pop-ups para imprimir");
     } catch (e: any) { toast.error(e.message); } finally { setPrinting(false); }
   }
@@ -209,7 +209,7 @@ function CargasEntradaPage() {
                 <td>{[c.motorista, c.placa].filter(Boolean).join(" • ") || "—"}</td>
                 <td>{fmtDate(c.data_carregamento && c.data_carregamento + "T12:00")}</td><td>{fmtDate(c.previsao_chegada && c.previsao_chegada + "T12:00")}</td>
                 <td>{fmtDateTime(c.data_chegada)}</td>
-                <td className="text-right">{t.notas}</td><td className="text-right">{fmtNum(t.peso, 3)}</td><td className="text-right">{fmtNum(t.volumes)}</td>
+                <td className="text-right">{t.notas}</td><td className="text-right">{fmtNum(t.peso, 2)}</td><td className="text-right">{fmtNum(t.volumes)}</td>
                 <td className="text-right">{fmtBRL(t.valor)}</td>
                 <td><StatusBadge className={STATUS_COLOR[c.status]}>{ENTRADA_STATUS_LABEL[c.status]}</StatusBadge></td>
                 <td>{LOAD_STATE_LABEL[c.situacao]}</td>
@@ -430,7 +430,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
             {data.obs_recebimento && <div className="col-span-2"><span className="text-muted-foreground">Obs. recebimento:</span> {data.obs_recebimento}</div>}
           </div>
           <div className="flex flex-wrap gap-4 rounded-md border bg-muted px-3 py-2 text-sm">
-            <span>Notas <b>{t.notas}</b></span><span>Peso <b>{fmtNum(t.peso, 3)} kg</b></span>
+            <span>Notas <b>{t.notas}</b></span><span>Peso <b>{fmtNum(t.peso, 2)} kg</b></span>
             <span>Volumes <b>{fmtNum(t.volumes)}</b></span><span>Valor <b>{fmtBRL(t.valor)}</b></span>
           </div>
           <Tabs defaultValue="notas" className="min-w-0">
@@ -488,7 +488,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                 {notas.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id) ? "occurrence-row" : ""}>
                   {podeSelecionar && <td><Checkbox aria-label={`Selecionar NF ${n.numero}`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
                   <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} />{n.grupo_importacao && <span title="Nota agrupada com outras do mesmo cliente" className="ml-1 rounded bg-muted px-1 text-[10px] font-sans text-muted-foreground">agrupada</span>}</td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
-                  <td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td>
+                  <td className="text-right">{fmtNum(n.peso, 2)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td>
                   <td className="font-mono">{docLabel(noteDocs.get(n.id)) || "—"}</td>
                   <td>{n.recebida ? "Sim" : "Não"}</td>
                   <td>{acoes(n)}</td>
@@ -504,7 +504,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                     {podeSelecionar && <td onClick={event => event.stopPropagation()}><Checkbox aria-label={`Selecionar grupo ${f.cliente}`} checked={g.ns.every(n => selNotas.has(n.id))} onCheckedChange={value => { const next = new Set(selNotas); g.ns.forEach(n => value === true ? next.add(n.id) : next.delete(n.id)); setSelNotas(next); }} /></td>}
                     <td className="font-semibold">{f.cliente}<OcorrenciaGrupoBadge notas={g.ns} /></td><td className="font-mono">{f.cnpj_destinatario || "—"}</td><td>{f.cidade}{f.uf && `/${f.uf}`}</td>
                     <td className="text-right">{g.t.notas}</td><td className="font-mono text-xs">{g.ns.map((n) => n.numero).join(", ")}</td>
-                    <td className="text-right">{fmtNum(g.t.peso, 3)}</td><td className="text-right">{fmtNum(g.t.volumes)}</td><td className="text-right">{fmtBRL(g.t.valor)}</td>
+                    <td className="text-right">{fmtNum(g.t.peso, 2)}</td><td className="text-right">{fmtNum(g.t.volumes)}</td><td className="text-right">{fmtBRL(g.t.valor)}</td>
                     <td className="font-mono">{[...new Set(g.ns.map((n) => docLabel(noteDocs.get(n.id))).filter(Boolean))].join(", ") || "—"}</td>
                   </tr>,
                   aberto && <tr key={g.k + "-x"}><td></td>{podeSelecionar && <td></td>}<td colSpan={9} className="p-0">
@@ -512,7 +512,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                       <tbody>{g.ns.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id)?"occurrence-row":""}>
                         {podeSelecionar && <td><Checkbox aria-label={`Selecionar NF ${n.numero}`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
                         <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} /></td><td className="font-mono text-[10px]">{n.chave_nfe || "—"}</td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
-                        <td>{n.cidade}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td><td className="font-mono">{docLabel(noteDocs.get(n.id)) || "—"}</td><td>{acoes(n)}</td>
+                        <td>{n.cidade}</td><td className="text-right">{fmtNum(n.peso, 2)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td><td className="font-mono">{docLabel(noteDocs.get(n.id)) || "—"}</td><td>{acoes(n)}</td>
                       </tr>)}</tbody></table>
                   </td></tr>,
                 ]; })}
@@ -574,7 +574,7 @@ function ConfirmarChegada({ carga, onClose, onDone }: { carga: any; onClose: () 
             <div className="max-h-48 overflow-auto border rounded mt-1">
               {pendentes.map((n: any) => <label key={n.id} className="flex items-center gap-2 px-2 py-1 text-sm border-b last:border-0">
                 <input type="checkbox" checked={sel.has(n.id)} onChange={() => { const s = new Set(sel); s.has(n.id) ? s.delete(n.id) : s.add(n.id); setSel(s); }} />
-                NF {n.numero} — {n.cliente} — {fmtNum(n.peso, 3)} kg
+                NF {n.numero} — {n.cliente} — {fmtNum(n.peso, 2)} kg
               </label>)}
             </div>
           </div>

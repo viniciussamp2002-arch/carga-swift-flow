@@ -122,7 +122,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
         <td><div className="flex items-center gap-1">{handle}<span className="font-mono tabular-nums">{String(i + 1).padStart(2, "0")}</span></div></td>
         <td>{editable && mode === "personalizado" ? <Input aria-label={`Descrição da linha ${i + 1}`} className="h-7 w-64" defaultValue={g.descricao} key={g.descricao} onBlur={(e) => { if (e.target.value !== g.descricao) change(layout.map((x) => x.id === g.id ? { ...x, descricao: e.target.value } : x)); }} /> : g.descricao}</td>
         <td className="font-mono">{g.notas.map((id, j) => { const n = byId.get(id); return n ? <span key={id}><NotaLink id={id} numero={n.numero} />{occs.notas.has(id) && <span className="text-destructive font-bold" title="Nota com ocorrência em aberto">*</span>}{j < g.notas.length - 1 ? ", " : ""}</span> : null; })}</td>
-        <td>{r.fornecedor}</td><td className="text-right">{fmtNum(r.peso, 3)}</td><td className="text-right">{fmtNum(r.volumes)}</td>
+        <td>{r.fornecedor}</td><td className="text-right">{fmtNum(r.peso, 2)}</td><td className="text-right">{fmtNum(r.volumes)}</td>
         <td>{editable ? <Input aria-label={`Valor unitário da linha ${i + 1}`} className="h-7 w-24" type="number" min="0" step="0.01" defaultValue={g.valor_unit ?? ""} key={`${g.id}-${g.valor_unit}`} onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== (g.valor_unit ?? null)) change(layout.map((x) => x.id === g.id ? { ...x, valor_unit: v } : x)); }} /> : g.valor_unit != null ? fmtBRL(g.valor_unit) : "—"}</td>
         <td className="text-right">{g.valor_unit != null ? fmtBRL(g.valor_unit * r.volumes) : "—"}</td>
         {editable && <td className="whitespace-nowrap">
@@ -130,7 +130,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
         </td>}
       </>}</SortableMapRow>; })}
       {!layout.length && <tr><td colSpan={10} className="text-center text-muted-foreground py-4">Carga sem notas.</td></tr>}</tbody>
-      <tfoot><tr className="font-semibold"><td colSpan={mode === "personalizado" && editable ? 5 : 4}>Totais — {notas.length} NF em {layout.length} linha(s)</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.peso, 0), 3)}</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.volumes, 0))}</td><td /><td className="text-right">{fmtBRL(unloadingTotal(rows))}</td>{editable && <td />}</tr></tfoot>
+      <tfoot><tr className="font-semibold"><td colSpan={mode === "personalizado" && editable ? 5 : 4}>Totais — {notas.length} NF em {layout.length} linha(s)</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.peso, 0), 2)}</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.volumes, 0))}</td><td /><td className="text-right">{fmtBRL(unloadingTotal(rows))}</td>{editable && <td />}</tr></tfoot>
     </table></div>
     </SortableContext></DndContext>
     {occs.linhas.length > 0 && <p className="text-xs mt-1"><span className="text-destructive font-bold">*</span> {occs.linhas.length} ocorrência(s) em aberto nesta carga — serão impressas no quadro de divergências do mapa.</p>}

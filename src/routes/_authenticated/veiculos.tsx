@@ -77,7 +77,7 @@ function VeicPage() {
             <div className="text-sm font-semibold truncate">{[v.marca, v.modelo].filter(Boolean).join(" ") || "—"}</div>
             <div className="text-xs text-muted-foreground space-y-0.5">
               <div>Tipo: <span className="text-foreground">{v.tipo || "—"}</span></div>
-              <div>Cap.: <span className="text-foreground">{fmtNum(v.capacidade_kg, 0)} kg</span>{v.ano ? ` · Ano ${v.ano}` : ""}</div>
+              <div>Cap.: <span className="text-foreground">{fmtNum(v.capacidade_kg, 2)} kg</span>{v.ano ? ` · Ano ${v.ano}` : ""}</div>
               <div className="truncate">Motorista: <span className="text-foreground">{v.motoristas?.nome ?? "Sem vínculo"}</span></div>
             </div>
           </div>

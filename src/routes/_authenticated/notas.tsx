@@ -86,7 +86,7 @@ const COLS: ColDef[] = [
   { key: "cliente", label: "Cliente", width: 200, get: (n) => displayClient(n), render: (n) => <span title={n.cliente}>{displayClient(n)}</span>, edit: { field: "cliente", type: "text" } },
   { key: "cidade", label: "Cidade", width: 140, get: (n) => n.cidade ?? "", options: true, edit: { field: "cidade", type: "text" } },
   { key: "uf", label: "UF", width: 50, get: (n) => n.uf ?? "", edit: { field: "uf", type: "text" } },
-  { key: "peso", label: "Peso (kg)", width: 110, align: "right", get: (n) => Number(n.peso ?? 0), render: (n) => fmtNum(n.peso, 3), edit: { field: "peso", type: "number" } },
+  { key: "peso", label: "Peso (kg)", width: 110, align: "right", get: (n) => Number(n.peso ?? 0), render: (n) => fmtNum(n.peso, 2), edit: { field: "peso", type: "number" } },
   { key: "volumes", label: "Volumes", width: 80, align: "right", get: (n) => Number(n.volumes ?? 0), edit: { field: "volumes", type: "int" } },
   { key: "valor", label: "Valor NF", width: 120, align: "right", get: (n) => Number(n.valor ?? 0), render: (n) => fmtBRL(n.valor) },
   { key: "cte", label: "CT-e", width: 110, options: true, get: (n) => n.doc_transporte ?? "", render: (n) => n.doc_transporte ? <span className="font-mono" title="Documento de transporte informado nesta nota">{n.doc_transporte}</span> : "—" },
@@ -400,6 +400,13 @@ function NotasPage() {
   function exportExcel() {
     const rows = filtered.map((n: any) => Object.fromEntries(cols.map((c) => [c.label, c.get(n)])));
     const ws = XLSX.utils.json_to_sheet(rows);
+    cols.forEach((c, column) => {
+      if (c.key !== "peso" && c.key !== "valor") return;
+      rows.forEach((_, row) => {
+        const cell = ws[XLSX.utils.encode_cell({ c: column, r: row + 1 })];
+        if (cell?.t === "n") cell.z = "#,##0.00";
+      });
+    });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Notas");
     XLSX.writeFile(wb, `notas-fiscais-${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -416,9 +423,13 @@ function NotasPage() {
     const groups = new Map<string, any[]>();
     for (const n of filtered) { const key = grouped ? importGroupKey(n) : `nota:${n.id}`; groups.set(key, [...(groups.get(key) ?? []), n]); }
     const cellText = (ns: any[], c: ColDef): string => {
+      if (c.key === "peso" || c.key === "valor") {
+        const total = ns.reduce((a, n) => a + Number(c.get(n) ?? 0), 0);
+        return c.key === "peso" ? fmtNum(total, 2) : fmtBRL(total);
+      }
       if (ns.length === 1) return String(fmt(c.get(ns[0])) ?? "");
       if (c.key === "numero") return ns.map((n) => c.get(n)).join(", ");
-      if (c.key === "peso" || c.key === "volumes" || c.key === "valor") return ns.reduce((a, n) => a + Number(c.get(n) ?? 0), 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+      if (c.key === "volumes") return fmtNum(ns.reduce((a, n) => a + Number(c.get(n) ?? 0), 0));
       return [...new Set(ns.map((n) => String(c.get(n) ?? "")).filter(Boolean))].join(" / ");
     };
     const rows = [...groups.values()].map((ns) => cols.map((c) => cellText(ns, c)));
@@ -442,7 +453,7 @@ function NotasPage() {
       return `<td style="font-size:${fit.size}px;white-space:${fit.wrap ? "normal" : "nowrap"}">${esc(v)}</td>`;
     }).join("")}</tr>`).join("");
     // Each total sits under its own column, so an unselected column prints no total.
-    const totals = cols.map((c) => c.key === "peso" ? totFiltro.peso.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : c.key === "volumes" ? totFiltro.volumes.toLocaleString("pt-BR") : c.key === "valor" ? totFiltro.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "");
+    const totals = cols.map((c) => c.key === "peso" ? fmtNum(totFiltro.peso, 2) : c.key === "volumes" ? totFiltro.volumes.toLocaleString("pt-BR") : c.key === "valor" ? fmtBRL(totFiltro.valor) : "");
     const totalRow = totalsRowHtml(totals, cols.flatMap((c, i) => (c.align === "right" ? [i] : [])));
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Notas Fiscais</title><style>
       @page{size:A4 landscape;margin:10mm}*{color:#000!important;background:#fff!important;box-sizing:border-box}
@@ -551,7 +562,7 @@ function NotasPage() {
 
   function GroupCell({ ns, col, totals }: { ns: any[]; col: ColDef; totals: { peso: number; volumes: number; valor: number } }) {
     if (col.key === "numero") return <span className="inline-flex max-w-full flex-wrap gap-x-1">{ns.map((n, i) => <span key={n.id}><OcorrenciaBadge nota={n} variant="number" />{i < ns.length - 1 ? "," : ""}</span>)}</span>;
-    if (col.key === "peso") return fmtNum(totals.peso, 3);
+    if (col.key === "peso") return fmtNum(totals.peso, 2);
     if (col.key === "volumes") return fmtNum(totals.volumes);
     if (col.key === "valor") return fmtBRL(totals.valor);
     if (col.key === "carga") { const cs = [...new Map(ns.filter((n) => n.carga_id).map((n) => [n.carga_id, n])).values()]; return cs.length ? <span className="inline-flex flex-wrap gap-1">{cs.map((n) => <CargaLink key={n.carga_id} id={n.carga_id} numero={n.cargas?.numero} />)}</span> : "—"; }

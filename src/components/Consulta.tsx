@@ -185,8 +185,8 @@ function CargaResumo({ id }: { id: string }) {
     {canFinance && <ResumoFinanceiroCarga carga={carga} notas={notas} />}
     <Sec title="Notas fiscais">
       <table className="table-erp w-full"><thead><tr><th>NF</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol</th><th>Status</th></tr></thead><tbody>
-        {notas.map((n) => <tr key={n.id}><td><NotaLink id={n.id} numero={n.numero} /></td><td>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}/{n.uf}</td><td className="text-right">{fmtNum(n.peso, 3)}</td><td className="text-right">{n.volumes}</td><td>{NOTA_STATUS_LABEL[n.status]}{pendentes.has(n.id) ? " · aguardando análise" : ""}</td></tr>)}
-        {retornos.map((r) => <tr key={r.id} className="text-muted-foreground"><td><NotaLink id={r.nota.id} numero={r.nota.numero} /></td><td>{alias(r.nota.cliente, r.nota.cnpj_destinatario)}</td><td>{r.nota.cidade}/{r.nota.uf}</td><td className="text-right">{fmtNum(r.nota.peso, 3)}</td><td className="text-right">{r.nota.volumes}</td><td title={r.motivo || undefined}>Retorno</td></tr>)}
+        {notas.map((n) => <tr key={n.id}><td><NotaLink id={n.id} numero={n.numero} /></td><td>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}/{n.uf}</td><td className="text-right">{fmtNum(n.peso, 2)}</td><td className="text-right">{n.volumes}</td><td>{NOTA_STATUS_LABEL[n.status]}{pendentes.has(n.id) ? " · aguardando análise" : ""}</td></tr>)}
+        {retornos.map((r) => <tr key={r.id} className="text-muted-foreground"><td><NotaLink id={r.nota.id} numero={r.nota.numero} /></td><td>{alias(r.nota.cliente, r.nota.cnpj_destinatario)}</td><td>{r.nota.cidade}/{r.nota.uf}</td><td className="text-right">{fmtNum(r.nota.peso, 2)}</td><td className="text-right">{r.nota.volumes}</td><td title={r.motivo || undefined}>Retorno</td></tr>)}
       </tbody></table>
     </Sec>
   </div>;

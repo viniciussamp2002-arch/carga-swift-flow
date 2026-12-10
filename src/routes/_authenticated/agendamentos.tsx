@@ -100,7 +100,7 @@ function AgendamentosPage() {
   };
   colGet.carga = (r) => r.nota.cargas?.numero ? `#${r.nota.cargas.numero}` : "";
   colGet.plan = (r) => r.nota.planejamento?.numero ? `Plan. ${r.nota.planejamento.numero}` : r.nota.romaneio?.numero ? `Romaneio ${r.nota.romaneio.numero}` : "";
-  colGet.peso = (r) => fmtNum(r.nota.peso, 3); colGet.sit = (r) => operationalSituation(r, r.nota.status, hoje); colGet.rec = (r) => r.nota.data_chegada ? fmtDate(r.nota.data_chegada + "T12:00") : "";
+  colGet.peso = (r) => fmtNum(r.nota.peso, 2); colGet.sit = (r) => operationalSituation(r, r.nota.status, hoje); colGet.rec = (r) => r.nota.data_chegada ? fmtDate(r.nota.data_chegada + "T12:00") : "";
   colGet.obs = (r) => r.observacoes ?? "";
   colGet.stn = (r) => NOTA_STATUS_LABEL[r.nota.status] ?? ""; colGet.dent = (r) => fmtDateTime(entrega(r)) ?? "";
   const visible = useMemo(() => {
@@ -175,14 +175,14 @@ function AgendamentosPage() {
     const uniq = (vs: string[]) => [...new Set(vs.filter(Boolean))].join(" / ");
     const rowsOut = lines.map((rs) => {
       const by: Record<string, string> = { data: colGet.data!(rs[0]) || "Sem data", cliente: clienteNome(rs[0].nota), fornecedor: supplierName(rs[0].nota.fornecedor, rs[0].nota.cnpj_emissor), cidade: uniq(rs.map((r) => colGet.cid!(r))),
-        nf: rs.map((r) => r.nota.numero).join(", "), status: uniq(rs.map((r) => colGet.st!(r))), peso: fmtNum(sum(rs, "peso"), 3), volumes: fmtNum(sum(rs, "volumes")), obs: uniq(rs.map((r) => r.observacoes ?? "")),
+        nf: rs.map((r) => r.nota.numero).join(", "), status: uniq(rs.map((r) => colGet.st!(r))), peso: fmtNum(sum(rs, "peso"), 2), volumes: fmtNum(sum(rs, "volumes")), obs: uniq(rs.map((r) => r.observacoes ?? "")),
         horario: uniq(rs.map((r) => r.horario ?? "")), recebimento: uniq(rs.map((r) => colGet.rec!(r))), situacao: uniq(rs.map((r) => colGet.sit!(r))), carga: uniq(rs.map((r) => colGet.carga!(r))), planejamento: uniq(rs.map((r) => colGet.plan!(r))) };
       return AG_PRINT.map((c) => by[c.key] ?? "");
     });
     const at = (k: string) => AG_PRINT.findIndex((c) => c.key === k);
     // Only the columns chosen before printing are printed.
     const t = pickTable(AG_PRINT.map((c) => c.key), printCols.selected, { head: AG_PRINT.map((c) => c.label), rows: rowsOut, right: [at("peso"), at("volumes")], widths: AG_PRINT.map((c) => c.width), fit: at("nf"), merge: at("data"),
-      totals: AG_PRINT.map((c) => (c.key === "peso" ? fmtNum(sum(list, "peso"), 3) : c.key === "volumes" ? fmtNum(sum(list, "volumes")) : "")) });
+      totals: AG_PRINT.map((c) => (c.key === "peso" ? fmtNum(sum(list, "peso"), 2) : c.key === "volumes" ? fmtNum(sum(list, "volumes")) : "")) });
     const widths = t.fit == null ? t.widths : widenColumn(t.widths ?? [], t.fit, t.rows.map((r) => String(r[t.fit!])));
     const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`}`],
       // One date per day (merged cell) and a thick line between days, even when the date column is not printed.
@@ -199,6 +199,14 @@ function AgendamentosPage() {
       "Entrada cliente": REC_CLIENTE_LABEL[r.status_recebimento],
       "Status entrega": NOTA_STATUS_LABEL[r.nota.status], "Data entrega": entrega(r), Observações: r.observacoes,
     })));
+    const pesoColumn = Object.entries(ws).find(([, cell]) => cell.v === "Peso")?.[0];
+    if (pesoColumn) {
+      const column = XLSX.utils.decode_cell(pesoColumn).c;
+      filtered.forEach((_, row) => {
+        const cell = ws[XLSX.utils.encode_cell({ c: column, r: row + 1 })];
+        if (cell?.t === "n") cell.z = "#,##0.00";
+      });
+    }
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Agendamentos");
     XLSX.writeFile(wb, `agendamentos-${new Date().toISOString().slice(0, 10)}.xlsx`);
   }
@@ -238,7 +246,7 @@ function AgendamentosPage() {
         </div>
       </div>
       {(canWrite || canFinance) && marc.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
-        <span className="font-semibold">{marc.size} nota(s) selecionada(s)</span><span>Peso <b>{fmtNum(totSel.peso, 3)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
+        <span className="font-semibold">{marc.size} nota(s) selecionada(s)</span><span>Peso <b>{fmtNum(totSel.peso, 2)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
         <div className="ml-auto flex flex-wrap gap-2">
           {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" />Consultar frete</Button>}
           {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis, sem carga e fora de planejamento" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
@@ -292,7 +300,7 @@ function GroupRow({ rows, canWrite, nome, cor, saveMany, checked, onCheck }: { r
     <td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td>
     <td>{n.cidade}{n.uf && `/${n.uf}`}</td>
     <td className="font-mono"><NotaLinks notas={notas} /></td>
-    <td className="text-right font-mono whitespace-nowrap">{fmtNum(rows.reduce((s, r) => s + Number(r.nota.peso ?? 0), 0), 3)}</td>
+    <td className="text-right font-mono whitespace-nowrap">{fmtNum(rows.reduce((s, r) => s + Number(r.nota.peso ?? 0), 0), 2)}</td>
     <td className="font-mono whitespace-nowrap">{cargas.length ? cargas.map(([id, num]) => <Link key={id} to="/cargas/$id" params={{ id }} className="mr-1 font-semibold text-primary hover:underline" title="Abrir a carga">#{num}</Link>) : <span className="text-muted-foreground">—</span>}</td>
     <td className="whitespace-nowrap">{planos.length || romaneios.length ? <>
       {planos.map(([id, num]) => <Link key={id} to="/cargas" search={{ aba: "planejamentos", p: id }} className="mr-1 underline decoration-dotted underline-offset-2 hover:text-primary" title="Abrir o planejamento">Plan. {num}</Link>)}

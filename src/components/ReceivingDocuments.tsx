@@ -453,7 +453,7 @@ function ReceivingForm({
           />
         </Field>
         <Field label="Peso total (kg)">
-          <Input aria-label="Peso total (kg)" disabled value={form.peso_kg} />
+          <Input aria-label="Peso total (kg)" disabled value={fmtNum(form.peso_kg, 2)} />
         </Field>
         <Field label="Volumes previstos">
           <Input aria-label="Volumes previstos" disabled value={form.volumes_previstos} />

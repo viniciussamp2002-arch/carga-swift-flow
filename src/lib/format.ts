@@ -1,8 +1,8 @@
 export const fmtNum = (n: number | null | undefined, d = 0) =>
   (n ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
-export const fmtKg = (n: number | null | undefined) => fmtNum(n, 3) + " kg";
+export const fmtKg = (n: number | null | undefined) => fmtNum(n, 2) + " kg";
 export const fmtBRL = (n: number | null | undefined) =>
-  (n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  (n ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const fmtDate = (v: string | Date | null | undefined) => {
   if (!v) return "—";
   const d = typeof v === "string" ? new Date(v) : v;
