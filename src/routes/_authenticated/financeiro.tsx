@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { FreightParameters } from "@/components/FreightParameters";
 import { FinanceDashboard } from "@/components/FinanceDashboard";
 import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
-import { billingLayout } from "@/lib/supplier-billing";
+import { billingLayout, buildItalacExcelRows, isItalacSupplier } from "@/lib/supplier-billing";
 import { EditableFreight } from "@/components/ManualFreight";
 import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
@@ -133,7 +133,9 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const cobById = new Map(data.cobrancas.map((c: any) => [c.id, c]));
   const itemByFin = new Map((data.items as Item[]).filter((i) => i.ativo).map((i) => [i.financeiro_id, i]));
   const mine = rows.filter((r) => supplierKey(r) === supplierKeyValue);
-  const layout = billingLayout(mine[0]?.raw.fornecedores?.cnpj ?? mine[0]?.raw.notas_fiscais?.cnpj_emissor);
+  const supplierCnpj = mine[0]?.raw.fornecedores?.cnpj ?? mine[0]?.raw.notas_fiscais?.cnpj_emissor;
+  const layout = billingLayout(supplierCnpj);
+  const isItalac = isItalacSupplier(supplierCnpj);
   const stageOf = (r: FinRow) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined); };
   const pend = mine.filter((r) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined) === "pendente"; })
     .filter((r) => inPeriod(r.data_entrega, f.de, f.ate) || (!f.de && !f.ate))
@@ -145,6 +147,33 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const selRows = pend.filter((r) => sel.includes(r.id));
   const selTotal = selRows.reduce((s, r) => s + r.valor_frete, 0);
   const selPending = selRows.some((r) => !r.calculado);
+  function exportItalacExcel() {
+    const exportRows = buildItalacExcelRows(pend, sel, {
+      id: (r) => r.id,
+      nf: (r) => String(r.raw.notas_fiscais?.numero ?? ""),
+      cliente: (r) => alias(r.raw.notas_fiscais?.cliente, r.raw.notas_fiscais?.cnpj_destinatario) ?? "",
+      cidadeUf: (r) => `${r.raw.notas_fiscais?.cidade ?? ""}/${r.raw.notas_fiscais?.uf ?? ""}`,
+      entrega: (r) => d(r.data_entrega),
+      peso: (r) => Number(r.raw.notas_fiscais?.peso ?? 0),
+      valorNf: (r) => Number(r.raw.notas_fiscais?.valor ?? 0),
+      doc: (r) => data.docs.get(r.raw.notas_fiscais?.id)?.numero ?? "",
+      calculado: (r) => r.calculado,
+      frete: (r) => r.valor_frete,
+    });
+    if (!exportRows.length) return;
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    const numericCols = [4, 5, 7];
+    for (const c of numericCols) {
+      exportRows.forEach((_, row) => {
+        const cell = ws[XLSX.utils.encode_cell({ c, r: row + 1 })];
+        if (cell?.t === "n") cell.z = "#,##0.00";
+      });
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Italac");
+    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    downloadBlob(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `financeiro-italac-${today()}.xlsx`);
+  }
   const refresh = () => qc.invalidateQueries({ queryKey: ["finance-billing"] });
   async function rpc(fn: () => PromiseLike<{ error: any }>, ok: string) { setBusy(true); const r = await fn(); setBusy(false); if (r.error) { toast.error(r.error.message); return false; } toast.success(ok); refresh(); return true; }
   async function openFile(path: string) { const s = await supabase.storage.from("ocorrencias").createSignedUrl(path, 600); if (s.data) window.open(s.data.signedUrl, "_blank"); else toast.error("Não foi possível abrir o comprovante"); }
@@ -168,6 +197,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         <div><Label className="text-[11px]">Entrega até</Label><Input aria-label="Entrega até" type="date" className="h-9" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} /></div>
         <Input aria-label="Buscar NF, cliente, cidade ou romaneio" className="h-9 w-72" placeholder="Buscar NF, cliente, cidade ou romaneio" value={f.busca} onChange={(e) => setF({ ...f, busca: e.target.value })} />
         <div className="ml-auto text-sm">{sel.length} selecionada(s) · <b>{fmtBRL(selTotal)}</b>{selPending && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
+        {isItalac && <Button variant="outline" disabled={!pend.length} onClick={exportItalacExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
         <Button disabled={!sel.length || selPending || busy} onClick={() => setSend(true)}>Marcar como enviada</Button>
       </div>
       <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
