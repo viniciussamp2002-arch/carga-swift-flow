@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { FreightParameters } from "@/components/FreightParameters";
 import { FinanceDashboard } from "@/components/FinanceDashboard";
 import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
+import { PalletPending } from "@/components/PalletBilling";
 import { billingLayout, buildItalacExcelRows, isItalacSupplier } from "@/lib/supplier-billing";
 import { EditableFreight } from "@/components/ManualFreight";
 import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
@@ -42,18 +43,19 @@ function useFinanceData(enabled: boolean) {
     queryFn: async () => {
       const fin: any[] = [];
       for (let from = 0; ; from += 1000) {
-        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,grupo_importacao,carga_entrada:carga_entrada_id(numero_transporte),carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome,cnpj), calculos_frete(total,memoria)").range(from, from + 999);
+        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,volumes,carga_entrada_id,grupo_importacao,carga_entrada:carga_entrada_id(numero_transporte),carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome,cnpj,valor_pallet,valor_carrada), calculos_frete(total,memoria)").range(from, from + 999);
         if (r.error) throw r.error; fin.push(...r.data); if (r.data.length < 1000) break;
       }
-      const [c, i, p, docs, dff] = await Promise.all([
+      const [c, i, p, docs, dff, pal] = await Promise.all([
         supabase.from("cobrancas").select("*").order("numero", { ascending: false }),
         supabase.from("cobranca_itens").select("*"),
         supabase.from("cobranca_pagamentos").select("*").order("created_at"),
         supabase.from("documentos_cobranca_nota").select("nota_id,tipo,numero"),
         supabase.from("notas_dff").select("nota_id,dff,chave_cte"),
+        supabase.from("frete_pallets").select("nota_id,pallets,valor_pallet,descarga"),
       ]);
-      for (const x of [c, i, p, docs, dff]) if (x.error) throw x.error;
-      return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []) as any[], pagamentos: (p.data ?? []) as any[], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])) };
+      for (const x of [c, i, p, docs, dff, pal]) if (x.error) throw x.error;
+      return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []) as any[], pagamentos: (p.data ?? []) as any[], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])), pallets: new Map((pal.data ?? []).map((x) => [x.nota_id, { pallets: x.pallets == null ? null : Number(x.pallets), valor_pallet: x.valor_pallet == null ? null : Number(x.valor_pallet), descarga: Number(x.descarga) }])) };
     },
   });
 }
@@ -123,6 +125,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const [send, setSend] = useState(false);
   const [sendDate, setSendDate] = useState(today());
   const [sendObs, setSendObs] = useState("");
+  const [sendExtras, setSendExtras] = useState({ carrada: 0, descarga: 0 });
   const [pay, setPay] = useState<any>(null);
   const [undo, setUndo] = useState<any>(null);
   const [reverse, setReverse] = useState<any>(null);
@@ -136,6 +139,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const supplierCnpj = mine[0]?.raw.fornecedores?.cnpj ?? mine[0]?.raw.notas_fiscais?.cnpj_emissor;
   const layout = billingLayout(supplierCnpj);
   const isItalac = isItalacSupplier(supplierCnpj);
+  const forn = mine.find((r) => r.raw.fornecedores)?.raw.fornecedores;
+  const num = (v: unknown) => (v == null ? null : Number(v));
   const stageOf = (r: FinRow) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined); };
   const pend = mine.filter((r) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined) === "pendente"; })
     .filter((r) => inPeriod(r.data_entrega, f.de, f.ate) || (!f.de && !f.ate))
@@ -191,6 +196,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <TabBtn k="paga" label="3. Pagas" n={cobs.filter((c) => c.situacao === "paga").length} />
     </div>
     {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} onParams={setParams} />}
+    {tab === "pendente" && layout === "pallet" && <PalletPending rows={mine} stageOf={stageOf} pallets={data.pallets} supplier={{ id: mine.find((r) => r.fornecedor_id)?.fornecedor_id ?? null, nome, valor_pallet: num(forn?.valor_pallet), valor_carrada: num(forn?.valor_carrada) }} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendExtras(x); setSend(true); }} />}
     {tab === "pendente" && layout === "padrao" && <>
       <div className="flex flex-wrap gap-2 items-end mb-2">
         <div><Label className="text-[11px]">Entrega de</Label><Input aria-label="Entrega de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
@@ -218,6 +224,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <div className="flex flex-wrap gap-x-6 gap-y-1 items-center"><b>Cobrança #{c.numero}</b><span>Enviada em {d(c.enviada_em)}</span><span>Original: <b>{fmtBRL(c.valor_total)}</b></span><span>Recebido: <b className="text-success">{fmtBRL(s.recebido)}</b></span><span>Saldo: <b className="text-destructive">{fmtBRL(s.saldo)}</b></span>
         <span className="ml-auto flex gap-1"><Button size="sm" onClick={() => setPay({ c, data: today(), valor: String(s.saldo), obs: "", file: null })}>Dar baixa no pagamento</Button>{!pays.some((p) => !p.estornado) && <Button size="sm" variant="outline" onClick={() => setUndo({ c, motivo: "" })}>Desfazer envio</Button>}</span></div>
       <div className="mt-1">Notas: <NotaLinks notas={notesOf(c.id)} />{docsOf(c.id).length > 0 && <span className="text-muted-foreground"> · CT-e/NFS-e: {docsOf(c.id).join(", ")}</span>}</div>
+      {Array.isArray((c as any).extras) && (c as any).extras.length > 0 && <div className="text-xs">Além do frete das notas: {(c as any).extras.map((x: any) => `${x.descricao} ${fmtBRL(Number(x.valor))}`).join(" · ")}</div>}
       {(c as any).observacao && <div className="text-xs text-muted-foreground">Obs.: {(c as any).observacao}</div>}
       {pays.length > 0 && <ul className="mt-1 text-xs">{pays.map((p) => <li key={p.id} className={p.estornado ? "line-through text-muted-foreground" : ""}>{d(p.data_pagamento)} · {fmtBRL(p.valor)} · {p.registrado_por_nome ?? ""}{p.observacao ? ` · ${p.observacao}` : ""}{p.comprovante_path && <button className="ml-1 underline" onClick={() => openFile(p.comprovante_path)}>comprovante</button>}{p.estornado ? ` (estornado: ${p.estorno_motivo})` : <button className="ml-2 underline text-destructive" onClick={() => setReverse({ p, motivo: "" })}>estornar</button>}</li>)}</ul>}
     </div>; })}{!cobs.some((c) => c.situacao === "enviada") && <p className="text-sm text-muted-foreground">Nenhuma cobrança aguardando pagamento.</p>}</div>}
@@ -238,10 +245,11 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       </tbody></table></div>
     </>}
     <Dialog open={send} onOpenChange={(o) => !busy && setSend(o)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Marcar cobrança como enviada</DialogTitle></DialogHeader>
-      <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(selTotal)}</b></p>
+      <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(selTotal + (layout === "pallet" ? sendExtras.carrada + sendExtras.descarga : 0))}</b></p>
+      {layout === "pallet" && <p className="text-xs text-muted-foreground">Frete {fmtBRL(selTotal)} · descarga no cliente {fmtBRL(sendExtras.descarga)} · frete indústria → depósito {fmtBRL(sendExtras.carrada)}</p>}
       <div><Label>Data de envio</Label><Input aria-label="Data de envio" type="date" value={sendDate} onChange={(e) => setSendDate(e.target.value)} /></div>
       <div><Label>Observação</Label><Textarea aria-label="Observação da cobrança" value={sendObs} onChange={(e) => setSendObs(e.target.value)} /></div>
-      <DialogFooter><Button disabled={busy || !sendDate} onClick={async () => { if (await rpc(() => supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); } }}>Confirmar envio</Button></DialogFooter>
+      <DialogFooter><Button disabled={busy || !sendDate} onClick={async () => { if (await rpc(() => layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); } }}>Confirmar envio</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!pay} onOpenChange={(o) => !o && !busy && setPay(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Baixa de pagamento — cobrança #{pay?.c.numero}</DialogTitle></DialogHeader>
       {pay && <div className="space-y-2">

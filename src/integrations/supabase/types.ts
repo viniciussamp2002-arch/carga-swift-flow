@@ -651,6 +651,7 @@ export type Database = {
           created_by: string | null
           created_by_nome: string | null
           enviada_em: string
+          extras: NonNullable<Json>
           fornecedor_id: string | null
           fornecedor_nome: string
           id: string
@@ -667,6 +668,7 @@ export type Database = {
           created_by?: string | null
           created_by_nome?: string | null
           enviada_em: string
+          extras?: NonNullable<Json>
           fornecedor_id?: string | null
           fornecedor_nome: string
           id?: string
@@ -682,6 +684,7 @@ export type Database = {
           created_by?: string | null
           created_by_nome?: string | null
           enviada_em?: string
+          extras?: NonNullable<Json>
           fornecedor_id?: string | null
           fornecedor_nome?: string
           id?: string
@@ -1731,7 +1734,9 @@ export type Database = {
           uf: string | null
           updated_at: string
           valor_base: number
+          valor_carrada: number | null
           valor_minimo: number
+          valor_pallet: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1755,7 +1760,9 @@ export type Database = {
           uf?: string | null
           updated_at?: string
           valor_base?: number
+          valor_carrada?: number | null
           valor_minimo?: number
+          valor_pallet?: number | null
         }
         Update: {
           area_operacional?: string
@@ -1778,7 +1785,9 @@ export type Database = {
           uf?: string | null
           updated_at?: string
           valor_base?: number
+          valor_carrada?: number | null
           valor_minimo?: number
+          valor_pallet?: number | null
         }
         Relationships: []
       }
@@ -1832,6 +1841,42 @@ export type Database = {
             foreignKeyName: "frete_alteracoes_manuais_nota_id_fkey"
             columns: ["nota_id"]
             isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      frete_pallets: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          descarga: number
+          nota_id: string
+          pallets: number | null
+          valor_pallet: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          descarga?: number
+          nota_id: string
+          pallets?: number | null
+          valor_pallet?: number | null
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          descarga?: number
+          nota_id?: string
+          pallets?: number | null
+          valor_pallet?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "frete_pallets_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: true
             referencedRelation: "notas_fiscais"
             referencedColumns: ["id"]
           },
@@ -3061,6 +3106,23 @@ export type Database = {
         Args: { _motivo?: string; _nota: string; _valor: number }
         Returns: number
       }
+      definir_pallets_nota: {
+        Args: {
+          _descarga: number
+          _nota: string
+          _pallets: number
+          _valor_pallet: number
+        }
+        Returns: number
+      }
+      definir_parametros_pallet: {
+        Args: {
+          _fornecedor: string
+          _valor_carrada: number
+          _valor_pallet: number
+        }
+        Returns: undefined
+      }
       definir_previsao_entrega: {
         Args: { _data: string; _ids: string[]; _obs: string }
         Returns: number
@@ -3098,6 +3160,15 @@ export type Database = {
       }
       enviar_cobranca: {
         Args: { _data: string; _financeiros: string[]; _obs: string }
+        Returns: string
+      }
+      enviar_cobranca_pallet: {
+        Args: {
+          _carrada: number
+          _data: string
+          _financeiros: string[]
+          _obs: string
+        }
         Returns: string
       }
       estornar_pagamento_cobranca: {

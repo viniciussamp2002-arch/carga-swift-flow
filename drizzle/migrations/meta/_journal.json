@@ -533,6 +533,27 @@
       "when": 1797082541541,
       "tag": "0075_excluir_notas_entrada_com_ocorrencia",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797097392067,
+      "tag": "0076_frete_por_pallet_cajuina",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797097417235,
+      "tag": "0077_frete_por_pallet_ajustes",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797097642551,
+      "tag": "0078_corrige_enviar_cobranca",
+      "breakpoints": true
     }
   ]
 }

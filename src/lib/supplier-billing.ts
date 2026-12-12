@@ -1,8 +1,10 @@
+import Decimal from "decimal.js";
+
 /** Supplier-specific billing screens. Stages, charges and freight stay the shared ones; a layout only changes how pending notes are listed and exported. */
-export type BillingLayout = "padrao" | "piracanjuba";
+export type BillingLayout = "padrao" | "piracanjuba" | "pallet";
 
 /** Keyed by CNPJ root so every branch of the supplier gets the same screen. */
-const LAYOUT_BY_CNPJ_ROOT: Record<string, BillingLayout> = { "02089969": "piracanjuba" };
+const LAYOUT_BY_CNPJ_ROOT: Record<string, BillingLayout> = { "02089969": "piracanjuba", "10329901": "pallet" };
 const ITALAC_CNPJ_ROOT = "01257995";
 
 export function billingLayout(cnpj: string | null | undefined): BillingLayout {
@@ -90,4 +92,29 @@ export const joinDistinct = (values: (string | null | undefined)[], sep = " / ")
 /** Tab-separated text that pastes into a spreadsheet as one row per line and one cell per value. */
 export function spreadsheetText(rows: string[][]): string {
   return rows.map((cells) => cells.map((c) => c.replace(/[\t\r\n]+/g, " ").trim()).join("\t")).join("\n");
+}
+
+/** Pallet billing (JM Cajuína): the office types the pallets of each note; freight is pallets × pallet price. */
+export const VOLUMES_PER_PALLET = 100;
+
+/** Only a hint next to the typed quantity: about 100 volumes fit one pallet. */
+export const suggestPallets = (volumes: number | null | undefined) => (Number(volumes) > 0 ? Math.ceil(Number(volumes) / VOLUMES_PER_PALLET) : null);
+
+export const palletFreight = (pallets: number, valorPallet: number) => new Decimal(pallets || 0).times(valorPallet || 0).toDecimalPlaces(2).toNumber();
+
+/** Reads what the office types: "1.234,56", "200" or "200.5". Empty is null; anything else invalid is NaN. */
+export function parseAmount(text: string): number | null {
+  const t = text.trim().replace(/^R\$\s*/, "");
+  if (!t) return null;
+  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
+export type PalletSheetLine = { pallets: number; frete: number; descarga: number };
+
+/** Totals of the billing sheet: delivery freights + client unloading + the fixed industry → depot freight. */
+export function palletSheetTotals(lines: PalletSheetLine[], carrada: number) {
+  const sum = (pick: (l: PalletSheetLine) => number) => lines.reduce((s, l) => s.plus(pick(l) || 0), new Decimal(0));
+  const frete = sum((l) => l.frete), descarga = sum((l) => l.descarga);
+  return { pallets: sum((l) => l.pallets).toNumber(), frete: frete.toNumber(), descarga: descarga.toNumber(), carrada: carrada || 0, total: frete.plus(descarga).plus(carrada || 0).toDecimalPlaces(2).toNumber() };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingLayout, billingLines, buildItalacExcelRows, isItalacSupplier, joinDistinct, lineReady, spreadsheetText } from "./supplier-billing";
+import { palletFreight, palletSheetTotals, parseAmount, suggestPallets, billingLayout, billingLines, buildItalacExcelRows, isItalacSupplier, joinDistinct, lineReady, spreadsheetText } from "./supplier-billing";
 
 type R = { id: string; g: string | null; st: string | null };
 const get = { id: (r: R) => r.id, grupo: (r: R) => r.g, stage: (r: R) => r.st };
@@ -57,5 +57,32 @@ describe("supplier billing", () => {
       { NF: "101", Cliente: "Super B", "Cidade / UF": "Parnaíba/PI", Entrega: "11/12/2026", Peso: 800, "Valor NF": 9200.1, "CT-e / NFS-e": "", Frete: "Cálculo pendente" },
     ]);
     expect(buildItalacExcelRows(sample, ["b"], getters).map((r) => r.NF)).toEqual(["101"]);
+  });
+});
+
+describe("pallet billing (JM Cajuína)", () => {
+  it("JM Cajuína uses the pallet screen", () => {
+    expect(billingLayout("10.329.901/0001-85")).toBe("pallet");
+  });
+  it("charges R$ 200 per pallet", () => {
+    expect(palletFreight(1, 200)).toBe(200);
+    expect(palletFreight(3, 200)).toBe(600);
+    expect(palletFreight(1.5, 200)).toBe(300);
+  });
+  it("suggests about one pallet per 100 volumes without deciding it", () => {
+    expect(suggestPallets(66)).toBe(1);
+    expect(suggestPallets(181)).toBe(2);
+    expect(suggestPallets(0)).toBeNull();
+  });
+  it("the sheet total adds delivery freights, client unloading and the R$ 800 industry → depot freight", () => {
+    const t = palletSheetTotals([{ pallets: 1, frete: 200, descarga: 50 }, { pallets: 2, frete: 400, descarga: 0 }], 800);
+    expect(t).toEqual({ pallets: 3, frete: 600, descarga: 50, carrada: 800, total: 1450 });
+  });
+  it("reads typed amounts in the Brazilian format", () => {
+    expect(parseAmount("1.234,56")).toBe(1234.56);
+    expect(parseAmount("200")).toBe(200);
+    expect(parseAmount("")).toBeNull();
+    expect(parseAmount("abc")).toBeNaN();
+    expect(parseAmount("-5")).toBeNaN();
   });
 });
