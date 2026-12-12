@@ -29,7 +29,7 @@ export function inboundDeleteError(notes: { status?: string | null; carga_id?: s
   if (notes.some(n => n.carga_id || (n.status != null && n.status !== "disponivel"))) return "Nota em carga de saída ou já entregue não pode ser excluída";
   return null;
 }
-/** Deleting a note that already arrived must be justified. */
-export function inboundDeleteNeedsReason(notes: { recebida: boolean | null }[]) {
-  return notes.some(n => n.recebida !== false);
+/** Deleting a note that already arrived, or that carries an occurrence, must be justified. */
+export function inboundDeleteNeedsReason(notes: { id?: string; recebida: boolean | null }[], hasOccurrence: (id: string) => boolean = () => false) {
+  return notes.some(n => n.recebida !== false || (n.id != null && hasOccurrence(n.id)));
 }

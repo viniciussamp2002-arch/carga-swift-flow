@@ -526,6 +526,13 @@
       "when": 1796847244699,
       "tag": "0074_excluir_notas_entrada_recebidas",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797082541541,
+      "tag": "0075_excluir_notas_entrada_com_ocorrencia",
+      "breakpoints": true
     }
   ]
 }

@@ -15,6 +15,11 @@ describe("exclusão de notas de entrada selecionadas", () => {
     expect(inboundDeleteNeedsReason([{ recebida: false }])).toBe(false);
     expect(inboundDeleteNeedsReason([{ recebida: false }, { recebida: true }])).toBe(true);
   });
+  it("exige motivo quando a nota tem ocorrência, mesmo sem ter sido recebida", () => {
+    const has = (id: string) => id === "b";
+    expect(inboundDeleteNeedsReason([{ id: "a", recebida: false }], has)).toBe(false);
+    expect(inboundDeleteNeedsReason([{ id: "a", recebida: false }, { id: "b", recebida: false }], has)).toBe(true);
+  });
 });
 describe("fiscal import rules", () => {
   it("requires 44 digits", () => { expect(validFiscalKey(key)).toBe(true); expect(validFiscalKey("1".repeat(43))).toBe(false); expect(validFiscalKey("a".repeat(44))).toBe(false); });
