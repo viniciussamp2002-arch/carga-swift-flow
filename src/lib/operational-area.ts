@@ -1,6 +1,6 @@
 /** Operational area of a fiscal note. Presentation only: every note stays in the single central table. */
 export type OperationalArea = "deposito" | "agendamentos" | "rancheiro";
-export type AreaNote = { origem?: string | null; cnpj_emissor?: string | null; romaneio_id?: string | null; agendamentos?: unknown };
+export type AreaNote = { origem?: string | null; cnpj_emissor?: string | null; romaneio_id?: string | null; agendamentos?: unknown; status?: string | null };
 const digits = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 
 /** Rancheiro notes are identified by the supplier registration (CNPJ), the romaneio link or the Rancheiro billing origin, never by trade name. */
@@ -16,8 +16,9 @@ export function noteArea(n: AreaNote, cnpjs: ReadonlySet<string>): OperationalAr
   if (isRancheiroNote(n, cnpjs)) return "rancheiro";
   return needsScheduling(n) ? "agendamentos" : "deposito";
 }
-/** Notes listed in Depósito: general depot by default, or depot + scheduling when "Mostrar todas" is active. Rancheiro stays in its own tab. */
-export function visibleInDeposito(n: AreaNote, cnpjs: ReadonlySet<string>, includeAgendamentos: boolean) {
+/** Delivered notes are searchable, but hidden from the normal depot list. Area selection remains unchanged. */
+export function visibleInDeposito(n: AreaNote, cnpjs: ReadonlySet<string>, includeAgendamentos: boolean, search = "") {
+  if (n.status === "entregue" && !search.trim()) return false;
   const area = noteArea(n, cnpjs);
   return area === "deposito" || (includeAgendamentos && area === "agendamentos");
 }

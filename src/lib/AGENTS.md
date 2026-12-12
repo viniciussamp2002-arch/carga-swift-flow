@@ -4,6 +4,7 @@
 - Return-weight discount (`fornecedores.desconta_devolucao_frete`) runs in `private.prepare_freight` per origin note; fiscal weight never changes and closed freight is not silently recalculated.
 - A note is in one plan (`planejamento_id`) or one load, never both; only `planejamento_enviar_separacao` creates the load; plan edits need no justification.
 - Depósito/Agendamentos/Rancheiro are views of the same notes (`noteArea`); all share `PlanejarButton`/`GerarCargaDialog`, never a per-tab assembly.
+- Depot query caches are scoped under `notas/deposito` by search activity: delivered notes are fetched only during nonblank text search and `visibleInDeposito` hides them again when cleared; area selection remains unchanged.
 - Default screen sequences live in `default-order.ts` and apply only while no column sort is chosen; "Em planejamento" is a display label derived from `planejamento_id`, never a stored status.
 - Supplier labels use `supplier-display` and `useSupplierNames` only for presentation; preserve fiscal names, IDs, grouping keys and saved snapshots to avoid changing operational identity.
 - `recalcular_fretes_calculados` redoes a supplier's already priced notes on explicit office action; conferred, billed or charged notes are never touched.

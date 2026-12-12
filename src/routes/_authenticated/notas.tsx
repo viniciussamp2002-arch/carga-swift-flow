@@ -151,6 +151,7 @@ function NotasPage() {
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [busca, setBusca] = useState(q ?? "");
+  const pesquisando = !!busca.trim();
   const [page, setPage] = useState(0);
   const [view, setView] = useState<View>(DEFAULT_VIEW);
   const [editing, setEditing] = useState<{ id: string; key: string } | null>(null);
@@ -187,17 +188,18 @@ function NotasPage() {
   const [openChave, setOpenChave] = useState(false);
   const printCols = usePrintColumns("notas", view.order.flatMap((k) => colMap[k] ? [{ key: k, label: colMap[k].label }] : []), cols.map((c) => c.key));
   const { data: fiscalNotes = [] } = useQuery({
-    queryKey: ["notas"],
+    queryKey: ["notas", "deposito", pesquisando],
     queryFn: async () => {
       const all: any[] = [];
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase
+        let query = supabase
           .from("notas_fiscais")
           .select("*, cargas:carga_id(numero, status, situacao, motoristas:motorista_id(nome)), agendamentos(status, data_agendada), entrada:carga_entrada_id(transportadora, numero_transporte), planejamento:planejamento_id(numero)")
           .eq("recebida", true)
-          .neq("status", "entregue")
           .order("created_at", { ascending: false })
           .range(from, from + 999);
+        if (!pesquisando) query = query.neq("status", "entregue");
+        const { data, error } = await query;
         if (error) throw error;
         all.push(...(data ?? []));
         if (!data || data.length < 1000) break;
@@ -209,7 +211,7 @@ function NotasPage() {
   const rancheiro = useRancheiroCnpjs();
   /** Depósito shows general suppliers by default; "Mostrar todas" also includes scheduling notes (same records, no copies). */
   const agendamentoCount = useMemo(() => fiscalNotes.filter((n) => noteArea(n, rancheiro) === "agendamentos").length, [fiscalNotes, rancheiro]);
-  const notas = useMemo(() => fiscalNotes.filter((n) => visibleInDeposito(n, rancheiro, mostrarTodas)).map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)), doc_transporte: docLabel(noteDocs.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro, noteDocs, mostrarTodas]);
+  const notas = useMemo(() => fiscalNotes.filter((n) => visibleInDeposito(n, rancheiro, mostrarTodas, busca)).map(n => ({ ...n, ocorrencia_estado: occurrenceState(occurrenceMap.get(n.id)), doc_transporte: docLabel(noteDocs.get(n.id)) })), [fiscalNotes, occurrenceMap, rancheiro, noteDocs, mostrarTodas, busca]);
   const foraDoDeposito = fiscalNotes.length - notas.length;
 
   const cellValue = (n: any, k: string) => String(colMap[k]?.get(n) ?? "").trim() || EMPTY_VALUE;

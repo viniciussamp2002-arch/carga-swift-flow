@@ -28,4 +28,17 @@ describe("áreas operacionais", () => {
     expect(visibleInDeposito(agendamento, ranch, true)).toBe(true);
     expect(visibleInDeposito(rancheiroNota, ranch, true)).toBe(false);
   });
+  it("notas entregues ficam ocultas na lista normal e disponíveis durante a pesquisa", () => {
+    const entregue = { cnpj_emissor: "11111111000111", agendamentos: [], status: "entregue" };
+    expect(visibleInDeposito(entregue, ranch, false)).toBe(false);
+    expect(visibleInDeposito(entregue, ranch, true, "   ")).toBe(false);
+    expect(visibleInDeposito(entregue, ranch, false, "544")).toBe(true);
+    expect(visibleInDeposito({ ...entregue, status: "disponivel" }, ranch, false)).toBe(true);
+  });
+  it("a pesquisa de entregues preserva a seleção de Agendamentos e a área do Rancheiro", () => {
+    const entregue = { cnpj_emissor: "11111111000111", agendamentos: [{}], status: "entregue" };
+    expect(visibleInDeposito(entregue, ranch, false, "544")).toBe(false);
+    expect(visibleInDeposito(entregue, ranch, true, "544")).toBe(true);
+    expect(visibleInDeposito({ ...entregue, cnpj_emissor: "02924249001786" }, ranch, true, "544")).toBe(false);
+  });
 });
