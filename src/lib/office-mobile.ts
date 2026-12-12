@@ -33,6 +33,14 @@ export function resolveReceiptNotes(reading: OfficeReading, candidates: OfficeCa
   return [...out];
 }
 
+/** A typed number selects the note by itself only when exactly one found note has exactly that number. */
+export function exactNumberPick<T extends { numero: string }>(term: string, rows: T[]): T | null {
+  if (!/^\d{1,9}$/.test(term.trim())) return null;
+  const n = term.trim().replace(/^0+/, "");
+  const hits = rows.filter((r) => r.numero.replace(/\D/g, "").replace(/^0+/, "") === n);
+  return hits.length === 1 ? (hits[0] ?? null) : null;
+}
+
 /** Why the office cannot give delivery to this note right now (mirrors the server checks); null when allowed. */
 export function deliveryBlock(n: OfficeCandidate): string | null {
   if (n.status === "entregue") return "Esta nota já está entregue — baixa duplicada bloqueada";

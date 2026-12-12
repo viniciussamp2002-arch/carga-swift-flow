@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { queueAdd, queueList, queueRemove, type QueuedProof } from "@/lib/proof-queue";
 import { lerDocumentoEscritorio } from "@/lib/office-documents.functions";
-import { deliveryBlock, FULL_SYSTEM_FLAG, receiptFormError, resolveDeliveryNote, resolveOriginNote, resolveReceiptNotes, RECEIPT_STATUS, type OfficeCandidate, type OfficeReading } from "@/lib/office-mobile";
+import { deliveryBlock, exactNumberPick, FULL_SYSTEM_FLAG, receiptFormError, resolveDeliveryNote, resolveOriginNote, resolveReceiptNotes, RECEIPT_STATUS, type OfficeCandidate, type OfficeReading } from "@/lib/office-mobile";
 import { parseMoneyBR } from "@/lib/finance-summary";
 import { fmtBRL, fmtDateTime } from "@/lib/format";
 import { AccessKeyInput } from "@/components/AccessKeyInput";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/portal-escritorio")({
 type Kind = "canhoto" | "devolucao" | "recibo";
 type Page = { id: string; blob: Blob; url: string; path?: string };
 type Note = Omit<OfficeCandidate, "cargas"> & Record<string, any>;
-type Flow = { kind: Kind; docId: string; pages: Page[]; step: "form" | "done"; reading: OfficeReading; candidates: Note[]; readError: string | null; preNotes?: Note[]; doneText?: string; offerReceipt?: Note | null };
+type Flow = { kind: Kind; docId: string; pages: Page[]; step: "form" | "done"; reading: OfficeReading; candidates: Note[]; readError: string | null; preNotes?: Note[]; enviando?: boolean; lendo?: boolean; doneText?: string; offerReceipt?: Note | null };
 
 const KIND_LABEL: Record<Kind, string> = { canhoto: "Canhoto de Entrega", devolucao: "Nota de Devolução ou Recusa", recibo: "Recibo de Descarga" };
 const NOTE_FIELDS = "id,numero,serie,chave_nfe,chaves_agrupadas,numeros_agrupados,cliente,cnpj_destinatario,fornecedor,cnpj_emissor,cidade,uf,status,recebida,carga_id,cargas:carga_id(numero,status,situacao,placa,motoristas:motorista_id(nome),veiculos:veiculo_id(placa))";
@@ -104,6 +104,22 @@ function OfficePortal() {
     if (!navigator.onLine) {
       toast.info("Sem conexão: a fotografia ficou guardada no celular. Conclua o envio quando a internet voltar.");
       pages.forEach((p) => URL.revokeObjectURL(p.url)); setFlow(null); await refreshLocal(); return;
+    }
+    if (kind === "canhoto") {
+      // The delivery form opens at once: typing the note never waits for the upload or the automatic reading.
+      setFlow({ ...base, enviando: true, lendo: true });
+      const patch = (p: Partial<Flow>) => setFlow((f) => (f && f.docId === docId && f.step === "form" ? { ...f, ...p } : f));
+      let uploaded: Page[];
+      try { uploaded = await uploadPages(pages); patch({ pages: uploaded, enviando: false }); }
+      catch (e: any) { toast.error(e.message ?? "Falha no envio"); patch({ enviando: false, lendo: false }); return; }
+      const path = uploaded[0]?.path;
+      if (!path) { patch({ lendo: false }); return; }
+      try {
+        const r = await read({ data: { path, finalidade: kind } });
+        const parsed = JSON.parse(r.json) as { leitura: OfficeReading; candidatos: Note[] };
+        patch({ reading: parsed.leitura, readError: r.erro, candidates: [...(preNotes ?? []), ...parsed.candidatos.filter((c) => !(preNotes ?? []).some((x) => x.id === c.id))], lendo: false });
+      } catch { patch({ readError: "Leitura automática indisponível — pesquise a nota manualmente", lendo: false }); }
+      return;
     }
     setFlow(base); setBusy("Enviando e lendo o documento…");
     try {
@@ -245,24 +261,26 @@ function NoteCard({ n, onClear }: { n: Note; onClear?: () => void }) {
   </div>;
 }
 
-function NoteSearch({ onPick, exclude = [] }: { onPick: (n: Note) => void; exclude?: string[] }) {
+function NoteSearch({ onPick, exclude = [], onTyping }: { onPick: (n: Note) => void; exclude?: string[]; onTyping?: () => void }) {
   const supplierName = useSupplierNames();
   const [q, setQ] = useState(""); const [rows, setRows] = useState<Note[] | null>(null); const [busy, setBusy] = useState(false);
   async function run(scanned?: string) {
     const term = (scanned ?? q).trim().replace(/[,()%*\\]/g, " ").trim(); if (term.length < 2) { toast.error("Digite ao menos 2 caracteres"); return; }
     setBusy(true);
     const digits = term.replace(/\D/g, "");
-    let query = supabase.from("notas_fiscais").select(NOTE_FIELDS).limit(25);
+    let query = supabase.from("notas_fiscais").select(NOTE_FIELDS).limit(50);
     query = digits.length === 44 ? query.eq("chave_nfe", digits) : /^\d+$/.test(term) ? query.ilike("numero", `%${term.replace(/^0+/, "")}%`) : query.ilike("fornecedor", `%${term}%`).neq("status", "entregue");
     const r = await query.order("numero");
     setBusy(false);
     if (r.error) { toast.error("Não foi possível pesquisar"); return; }
     const found = (r.data as unknown as Note[]).filter((n) => !exclude.includes(n.id));
-    if (scanned && found.length === 1 && found[0]) { onPick(found[0]); setRows(null); } else setRows(found);
+    // Typing the exact number goes straight to the note when it is the only one with that number (never when the list was cut).
+    const sole = scanned && found.length === 1 ? (found[0] ?? null) : (r.data.length < 50 ? exactNumberPick(term, found) : null);
+    if (sole) { onPick(sole); setRows(null); setQ(""); } else setRows(found);
   }
   return <div className="space-y-2">
     <Label htmlFor="office-note-search">Pesquisar nota (número, fornecedor ou chave de acesso)</Label>
-    <div className="flex gap-2"><div className="flex-1 min-w-0"><AccessKeyInput id="office-note-search" placeholder="Número, fornecedor ou chave" value={q} onChange={setQ} onRead={key => void run(key)} onEnter={() => void run()} /></div><Button className="h-12 w-12" size="icon" onClick={() => void run()} disabled={busy} aria-label="Pesquisar">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}</Button></div>
+    <div className="flex gap-2"><div className="flex-1 min-w-0"><AccessKeyInput id="office-note-search" placeholder="Número, fornecedor ou chave" value={q} onChange={(v) => { setQ(v); onTyping?.(); }} onRead={key => void run(key)} onEnter={() => void run()} /></div><Button className="h-12 w-12" size="icon" onClick={() => void run()} disabled={busy} aria-label="Pesquisar">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}</Button></div>
     {rows && <ul className="divide-y rounded-md border bg-card max-h-72 overflow-auto">
       {rows.map((n) => <li key={n.id}><button type="button" className="w-full text-left p-3 text-sm hover:bg-muted" onClick={() => { onPick(n); setRows(null); setQ(""); }}><div className="font-semibold">NF {n.numero}{n.status === "entregue" ? " · já entregue" : ""}</div><div className="text-xs text-muted-foreground">{supplierName(n.fornecedor, n.cnpj_emissor)} · {n.cliente} · {n.cidade}</div></button></li>)}
       {!rows.length && <li className="p-3 text-sm text-muted-foreground">Nenhuma nota encontrada.</li>}
@@ -272,7 +290,13 @@ function NoteSearch({ onPick, exclude = [] }: { onPick: (n: Note) => void; exclu
 
 function DeliveryForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string) => void; onDone: (text: string, offerReceipt?: Note | null) => void }) {
   const auto = resolveDeliveryNote(flow.reading, flow.candidates);
-  const [note, setNote] = useState<Note | null>(() => flow.candidates.find((c) => c.id === auto.nota_id) ?? null);
+  const autoNote = flow.candidates.find((c) => c.id === auto.nota_id) ?? null;
+  const [note, setNote] = useState<Note | null>(autoNote);
+  // The automatic reading fills the note only while the employee has not typed or chosen one.
+  const touched = useRef(false);
+  const autoId = autoNote?.id;
+  useEffect(() => { if (autoNote && !touched.current) setNote(autoNote); }, [autoId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (n: Note | null) => { touched.current = true; setNote(n); };
   const [data, setData] = useState(hoje()); const [obs, setObs] = useState(""); const [recibo, setRecibo] = useState(false); const [busy, setBusy] = useState(false);
   const block = note ? deliveryBlock(note) : null;
   const path = flow.pages[0]?.path;
@@ -286,14 +310,22 @@ function DeliveryForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string
   }
   return <div className="space-y-3">
     <Photo page={flow.pages[0]} onZoom={onZoom} label="canhoto fotografado" />
-    {!path && <p className="text-sm text-destructive">A fotografia ainda não foi enviada. Saia e conclua pelo início quando houver conexão.</p>}
-    {note ? <><p className="text-xs text-muted-foreground">{note.id === auto.nota_id ? "Nota identificada automaticamente — confira antes de confirmar." : "Nota escolhida por você."}</p><NoteCard n={note} onClear={() => setNote(null)} /></>
-      : <><div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm flex gap-2"><FileWarning className="h-4 w-4 shrink-0 mt-0.5" /><span>{flow.readError ?? auto.motivo ?? "Não foi possível identificar a nota com segurança."} Pesquise a nota abaixo.</span></div><NoteSearch onPick={setNote} /></>}
+    {!path && !flow.enviando && <p className="text-sm text-destructive">A fotografia ainda não foi enviada. Saia e conclua pelo início quando houver conexão.</p>}
+    {note ? <>
+      <p className="text-xs text-muted-foreground">{note.id === autoId ? "Nota identificada automaticamente — confira antes de confirmar." : "Nota escolhida por você."}</p>
+      <NoteCard n={note} onClear={() => pick(null)} />
+      {autoNote && note.id !== autoId && <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm space-y-2"><p className="flex gap-2"><FileWarning className="h-4 w-4 shrink-0 mt-0.5" />A leitura automática da foto encontrou a NF {autoNote.numero}, diferente da que você escolheu. Confira o canhoto.</p><Button variant="outline" className="h-11 w-full" onClick={() => pick(autoNote)}>Usar a NF {autoNote.numero}</Button></div>}
+    </> : <>
+      {flow.lendo ? <div className="rounded-md border bg-card p-3 text-sm flex gap-2" role="status"><Loader2 className="h-4 w-4 shrink-0 mt-0.5 animate-spin" /><span>Digite o número da nota para dar baixa agora. A leitura automática da foto continua procurando.</span></div>
+        : autoNote ? <div className="rounded-md border bg-card p-3 text-sm space-y-2"><p>A leitura automática encontrou a NF {autoNote.numero}.</p><Button variant="outline" className="h-11 w-full" onClick={() => pick(autoNote)}>Usar a NF {autoNote.numero}</Button></div>
+        : <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm flex gap-2"><FileWarning className="h-4 w-4 shrink-0 mt-0.5" /><span>{flow.readError ?? auto.motivo ?? "Não foi possível identificar a nota com segurança."} Pesquise a nota abaixo.</span></div>}
+      <NoteSearch onPick={pick} onTyping={() => { touched.current = true; }} />
+    </>}
     {block && <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{block}</p>}
     <div><Label htmlFor="office-delivery-date">Data efetiva da entrega *</Label><Input id="office-delivery-date" type="date" className="h-12 text-base" max={hoje()} value={data} onChange={(e) => setData(e.target.value)} /></div>
     <div><Label htmlFor="office-delivery-obs">Observação (opcional)</Label><Textarea id="office-delivery-obs" rows={2} className="text-base" value={obs} onChange={(e) => setObs(e.target.value)} /></div>
     <label className="flex items-center gap-3 rounded-md border bg-card p-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={recibo} onChange={(e) => setRecibo(e.target.checked)} />Esta entrega possui recibo de descarga</label>
-    <Button className="w-full h-14 text-lg" disabled={!note || !!block || !path || !data || data > hoje() || busy} onClick={confirmar}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}Confirmar baixa</Button>
+    <Button className="w-full h-14 text-lg" disabled={!note || !!block || !path || !data || data > hoje() || busy} onClick={confirmar}>{busy || flow.enviando ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}{flow.enviando ? "Enviando a foto…" : "Confirmar baixa"}</Button>
   </div>;
 }
 

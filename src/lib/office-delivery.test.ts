@@ -13,3 +13,17 @@ describe("baixa pelo escritório", () => {
     expect(officeDeliveryReady({ data: "2026-12-05", busy: false, carregandoCarga: true })).toBe(false);
   });
 });
+import { exactNumberPick } from "./office-mobile";
+
+describe("número digitado na baixa pelo celular", () => {
+  const rows = [{ numero: "000544" }, { numero: "1544" }, { numero: "700" }];
+  it("escolhe sozinho só a nota com exatamente aquele número", () => {
+    expect(exactNumberPick("544", rows)?.numero).toBe("000544");
+    expect(exactNumberPick("0700", rows)?.numero).toBe("700");
+  });
+  it("não escolhe quando há duas notas com o mesmo número ou nenhuma", () => {
+    expect(exactNumberPick("544", [...rows, { numero: "544" }])).toBeNull();
+    expect(exactNumberPick("54", rows)).toBeNull();
+    expect(exactNumberPick("piracanjuba", rows)).toBeNull();
+  });
+});
