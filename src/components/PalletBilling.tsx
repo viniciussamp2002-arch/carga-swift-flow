@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FilterTh } from "@/components/ColumnFilter";
-import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
+import { AmountInput, ServiceCells, type Services } from "@/components/NoteServices";
+import { unloadingOf } from "@/lib/note-services";
 import { NotaLink } from "@/components/Consulta";
 import { EditableFreight } from "@/components/ManualFreight";
 import { useClientAliases } from "@/hooks/useClientAliases";
@@ -27,29 +28,13 @@ const day = (v: string | null | undefined) => (v ? fmtDate(v.slice(0, 10) + "T12
 const nota = (r: Row) => r.raw.notas_fiscais ?? {};
 const plain = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
 
-/** A typed amount saved when the field loses focus; shows the stored value again when saving fails. */
-function AmountInput({ label, value, placeholder, save, className = "w-20" }: { label: string; value: number | null; placeholder?: string; save: (v: number | null) => Promise<boolean>; className?: string }) {
-  const stored = plain(value);
-  const [v, setV] = useState(stored);
-  const [seen, setSeen] = useState(stored);
-  if (seen !== stored) { setSeen(stored); setV(stored); }
-  async function commit() {
-    const n = parseAmount(v);
-    if (Number.isNaN(n)) { toast.error("Informe um valor válido"); setV(stored); return; }
-    if ((n ?? null) === (value ?? null)) { setV(stored); return; }
-    if (!(await save(n))) setV(stored);
-  }
-  return <Input aria-label={label} inputMode="decimal" placeholder={placeholder} className={`h-7 text-right ${className}`} value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />;
-}
-
 /** Pending billing of a pallet-billed supplier (JM Cajuína): pallets typed per note, a printed sheet instead of an invoice. */
-export function PalletPending({ rows, stageOf, pallets, supplier, sel, setSel, busy, onSend }: {
-  rows: Row[]; stageOf: (r: Row) => string | null; pallets: Map<string, PalletInfo>; supplier: PalletSupplier;
+export function PalletPending({ rows, stageOf, pallets, services, supplier, sel, setSel, busy, onSend }: {
+  rows: Row[]; stageOf: (r: Row) => string | null; pallets: Map<string, PalletInfo>; services: Services; supplier: PalletSupplier;
   sel: string[]; setSel: (ids: string[]) => void; busy: boolean; onSend: (extras: { carrada: number; descarga: number }) => void;
 }) {
   const qc = useQueryClient();
   const alias = useClientAliases();
-  const canhotos = useCanhotosAprovados();
   const [q, setQ] = useState("");
   const [cf, setCf] = useState<ColFilters>({});
   const [sort, setSort] = useState<ColSort>(null);
@@ -133,7 +118,7 @@ export function PalletPending({ rows, stageOf, pallets, supplier, sel, setSel, b
       <thead><tr>
         <th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>
         {th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}{th("carga", "Carga")}
-        <th className="text-right">Volumes</th><th className="text-right">Pallets</th><th className="text-right">Valor do pallet</th><th className="text-right">Frete</th><th className="text-right">Descarga no cliente</th><th>Canhoto</th>
+        <th className="text-right">Volumes</th><th className="text-right">Pallets</th><th className="text-right">Valor do pallet</th><th className="text-right">Frete</th><th className="text-right">Descarga no cliente</th><th className="text-right">Diária</th>
       </tr></thead>
       <tbody>{list.map((r) => { const n = nota(r); const i = info(r); const hint = suggestPallets(n.volumes); return <tr key={r.id}>
         <td><Checkbox aria-label={`Selecionar NF ${n.numero}`} checked={sel.includes(r.id)} onCheckedChange={(v) => setSel(v === true ? [...sel, r.id] : sel.filter((x) => x !== r.id))} /></td>
@@ -142,8 +127,8 @@ export function PalletPending({ rows, stageOf, pallets, supplier, sel, setSel, b
         <td className="text-right"><AmountInput label={`Pallets NF ${n.numero}`} value={i.pallets} placeholder={hint ? `≈ ${hint}` : ""} save={(v) => save(r, { pallets: v })} className="w-16" /></td>
         <td className="text-right"><AmountInput label={`Valor do pallet NF ${n.numero}`} value={priceOf(r)} save={(v) => save(r, { valor_pallet: v ?? supplier.valor_pallet })} className="w-24" /></td>
         <td className="text-right">{!r.calculado ? <span className="text-warning-foreground font-semibold">Informe os pallets</span> : r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <b>{fmtBRL(r.valor_frete)}</b>}</td>
-        <td className="text-right"><AmountInput label={`Descarga no cliente NF ${n.numero}`} value={i.descarga || null} save={(v) => save(r, { descarga: v ?? 0 })} className="w-24" /></td>
-        <td><CanhotoButtons canhoto={canhotos.get(n.id)} numero={n.numero} /></td>
+        <td className="text-right"><AmountInput label={`Descarga no cliente NF ${n.numero}`} value={i.descarga || null} placeholder={plain(unloadingOf([n.id], new Map(), services.recibos).valor)} save={(v) => save(r, { descarga: v ?? 0 })} className="w-24" /></td>
+        <ServiceCells only="diaria" notas={[{ id: n.id, numero: String(n.numero ?? "") }]} services={services} />
       </tr>; })}
         {!list.length && <tr><td colSpan={12} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
     </table></div>

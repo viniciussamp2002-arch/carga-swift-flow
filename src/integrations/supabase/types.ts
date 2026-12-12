@@ -1989,6 +1989,39 @@ export type Database = {
         }
         Relationships: []
       }
+      nota_servicos: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          descarga: number | null
+          diaria: number | null
+          nota_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          descarga?: number | null
+          diaria?: number | null
+          nota_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          descarga?: number | null
+          diaria?: number | null
+          nota_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nota_servicos_nota_id_fkey"
+            columns: ["nota_id"]
+            isOneToOne: true
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notas_dff: {
         Row: {
           atualizado_em: string
@@ -3126,6 +3159,10 @@ export type Database = {
       definir_previsao_entrega: {
         Args: { _data: string; _ids: string[]; _obs: string }
         Returns: number
+      }
+      definir_servico_nota: {
+        Args: { _campo: string; _nota: string; _valor: number }
+        Returns: undefined
       }
       desagrupar_notas_entrada: {
         Args: { _carga: string; _notas: string[] }

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { FilterTh } from "@/components/ColumnFilter";
-import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
+import { ServiceCells, type Services } from "@/components/NoteServices";
 import { NotaLinks } from "@/components/Consulta";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
@@ -38,13 +38,12 @@ function LineInput({ label, value, save, className = "w-28" }: { label: string; 
 }
 
 /** Pending billing of Piracanjuba: one line per import group, sendable only when the whole group is delivered, ready to paste into their spreadsheet. */
-export function PiracanjubaPending({ rows, stageOf, docs, dff, sel, setSel, busy, onSend, onMemory, onParams }: {
-  rows: Row[]; stageOf: (r: Row) => string | null; docs: Map<string, any>; dff: Map<string, Ref>;
-  sel: string[]; setSel: (ids: string[]) => void; busy: boolean; onSend: () => void; onMemory: (m: any) => void; onParams: (n: any) => void;
+export function PiracanjubaPending({ rows, stageOf, docs, dff, services, sel, setSel, busy, onSend, onMemory }: {
+  rows: Row[]; stageOf: (r: Row) => string | null; docs: Map<string, any>; dff: Map<string, Ref>; services: Services;
+  sel: string[]; setSel: (ids: string[]) => void; busy: boolean; onSend: () => void; onMemory: (m: any) => void;
 }) {
   const qc = useQueryClient();
   const alias = useClientAliases();
-  const canhotos = useCanhotosAprovados();
   const [q, setQ] = useState("");
   const [cf, setCf] = useState<ColFilters>({});
   const [sort, setSort] = useState<ColSort>(null);
@@ -123,7 +122,7 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, sel, setSel, busy
       <thead><tr>
         <th><Checkbox aria-label="Selecionar todas as linhas prontas" checked={ready.length > 0 && ready.every(isSel)} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...ready.flatMap(ids)])] : sel.filter((id) => !list.flatMap(ids).includes(id)))} /></th>
         {th("carga", "Carga")}{th("nf", "Notas")}<th className="text-right">Frete</th>{th("dff", "DFF")}{th("cte", "CT-e / NFS-e")}{th("chave", "Chave do CT-e")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}
-        <th className="text-right">Peso</th><th>Canhoto</th>{th("situacao", "Situação")}<th />
+        <th className="text-right">Peso</th><th className="text-right">Descarga</th><th className="text-right">Diária</th>{th("situacao", "Situação")}
       </tr></thead>
       <tbody>{list.map((l) => { const first = nota(l.notas[0]!); const ok = lineReady(l); const calc = l.pendentes.every((r) => r.calculado); const one = l.notas.length === 1 ? l.notas[0]! : null; return <tr key={l.key} className={ok ? "" : "text-muted-foreground"}>
         <td><Checkbox aria-label={`Selecionar NF ${nfsOf(l)}`} disabled={!ok} checked={ok && isSel(l)} onCheckedChange={(v) => toggle(l, v === true)} /></td>
@@ -135,11 +134,10 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, sel, setSel, busy
         <td><LineInput className="w-44 font-mono text-[11px]" label={`Chave do CT-e NF ${nfsOf(l)}`} value={shared(l, (id) => dff.get(id)?.chave_cte ?? "")} save={(v) => saveChave(l, v)} /></td>
         <td title={first.cliente}>{get["cliente"]!(l)}</td><td>{get["cidade"]!(l)}</td><td>{day(entregaOf(l))}</td>
         <td className="text-right">{fmtNum(numeric.peso(l), 2)}</td>
-        <td><div className="flex flex-wrap gap-1">{l.pendentes.map((r) => <CanhotoButtons key={r.id} canhoto={canhotos.get(nota(r).id)} numero={nota(r).numero} />)}</div></td>
+        <ServiceCells notas={l.notas.map((r) => ({ id: nota(r).id as string, numero: String(nota(r).numero ?? "") }))} services={services} />
         <td>{ok ? <span className="text-success font-medium">Pronta para enviar</span> : <span className="text-destructive font-medium" title="Todas as notas do agrupamento precisam estar entregues">Falta entregar NF {l.faltam.map((r) => nota(r).numero).join(", ")}</span>}</td>
-        <td><div className="flex flex-wrap gap-1">{l.notas.map((r) => <Button key={r.id} size="sm" variant="outline" className="h-7 text-xs" title={`Parâmetros do frete da NF ${nota(r).numero}`} onClick={() => onParams(nota(r))}>{l.notas.length > 1 ? `Parâm. ${nota(r).numero}` : "Parâmetros"}</Button>)}</div></td>
       </tr>; })}
-        {!list.length && <tr><td colSpan={13} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
+        {!list.length && <tr><td colSpan={14} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
     </table></div>
   </>;
 }

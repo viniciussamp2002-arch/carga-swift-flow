@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ArrowLeft, FileDown } from "lucide-react";
+import { ArrowLeft, FileDown, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -14,13 +14,14 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FreightParameters } from "@/components/FreightParameters";
+import { FilterTh } from "@/components/ColumnFilter";
+import { ServiceCells, type Services } from "@/components/NoteServices";
+import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
 import { FinanceDashboard } from "@/components/FinanceDashboard";
 import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
 import { PalletPending } from "@/components/PalletBilling";
 import { billingLayout, buildItalacExcelRows, isItalacSupplier } from "@/lib/supplier-billing";
 import { EditableFreight } from "@/components/ManualFreight";
-import { CanhotoButtons, useCanhotosAprovados } from "@/components/Canhoto";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
 import { useAuth } from "@/hooks/useAuth";
 import { useClientAliases } from "@/hooks/useClientAliases";
@@ -46,16 +47,19 @@ function useFinanceData(enabled: boolean) {
         const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,volumes,carga_entrada_id,grupo_importacao,carga_entrada:carga_entrada_id(numero_transporte),carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome,cnpj,valor_pallet,valor_carrada), calculos_frete(total,memoria)").range(from, from + 999);
         if (r.error) throw r.error; fin.push(...r.data); if (r.data.length < 1000) break;
       }
-      const [c, i, p, docs, dff, pal] = await Promise.all([
+      const [c, i, p, docs, dff, pal, srv, rec] = await Promise.all([
         supabase.from("cobrancas").select("*").order("numero", { ascending: false }),
         supabase.from("cobranca_itens").select("*"),
         supabase.from("cobranca_pagamentos").select("*").order("created_at"),
         supabase.from("documentos_cobranca_nota").select("nota_id,tipo,numero"),
         supabase.from("notas_dff").select("nota_id,dff,chave_cte"),
         supabase.from("frete_pallets").select("nota_id,pallets,valor_pallet,descarga"),
+        supabase.from("nota_servicos").select("nota_id,descarga,diaria"),
+        supabase.from("recibos_descarga_cliente").select("id,numero,valor,recibo_descarga_cliente_notas(nota_id)").eq("cancelado", false),
       ]);
-      for (const x of [c, i, p, docs, dff, pal]) if (x.error) throw x.error;
-      return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []) as any[], pagamentos: (p.data ?? []) as any[], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])), pallets: new Map((pal.data ?? []).map((x) => [x.nota_id, { pallets: x.pallets == null ? null : Number(x.pallets), valor_pallet: x.valor_pallet == null ? null : Number(x.valor_pallet), descarga: Number(x.descarga) }])) };
+      for (const x of [c, i, p, docs, dff, pal, srv, rec]) if (x.error) throw x.error;
+      return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []) as any[], pagamentos: (p.data ?? []) as any[], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])), pallets: new Map((pal.data ?? []).map((x) => [x.nota_id, { pallets: x.pallets == null ? null : Number(x.pallets), valor_pallet: x.valor_pallet == null ? null : Number(x.valor_pallet), descarga: Number(x.descarga) }])),
+        services: { manual: new Map((srv.data ?? []).map((x) => [x.nota_id, { descarga: x.descarga == null ? null : Number(x.descarga), diaria: x.diaria == null ? null : Number(x.diaria) }])), recibos: ((rec.data ?? []) as any[]).map((x) => ({ id: x.id as string, numero: Number(x.numero), valor: Number(x.valor), notas: (x.recibo_descarga_cliente_notas ?? []).map((n: any) => n.nota_id as string) })) } satisfies Services };
     },
   });
 }
@@ -118,7 +122,6 @@ function DocCell({ nota, doc }: { nota: any; doc: any }) {
 function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKeyValue: string; nome: string; rows: (FinRow & { raw: any })[]; data: Data; back: () => void }) {
   const qc = useQueryClient();
   const alias = useClientAliases();
-  const canhotos = useCanhotosAprovados();
   const [tab, setTab] = useState<"pendente" | "enviada" | "paga">("pendente");
   const [sel, setSel] = useState<string[]>([]);
   const [f, setF] = useState({ de: "", ate: "", busca: "" });
@@ -129,7 +132,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const [pay, setPay] = useState<any>(null);
   const [undo, setUndo] = useState<any>(null);
   const [reverse, setReverse] = useState<any>(null);
-  const [params, setParams] = useState<any>(null);
+  const [cf, setCf] = useState<ColFilters>({});
+  const [sort, setSort] = useState<ColSort>(null);
   const [memory, setMemory] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [pf, setPf] = useState({ de: "", ate: "", nf: "", doc: "", id: "" });
@@ -149,11 +153,20 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const cobs = (data.cobrancas as Cobranca[]).filter((c) => supplierKey(c) === supplierKeyValue);
   const notesOf = (cid: string) => (data.items as Item[]).filter((i) => i.cobranca_id === cid && i.ativo).map((i) => { const fr = data.fin.find((x) => x.id === i.financeiro_id); return { id: i.nota_id, numero: fr?.notas_fiscais?.numero ?? "?" }; });
   const docsOf = (cid: string) => (data.items as Item[]).filter((i) => i.cobranca_id === cid && i.ativo).map((i) => data.docs.get(i.nota_id)?.numero).filter(Boolean) as string[];
+  const get: Getters<FinRow & { raw: any }> = {
+    nf: (r) => String(r.raw.notas_fiscais?.numero ?? ""),
+    cliente: (r) => alias(r.raw.notas_fiscais?.cliente, r.raw.notas_fiscais?.cnpj_destinatario) ?? "",
+    cidade: (r) => `${r.raw.notas_fiscais?.cidade ?? ""}/${r.raw.notas_fiscais?.uf ?? ""}`,
+    entrega: (r) => d(r.data_entrega),
+    doc: (r) => data.docs.get(r.raw.notas_fiscais?.id)?.numero ?? "",
+  };
+  const list = sortRows(applyColumnFilters(pend, cf, get), sort, get, { entrega: (r) => Date.parse(r.data_entrega || "1970-01-01") });
+  const th = (key: string, label: string) => <FilterTh label={label} colKey={key} options={() => cascadeOptions(pend, cf, get, key)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
   const selRows = pend.filter((r) => sel.includes(r.id));
   const selTotal = selRows.reduce((s, r) => s + r.valor_frete, 0);
   const selPending = selRows.some((r) => !r.calculado);
   function exportItalacExcel() {
-    const exportRows = buildItalacExcelRows(pend, sel, {
+    const exportRows = buildItalacExcelRows(list, sel, {
       id: (r) => r.id,
       nf: (r) => String(r.raw.notas_fiscais?.numero ?? ""),
       cliente: (r) => alias(r.raw.notas_fiscais?.cliente, r.raw.notas_fiscais?.cnpj_destinatario) ?? "",
@@ -195,29 +208,29 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <TabBtn k="enviada" label="2. Enviadas para cobrança" n={cobs.filter((c) => c.situacao === "enviada").length} />
       <TabBtn k="paga" label="3. Pagas" n={cobs.filter((c) => c.situacao === "paga").length} />
     </div>
-    {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} onParams={setParams} />}
-    {tab === "pendente" && layout === "pallet" && <PalletPending rows={mine} stageOf={stageOf} pallets={data.pallets} supplier={{ id: mine.find((r) => r.fornecedor_id)?.fornecedor_id ?? null, nome, valor_pallet: num(forn?.valor_pallet), valor_carrada: num(forn?.valor_carrada) }} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendExtras(x); setSend(true); }} />}
+    {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} services={data.services} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
+    {tab === "pendente" && layout === "pallet" && <PalletPending rows={mine} stageOf={stageOf} pallets={data.pallets} services={data.services} supplier={{ id: mine.find((r) => r.fornecedor_id)?.fornecedor_id ?? null, nome, valor_pallet: num(forn?.valor_pallet), valor_carrada: num(forn?.valor_carrada) }} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendExtras(x); setSend(true); }} />}
     {tab === "pendente" && layout === "padrao" && <>
       <div className="flex flex-wrap gap-2 items-end mb-2">
         <div><Label className="text-[11px]">Entrega de</Label><Input aria-label="Entrega de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
         <div><Label className="text-[11px]">Entrega até</Label><Input aria-label="Entrega até" type="date" className="h-9" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} /></div>
         <Input aria-label="Buscar NF, cliente, cidade ou romaneio" className="h-9 w-72" placeholder="Buscar NF, cliente, cidade ou romaneio" value={f.busca} onChange={(e) => setF({ ...f, busca: e.target.value })} />
+        {(hasActiveFilters(cf) || sort) && <Button size="sm" variant="ghost" onClick={() => { setCf({}); setSort(null); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}
         <div className="ml-auto text-sm">{sel.length} selecionada(s) · <b>{fmtBRL(selTotal)}</b>{selPending && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
-        {isItalac && <Button variant="outline" disabled={!pend.length} onClick={exportItalacExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
+        {isItalac && <Button variant="outline" disabled={!list.length} onClick={exportItalacExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
         <Button disabled={!sel.length || selPending || busy} onClick={() => setSend(true)}>Marcar como enviada</Button>
       </div>
       <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
-        <thead><tr><th><Checkbox aria-label="Selecionar todas" checked={pend.length > 0 && pend.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? pend.map((r) => r.id) : [])} /></th><th>NF</th><th>Cliente</th><th>Cidade / UF</th><th>Entrega</th><th className="text-right">Peso</th><th className="text-right">Valor NF</th><th>Canhoto</th><th>CT-e / NFS-e</th><th className="text-right">Frete</th><th /></tr></thead>
-        <tbody>{pend.map((r) => { const n = r.raw.notas_fiscais; return <tr key={r.id}>
+        <thead><tr><th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}<th className="text-right">Peso</th><th className="text-right">Valor NF</th>{th("doc", "CT-e / NFS-e")}<th className="text-right">Frete</th><th className="text-right">Descarga</th><th className="text-right">Diária</th></tr></thead>
+        <tbody>{list.map((r) => { const n = r.raw.notas_fiscais; return <tr key={r.id}>
           <td><Checkbox aria-label={`Selecionar NF ${n?.numero}`} checked={sel.includes(r.id)} onCheckedChange={(v) => setSel((s) => v === true ? [...s, r.id] : s.filter((x) => x !== r.id))} /></td>
           <td className="font-mono"><NotaLink id={n?.id} numero={n?.numero} />{n?.romaneio?.numero && <div className="font-sans text-[10px] text-muted-foreground">Romaneio {n.romaneio.numero}</div>}</td><td title={n?.cliente}>{alias(n?.cliente, n?.cnpj_destinatario)}</td><td>{n?.cidade}/{n?.uf}</td><td>{d(r.data_entrega)}</td>
           <td className="text-right">{fmtNum(n?.peso, 2)}{Number(r.raw.calculos_frete?.memoria?.peso_devolvido) > 0 && <div className="text-[10px] text-muted-foreground" title="Peso original − peso devolvido">líq. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_liquido), 2)} (dev. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_devolvido), 2)})</div>}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
-          <td><CanhotoButtons canhoto={canhotos.get(n?.id)} numero={n?.numero} /></td>
           <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>
           <td className="text-right">{r.calculado ? r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>
-          <td><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setParams(n)}>Parâmetros</Button></td>
+          <ServiceCells notas={[{ id: n?.id, numero: String(n?.numero ?? "") }]} services={data.services} />
         </tr>; })}
-          {!pend.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
+          {!list.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
       </table></div>
     </>}
     {tab === "enviada" && <div className="space-y-2">{cobs.filter((c) => c.situacao === "enviada").map((c) => { const s = cobrancaSaldo(c, data.pagamentos as Pagamento[]); const pays = (data.pagamentos as any[]).filter((p) => p.cobranca_id === c.id); return <div key={c.id} className="bg-card border rounded-md p-3 text-sm">
@@ -278,7 +291,6 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       {memory && <div className="text-sm space-y-1"><p>{memory.tabela} · versão {memory.versao}</p><p>{memory.origem} → {memory.destino} · {memory.distancia ?? "—"} km · {fmtNum(memory.peso, 2)} kg · NF {fmtBRL(memory.valor_nf)}</p>
         <p>Frete base: {fmtBRL(memory.base ?? 0)}</p>{memory.passos?.map((p: any, i: number) => <p key={i}>{p.nome || p.tipo}: base {fmtBRL(p.base)} → {fmtBRL(p.valor)}</p>)}<p className="font-bold">Total: {memory.total == null ? "Pendente" : fmtBRL(memory.total)}</p></div>}
     </DialogContent></Dialog>
-    {params && <FreightParameters note={params} close={() => { setParams(null); refresh(); }} />}
   </div>;
 }
 

@@ -554,6 +554,13 @@
       "when": 1797097642551,
       "tag": "0078_corrige_enviar_cobranca",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797099887585,
+      "tag": "0079_servicos_por_nota",
+      "breakpoints": true
     }
   ]
 }
