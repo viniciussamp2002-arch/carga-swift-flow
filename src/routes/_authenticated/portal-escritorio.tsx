@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Camera, CheckCircle2, CloudOff, FileWarning, Loader2, Monitor, Plus, Receipt, RotateCcw, Search, Trash2, Undo2, WifiOff, X, ZoomIn } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, CloudOff, FileWarning, Loader2, Monitor, Plus, Receipt, Search, Trash2, Undo2, WifiOff, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useSupplierNames } from "@/hooks/useSupplierNames";
@@ -19,6 +19,7 @@ import { deliveryBlock, exactNumberPick, FULL_SYSTEM_FLAG, receiptFormError, res
 import { parseMoneyBR } from "@/lib/finance-summary";
 import { fmtBRL, fmtDateTime } from "@/lib/format";
 import { AccessKeyInput } from "@/components/AccessKeyInput";
+import { PhotoAdjust } from "@/components/PhotoAdjust";
 import { MeuDanfeButton } from "@/components/MeuDanfe";
 import { importarXmlDeposito } from "@/lib/nfe-import";
 
@@ -139,9 +140,12 @@ function OfficePortal() {
     finally { setBusy(""); }
   }
 
-  async function usePhoto() {
+  /** `blob` is the photo as adjusted on screen (rotated and cut to the marked area), or the original file when untouched. */
+  async function usePhoto(blob: Blob) {
     if (!capture?.file || !capture.url || !user) return;
-    const page: Page = { id: crypto.randomUUID(), blob: capture.file, url: capture.url };
+    let url = capture.url;
+    if (blob !== capture.file) { URL.revokeObjectURL(url); url = URL.createObjectURL(blob); }
+    const page: Page = { id: crypto.randomUUID(), blob, url };
     try { await queueAdd({ id: page.id, userId: user.id, blob: page.blob, capturedAt: new Date().toISOString(), tries: 0, kind: capture.kind, group: capture.docId }); }
     catch { toast.error("Sem espaço no celular para guardar a fotografia"); return; }
     const { kind, docId, preNotes } = capture;
@@ -185,13 +189,9 @@ function OfficePortal() {
       {capture?.url ? (
         <section className="space-y-3">
           <h1 className="text-lg font-bold text-primary">{KIND_LABEL[capture.kind]}</h1>
-          <p className="text-sm text-muted-foreground">Confira se a fotografia está nítida e completa.</p>
-          <button type="button" className="relative block w-full" onClick={() => setZoom(capture.url ?? null)} aria-label="Ampliar fotografia"><img src={capture.url} alt="Documento fotografado" className="w-full max-h-[55vh] object-contain rounded-md border bg-muted" /><span className="absolute bottom-2 right-2 rounded-md bg-background/90 px-2 py-1 text-xs flex items-center gap-1"><ZoomIn className="h-3 w-3" />Ampliar</span></button>
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="outline" className="h-14 text-base" onClick={() => { URL.revokeObjectURL(capture.url ?? ""); setCapture({ kind: capture.kind, docId: capture.docId, ...(capture.preNotes ? { preNotes: capture.preNotes } : {}) }); setTimeout(() => fileRef.current?.click(), 0); }}><RotateCcw className="h-5 w-5" />Refazer</Button>
-            <Button className="h-14 text-base" onClick={usePhoto}><CheckCircle2 className="h-5 w-5" />Usar esta foto</Button>
-          </div>
-          <Button variant="ghost" className="w-full h-12" onClick={() => { URL.revokeObjectURL(capture.url ?? ""); setCapture(null); }}>Cancelar</Button>
+          <PhotoAdjust key={capture.url} file={capture.file ?? new File([], "foto.jpg")} onUse={(blob) => void usePhoto(blob)}
+            onRetake={() => { URL.revokeObjectURL(capture.url ?? ""); setCapture({ kind: capture.kind, docId: capture.docId, ...(capture.preNotes ? { preNotes: capture.preNotes } : {}) }); setTimeout(() => fileRef.current?.click(), 0); }}
+            onCancel={() => { URL.revokeObjectURL(capture.url ?? ""); setCapture(null); }} />
         </section>
       ) : flow ? (
         <section className="space-y-3">
