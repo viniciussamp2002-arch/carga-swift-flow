@@ -45,6 +45,8 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-brand-accent: var(--brand-accent);
+  --color-camera-backdrop: var(--camera-backdrop);
+  --color-camera-foreground: var(--camera-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -58,6 +60,8 @@
 }
 
 :root {
+  --camera-backdrop: oklch(0 0 0);
+  --camera-foreground: oklch(1 0 0);
   --occurrence-row: #FFF1F2;
   --client-row-cinza: oklch(0.93 0.004 260);
   --client-row-laranja: oklch(0.94 0.05 70);
@@ -165,6 +169,7 @@
 }
 
 /* Dense ERP table utility */
+.camera-receipt-guide { box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--camera-backdrop) 65%, transparent); }
 .table-erp { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table-erp thead th {
   text-align: left;

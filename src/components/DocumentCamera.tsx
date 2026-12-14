@@ -73,29 +73,29 @@ export function DocumentCamera({ onCapture, onCancel, onNative }: { onCapture: (
     }
   }
 
-  return <div className="fixed inset-0 z-[70] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label="Câmera do canhoto">
+  return <div className="fixed inset-0 z-[70] flex flex-col bg-camera-backdrop text-camera-foreground" role="dialog" aria-modal="true" aria-label="Câmera do canhoto">
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <video ref={videoRef} autoPlay muted playsInline aria-label="Visualização da câmera" className="absolute inset-0 h-full w-full object-cover" />
       <Button type="button" variant="ghost" size="icon" aria-label="Cancelar câmera" onClick={onCancel}
-        className="absolute right-3 top-3 z-20 h-12 w-12 rounded-full bg-black/60 text-white hover:bg-black/80 hover:text-white"><X className="h-7 w-7" /></Button>
+        className="absolute right-3 top-3 z-20 h-12 w-12 rounded-full bg-camera-backdrop/60 text-camera-foreground hover:bg-camera-backdrop/80 hover:text-camera-foreground"><X className="h-7 w-7" /></Button>
 
       {status !== "error" && <>
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-black/80 to-transparent px-14 pb-10 pt-5 text-center">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-14 pb-10 pt-5 text-center">
           <p className="text-base font-semibold">Posicione o canhoto dentro do molde</p>
-          <p className="mt-1 text-xs text-white/80">Depois da foto, você ainda poderá ajustar o recorte.</p>
+          <p className="mt-1 text-xs text-camera-foreground/80">Depois da foto, você ainda poderá ajustar o recorte.</p>
         </div>
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-8 pb-14 pt-24">
-          <div data-testid="molde-canhoto" className="relative aspect-[4/3] w-full max-w-md border border-white/70">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3">
+          <div data-testid="molde-canhoto" className="camera-receipt-guide relative aspect-[8/1] w-full max-w-[60rem] border border-camera-foreground/70">
             <span className="absolute -left-0.5 -top-0.5 h-9 w-9 border-l-4 border-t-4 border-brand-accent" />
             <span className="absolute -right-0.5 -top-0.5 h-9 w-9 border-r-4 border-t-4 border-brand-accent" />
             <span className="absolute -bottom-0.5 -left-0.5 h-9 w-9 border-b-4 border-l-4 border-brand-accent" />
             <span className="absolute -bottom-0.5 -right-0.5 h-9 w-9 border-b-4 border-r-4 border-brand-accent" />
-            <span className="absolute inset-x-0 bottom-3 text-center text-xs font-semibold tracking-[0.25em] text-white/70">CANHOTO</span>
+            <span className="absolute inset-x-0 -bottom-8 text-center text-xs font-semibold tracking-[0.25em] text-camera-foreground/80">CANHOTO</span>
           </div>
         </div>
       </>}
 
-      {status === "starting" && <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/35 text-sm" role="status"><Loader2 className="h-5 w-5 animate-spin" />Abrindo a câmera…</div>}
+      {status === "starting" && <div className="absolute inset-0 flex items-center justify-center gap-2 bg-camera-backdrop/35 text-sm" role="status"><Loader2 className="h-5 w-5 animate-spin" />Abrindo a câmera…</div>}
       {status === "error" && <div className="absolute inset-0 flex items-center justify-center p-8">
         <div className="w-full max-w-sm space-y-4 rounded-lg bg-background p-5 text-center text-foreground" role="alert">
           <p className="text-sm">{error}</p>
@@ -105,7 +105,7 @@ export function DocumentCamera({ onCapture, onCancel, onNative }: { onCapture: (
       </div>}
     </div>
 
-    {status === "ready" && <div className="shrink-0 bg-black p-5 pb-8">
+    {status === "ready" && <div className="shrink-0 bg-camera-backdrop p-5 pb-8">
       <Button type="button" className="h-16 w-full text-lg" disabled={busy} onClick={() => void capture()}>
         {busy ? <Loader2 className="h-7 w-7 animate-spin" /> : <Camera className="h-7 w-7" />}Tirar foto do canhoto
       </Button>
