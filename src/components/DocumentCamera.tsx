@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, FileImage, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cameraCrop } from "@/lib/camera-crop";
 
 const MAX_SIDE = 2560;
 
-/** Live rear-camera view with a visual receipt guide; the guide never crops the captured photo. */
+/** Captures only the receipt guide's interior, without the exterior mask. */
 export function DocumentCamera({ onCapture, onCancel, onNative }: { onCapture: (file: File) => void; onCancel: () => void; onNative: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const guideRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"starting" | "ready" | "error">("starting");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,16 +54,22 @@ export function DocumentCamera({ onCapture, onCancel, onNative }: { onCapture: (
 
   async function capture() {
     const video = videoRef.current;
-    if (!video?.videoWidth || !video.videoHeight || busy) return;
+    const guide = guideRef.current;
+    if (!video?.videoWidth || !video.videoHeight || !guide || busy) return;
     setBusy(true);
     try {
-      const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
+      const rect = guide.getBoundingClientRect();
+      const crop = cameraCrop(video.videoWidth, video.videoHeight, video.getBoundingClientRect(), {
+        left: rect.left + guide.clientLeft, top: rect.top + guide.clientTop,
+        width: guide.clientWidth, height: guide.clientHeight,
+      });
+      const scale = Math.min(1, MAX_SIDE / Math.max(crop.width, crop.height));
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(video.videoWidth * scale);
-      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.width = Math.max(1, Math.round(crop.width * scale));
+      canvas.height = Math.max(1, Math.round(crop.height * scale));
       const context = canvas.getContext("2d");
       if (!context) throw new Error("canvas");
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      context.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
       if (!blob) throw new Error("blob");
       onCapture(new File([blob], `canhoto-${Date.now()}.jpg`, { type: "image/jpeg" }));
@@ -82,10 +90,10 @@ export function DocumentCamera({ onCapture, onCancel, onNative }: { onCapture: (
       {status !== "error" && <>
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-14 pb-10 pt-5 text-center">
           <p className="text-base font-semibold">Posicione o canhoto dentro do molde</p>
-          <p className="mt-1 text-xs text-camera-foreground/80">Depois da foto, você ainda poderá ajustar o recorte.</p>
+          <p className="mt-1 text-xs text-camera-foreground/80">Só a área dentro do molde será salva.</p>
         </div>
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3">
-          <div data-testid="molde-canhoto" className="camera-receipt-guide relative aspect-[5/1] w-full max-w-[60rem] border border-camera-foreground/70">
+          <div ref={guideRef} data-testid="molde-canhoto" className="camera-receipt-guide relative aspect-[5/1] w-full max-w-[60rem] border border-camera-foreground/70">
             <span className="absolute -left-0.5 -top-0.5 h-9 w-9 border-l-4 border-t-4 border-brand-accent" />
             <span className="absolute -right-0.5 -top-0.5 h-9 w-9 border-r-4 border-t-4 border-brand-accent" />
             <span className="absolute -bottom-0.5 -left-0.5 h-9 w-9 border-b-4 border-l-4 border-brand-accent" />

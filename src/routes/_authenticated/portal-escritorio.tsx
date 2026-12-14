@@ -47,7 +47,7 @@ function OfficePortal() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [online, setOnline] = useState(true);
   const [local, setLocal] = useState<QueuedProof[]>([]);
-  const [capture, setCapture] = useState<{ kind: Kind; docId: string; file?: File; url?: string; preNotes?: Note[] } | null>(null);
+  const [capture, setCapture] = useState<{ kind: Kind; docId: string; file?: File; url?: string; preNotes?: Note[]; cropped?: boolean } | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [busy, setBusy] = useState("");
@@ -146,15 +146,15 @@ function OfficePortal() {
     finally { setBusy(""); }
   }
 
-  /** `blob` is the photo as adjusted on screen (rotated and cut to the marked area), or the original file when untouched. */
-  async function usePhoto(blob: Blob) {
-    if (!capture?.file || !capture.url || !user) return;
-    let url = capture.url;
-    if (blob !== capture.file) { URL.revokeObjectURL(url); url = URL.createObjectURL(blob); }
+  /** Queues the live-guide crop directly, or the adjusted photo from native-camera document flows. */
+  async function usePhoto(blob: Blob, photo = capture) {
+    if (!photo?.file || !photo.url || !user) return;
+    let url = photo.url;
+    if (blob !== photo.file) { URL.revokeObjectURL(url); url = URL.createObjectURL(blob); }
     const page: Page = { id: crypto.randomUUID(), blob, url };
-    try { await queueAdd({ id: page.id, userId: user.id, blob: page.blob, capturedAt: new Date().toISOString(), tries: 0, kind: capture.kind, group: capture.docId }); }
+    try { await queueAdd({ id: page.id, userId: user.id, blob: page.blob, capturedAt: new Date().toISOString(), tries: 0, kind: photo.kind, group: photo.docId }); }
     catch { toast.error("Sem espaço no celular para guardar a fotografia"); return; }
-    const { kind, docId, preNotes } = capture;
+    const { kind, docId, preNotes } = photo;
     setCapture(null);
     if (flow && flow.docId === docId) {
       // extra page of a return/refusal document
@@ -191,12 +191,26 @@ function OfficePortal() {
     <div className="max-w-md mx-auto space-y-4 pb-10">
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       {cameraOpen && capture && <DocumentCamera
-        onCapture={(file) => { setCameraOpen(false); onFile(file); }}
+        onCapture={(file) => {
+          setCameraOpen(false);
+          const photo = { ...capture, file, url: URL.createObjectURL(file), cropped: true };
+          setCapture(photo);
+          // Already cropped by the live guide: queue and open the note form directly.
+          void usePhoto(file, photo);
+        }}
         onCancel={() => { setCameraOpen(false); setCapture(null); }}
         onNative={() => { setCameraOpen(false); setTimeout(() => fileRef.current?.click(), 0); }} />}
       {zoom && <div className="fixed inset-0 z-50 bg-black/90 overflow-auto" role="dialog" aria-label="Fotografia ampliada"><Button size="icon" variant="secondary" className="fixed top-3 right-3 h-12 w-12" onClick={() => setZoom(null)} aria-label="Fechar ampliação"><X className="h-6 w-6" /></Button><img src={zoom} alt="Documento ampliado" className="max-w-none w-[200%]" /></div>}
 
-      {capture?.url ? (
+      {capture?.url && capture.cropped ? (
+        <section className="space-y-3">
+          <h1 className="text-lg font-bold text-primary">Canhoto de Entrega</h1>
+          <img src={capture.url} alt="Canhoto recortado" className="w-full rounded-md border" />
+          <p className="text-sm">Se a foto não avançou, libere espaço no celular e tente novamente.</p>
+          <Button className="w-full h-12" onClick={() => { if (capture.file) void usePhoto(capture.file); }}>Tentar guardar a foto novamente</Button>
+          <Button variant="outline" className="w-full h-12" onClick={() => { URL.revokeObjectURL(capture.url ?? ""); setCapture(null); }}>Descartar foto</Button>
+        </section>
+      ) : capture?.url ? (
         <section className="space-y-3">
           <h1 className="text-lg font-bold text-primary">{KIND_LABEL[capture.kind]}</h1>
           <PhotoAdjust key={capture.url} file={capture.file ?? new File([], "foto.jpg")} onUse={(blob) => void usePhoto(blob)}
