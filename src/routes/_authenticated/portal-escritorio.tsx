@@ -20,6 +20,7 @@ import { parseMoneyBR } from "@/lib/finance-summary";
 import { fmtBRL, fmtDateTime } from "@/lib/format";
 import { AccessKeyInput } from "@/components/AccessKeyInput";
 import { PhotoAdjust } from "@/components/PhotoAdjust";
+import { DocumentCamera } from "@/components/DocumentCamera";
 import { MeuDanfeButton } from "@/components/MeuDanfe";
 import { importarXmlDeposito } from "@/lib/nfe-import";
 
@@ -47,6 +48,7 @@ function OfficePortal() {
   const [online, setOnline] = useState(true);
   const [local, setLocal] = useState<QueuedProof[]>([]);
   const [capture, setCapture] = useState<{ kind: Kind; docId: string; file?: File; url?: string; preNotes?: Note[] } | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [busy, setBusy] = useState("");
   const [zoom, setZoom] = useState<string | null>(null);
@@ -76,7 +78,11 @@ function OfficePortal() {
   }, [refreshLocal]);
 
   const closeFlow = () => { flow?.pages.forEach((p) => URL.revokeObjectURL(p.url)); setFlow(null); refreshLocal(); };
-  const start = (kind: Kind, preNotes?: Note[]) => { setCapture({ kind, docId: crypto.randomUUID(), ...(preNotes ? { preNotes } : {}) }); setTimeout(() => fileRef.current?.click(), 0); };
+  const start = (kind: Kind, preNotes?: Note[]) => {
+    setCapture({ kind, docId: crypto.randomUUID(), ...(preNotes ? { preNotes } : {}) });
+    if (kind === "canhoto") setCameraOpen(true);
+    else setTimeout(() => fileRef.current?.click(), 0);
+  };
   const addPage = () => { if (flow) { setCapture({ kind: flow.kind, docId: flow.docId }); setTimeout(() => fileRef.current?.click(), 0); } };
 
   function onFile(file: File | undefined) {
@@ -184,13 +190,22 @@ function OfficePortal() {
   return (
     <div className="max-w-md mx-auto space-y-4 pb-10">
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+      {cameraOpen && capture && <DocumentCamera
+        onCapture={(file) => { setCameraOpen(false); onFile(file); }}
+        onCancel={() => { setCameraOpen(false); setCapture(null); }}
+        onNative={() => { setCameraOpen(false); setTimeout(() => fileRef.current?.click(), 0); }} />}
       {zoom && <div className="fixed inset-0 z-50 bg-black/90 overflow-auto" role="dialog" aria-label="Fotografia ampliada"><Button size="icon" variant="secondary" className="fixed top-3 right-3 h-12 w-12" onClick={() => setZoom(null)} aria-label="Fechar ampliação"><X className="h-6 w-6" /></Button><img src={zoom} alt="Documento ampliado" className="max-w-none w-[200%]" /></div>}
 
       {capture?.url ? (
         <section className="space-y-3">
           <h1 className="text-lg font-bold text-primary">{KIND_LABEL[capture.kind]}</h1>
           <PhotoAdjust key={capture.url} file={capture.file ?? new File([], "foto.jpg")} onUse={(blob) => void usePhoto(blob)}
-            onRetake={() => { URL.revokeObjectURL(capture.url ?? ""); setCapture({ kind: capture.kind, docId: capture.docId, ...(capture.preNotes ? { preNotes: capture.preNotes } : {}) }); setTimeout(() => fileRef.current?.click(), 0); }}
+            onRetake={() => {
+              URL.revokeObjectURL(capture.url ?? "");
+              setCapture({ kind: capture.kind, docId: capture.docId, ...(capture.preNotes ? { preNotes: capture.preNotes } : {}) });
+              if (capture.kind === "canhoto") setCameraOpen(true);
+              else setTimeout(() => fileRef.current?.click(), 0);
+            }}
             onCancel={() => { URL.revokeObjectURL(capture.url ?? ""); setCapture(null); }} />
         </section>
       ) : flow ? (
