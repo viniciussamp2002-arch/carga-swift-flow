@@ -85,7 +85,7 @@ export function DocumentCamera({ onCapture, onCancel, onNative }: { onCapture: (
           <p className="mt-1 text-xs text-camera-foreground/80">Depois da foto, você ainda poderá ajustar o recorte.</p>
         </div>
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3">
-          <div data-testid="molde-canhoto" className="camera-receipt-guide relative aspect-[8/1] w-full max-w-[60rem] border border-camera-foreground/70">
+          <div data-testid="molde-canhoto" className="camera-receipt-guide relative aspect-[5/1] w-full max-w-[60rem] border border-camera-foreground/70">
             <span className="absolute -left-0.5 -top-0.5 h-9 w-9 border-l-4 border-t-4 border-brand-accent" />
             <span className="absolute -right-0.5 -top-0.5 h-9 w-9 border-r-4 border-t-4 border-brand-accent" />
             <span className="absolute -bottom-0.5 -left-0.5 h-9 w-9 border-b-4 border-l-4 border-brand-accent" />
