@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { FilterTh } from "@/components/ColumnFilter";
 import { ServiceCells, type Services } from "@/components/NoteServices";
 import { NotaLinks } from "@/components/Consulta";
+import { EspelhoImportButton } from "@/components/EspelhoImport";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
 import { billingLines, joinDistinct, lineReady, spreadsheetText, type BillingLine } from "@/lib/supplier-billing";
@@ -75,6 +76,8 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, services, sel, se
   const pendingCalc = chosen.some((l) => l.pendentes.some((r) => !r.calculado));
   const toggle = (l: Line, on: boolean) => setSel(on ? [...new Set([...sel, ...ids(l)])] : sel.filter((id) => !ids(l).includes(id)));
   /** Shows the typed value at once (so an immediate copy already carries it) and then reloads the records. */
+  const CLOSED = ["conferido", "pronto_faturamento", "faturado"];
+  const espelhoNotes = rows.filter((r) => nota(r).id).map((r) => { const st = stageOf(r); return { id: nota(r).id as string, numero: String(nota(r).numero ?? ""), frete: r.calculado ? r.valor_frete : null, locked: st === "enviada" || st === "paga" || CLOSED.includes(String(r.raw.estado_frete ?? "")), dff: dff.get(nota(r).id)?.dff ?? "" }; });
   const patch = (field: "docs" | "dff", entries: [string, unknown][]) => {
     qc.setQueryData(["finance-billing"], (old: any) => old && { ...old, [field]: new Map([...old[field], ...entries]) });
     qc.invalidateQueries({ queryKey: ["finance-billing"] });
@@ -115,6 +118,7 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, services, sel, se
       <Input aria-label="Buscar nas pendentes" className="h-9 w-64" placeholder="Buscar NF, cliente, carga, CT-e, DFF..." value={q} onChange={(e) => setQ(e.target.value)} />
       {(hasActiveFilters(cf) || sort) && <Button size="sm" variant="ghost" onClick={() => { setCf({}); setSort(null); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}
       <div className="ml-auto text-sm">{chosen.length} linha(s) · <b>{fmtBRL(total)}</b>{pendingCalc && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
+      <EspelhoImportButton notes={espelhoNotes} />
       <Button variant="outline" disabled={!chosen.length} onClick={copy} title="Copia carga, notas, valor do frete, DFF, CT-e e chave do CT-e das linhas marcadas"><ClipboardCopy className="mr-1 h-4 w-4" />Copiar para a planilha</Button>
       <Button disabled={!chosen.length || pendingCalc || busy} onClick={onSend}>Marcar como enviada</Button>
     </div>
