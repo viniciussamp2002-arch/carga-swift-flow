@@ -208,7 +208,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <TabBtn k="enviada" label="2. Enviadas para cobrança" n={cobs.filter((c) => c.situacao === "enviada").length} />
       <TabBtn k="paga" label="3. Pagas" n={cobs.filter((c) => c.situacao === "paga").length} />
     </div>
-    {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} services={data.services} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
+    {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} cnpj={supplierCnpj} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
     {tab === "pendente" && layout === "pallet" && <PalletPending rows={mine} stageOf={stageOf} pallets={data.pallets} services={data.services} supplier={{ id: mine.find((r) => r.fornecedor_id)?.fornecedor_id ?? null, nome, valor_pallet: num(forn?.valor_pallet), valor_carrada: num(forn?.valor_carrada) }} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendExtras(x); setSend(true); }} />}
     {tab === "pendente" && layout === "padrao" && <>
       <div className="flex flex-wrap gap-2 items-end mb-2">

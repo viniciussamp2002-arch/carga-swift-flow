@@ -94,6 +94,27 @@ export function spreadsheetText(rows: string[][]): string {
   return rows.map((cells) => cells.map((c) => c.replace(/[\t\r\n]+/g, " ").trim()).join("\t")).join("\n");
 }
 
+/** Piracanjuba pays Teresina deliveries by service invoice on a spreadsheet of its own, so one copy never mixes them with CT-e lines. */
+export function copyGroup(teresina: boolean[]): "teresina" | "outras" | "misturado" | null {
+  if (!teresina.length) return null;
+  return teresina.every(Boolean) ? "teresina" : teresina.some(Boolean) ? "misturado" : "outras";
+}
+
+/** Fixed cells of Piracanjuba's capitals (Teresina) spreadsheet, as in the model they sent. */
+const TERESINA_FIXED = { descricao: "FRETE", imposto: "NÃO", servico: "ISS_016.02", transportador: "TRANSP. DE CARGAS MERIDA LTDA", cnpj: "33.146.732/0001-43", sap: "10010850" };
+/** Their plant code per branch CNPJ; an unknown branch leaves the cell empty rather than guessing. */
+const CENTRO_BY_CNPJ: Record<string, string> = { "02089969000530": "5005" };
+const cnpjMask = (v: string) => v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+
+export type TeresinaLine = { nfs: string; emissao: string; valor: string; dff: string; of: string; notas: string; peso: string };
+
+/** One row of the Teresina spreadsheet, columns A to P, so it pastes on the first cell of an empty row. */
+export function teresinaSheetRow(l: TeresinaLine, cnpjLbv: string | null | undefined): string[] {
+  const cnpj = (cnpjLbv ?? "").replace(/\D/g, "");
+  const f = TERESINA_FIXED;
+  return [f.descricao, l.nfs, l.emissao, l.valor, f.imposto, f.servico, l.dff, l.of, l.notas, l.peso, l.valor, f.transportador, f.cnpj, f.sap, cnpjMask(cnpj), CENTRO_BY_CNPJ[cnpj] ?? ""];
+}
+
 /** Pallet billing (JM Cajuína): the office types the pallets of each note; freight is pallets × pallet price. */
 export const VOLUMES_PER_PALLET = 100;
 

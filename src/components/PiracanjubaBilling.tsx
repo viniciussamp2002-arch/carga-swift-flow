@@ -7,12 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { FilterTh } from "@/components/ColumnFilter";
-import { ServiceCells, type Services } from "@/components/NoteServices";
 import { NotaLinks } from "@/components/Consulta";
 import { EspelhoImportButton } from "@/components/EspelhoImport";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
-import { billingLines, joinDistinct, lineReady, spreadsheetText, type BillingLine } from "@/lib/supplier-billing";
+import { billingLines, copyGroup, joinDistinct, lineReady, spreadsheetText, teresinaSheetRow, type BillingLine } from "@/lib/supplier-billing";
 import { suggestBillingDocument } from "@/lib/billing-doc";
 import type { FinRow } from "@/lib/billing";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
@@ -22,6 +21,8 @@ type Line = BillingLine<Row>;
 const day = (v: string | null | undefined) => (v ? fmtDate(v.slice(0, 10) + "T12:00") : "—");
 const nota = (r: Row) => r.raw.notas_fiscais ?? {};
 type Ref = { dff: string; chave_cte: string };
+/** Opens with the newest load on top. */
+const DEFAULT_SORT: ColSort = { key: "carga", dir: "desc" };
 const money = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** One editable value shared by every note of the line; empty when the notes disagree, so typing replaces all of them. */
@@ -39,15 +40,15 @@ function LineInput({ label, value, save, className = "w-28" }: { label: string; 
 }
 
 /** Pending billing of Piracanjuba: one line per import group, sendable only when the whole group is delivered, ready to paste into their spreadsheet. */
-export function PiracanjubaPending({ rows, stageOf, docs, dff, services, sel, setSel, busy, onSend, onMemory }: {
-  rows: Row[]; stageOf: (r: Row) => string | null; docs: Map<string, any>; dff: Map<string, Ref>; services: Services;
+export function PiracanjubaPending({ rows, stageOf, docs, dff, cnpj, sel, setSel, busy, onSend, onMemory }: {
+  rows: Row[]; stageOf: (r: Row) => string | null; docs: Map<string, any>; dff: Map<string, Ref>; cnpj: string | null | undefined;
   sel: string[]; setSel: (ids: string[]) => void; busy: boolean; onSend: () => void; onMemory: (m: any) => void;
 }) {
   const qc = useQueryClient();
   const alias = useClientAliases();
   const [q, setQ] = useState("");
   const [cf, setCf] = useState<ColFilters>({});
-  const [sort, setSort] = useState<ColSort>(null);
+  const [sort, setSort] = useState<ColSort>(DEFAULT_SORT);
   const lines = useMemo(() => billingLines(rows, { id: (r) => r.id, grupo: (r) => nota(r).grupo_importacao, stage: stageOf }), [rows, stageOf]);
   const cteOf = (l: Line) => joinDistinct(l.notas.map((r) => docs.get(nota(r).id)?.numero));
   const dffOf = (l: Line) => joinDistinct(l.notas.map((r) => dff.get(nota(r).id)?.dff));
@@ -68,9 +69,11 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, services, sel, se
   const base = lines.filter((l) => !q || Object.values(get).some((g) => g(l).toLowerCase().includes(q.toLowerCase())));
   const list = sortRows(applyColumnFilters(base, cf, get), sort, get, numeric);
   const th = (key: string, label: string) => <FilterTh label={label} colKey={key} options={() => cascadeOptions(base, cf, get, key)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
+  const isTeresina = (l: Line) => l.notas.every((r) => suggestBillingDocument(nota(r).cidade, nota(r).uf) === "nfse");
+  const sections = [{ key: "teresina", label: "Teresina · nota fiscal de serviço", lines: list.filter(isTeresina) }, { key: "outras", label: "Demais cidades · CT-e", lines: list.filter((l) => !isTeresina(l)) }].filter((s) => s.lines.length);
+  const sortChanged = sort?.key !== DEFAULT_SORT!.key || sort?.dir !== DEFAULT_SORT!.dir;
   const ids = (l: Line) => l.pendentes.map((r) => r.id);
   const isSel = (l: Line) => ids(l).every((id) => sel.includes(id));
-  const ready = list.filter(lineReady);
   const chosen = lines.filter((l) => lineReady(l) && isSel(l));
   const total = chosen.reduce((s, l) => s + numeric.frete(l), 0);
   const pendingCalc = chosen.some((l) => l.pendentes.some((r) => !r.calculado));
@@ -107,28 +110,40 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, services, sel, se
   }
   async function copy() {
     const picked = list.filter((l) => lineReady(l) && isSel(l));
-    const text = spreadsheetText(picked.map((l) => [cargaOf(l), nfsOf(l), l.pendentes.every((r) => r.calculado) ? money(numeric.frete(l)) : "", dffOf(l), cteOf(l), chaveOf(l)]));
+    const group = copyGroup(picked.map(isTeresina));
+    if (!group) return;
+    if (group === "misturado") { toast.error(`Cópia recusada: há ${picked.filter(isTeresina).length} linha(s) de Teresina marcada(s) junto com outras cidades. Teresina vai em planilha separada; marque só Teresina ou só as demais.`, { duration: 10000 }); return; }
+    const valor = (l: Line) => (l.pendentes.every((r) => r.calculado) ? money(numeric.frete(l)) : "");
+    const hoje = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza" });
+    const text = spreadsheetText(group === "teresina"
+      ? picked.map((l) => teresinaSheetRow({ nfs: cteOf(l), emissao: hoje, valor: valor(l), dff: dffOf(l), of: cargaOf(l), notas: nfsOf(l), peso: money(numeric.peso(l)) }, cnpj))
+      : picked.map((l) => [cargaOf(l), nfsOf(l), valor(l), dffOf(l), cteOf(l), chaveOf(l)]));
     try { await navigator.clipboard.writeText(text); } catch { toast.error("Não foi possível copiar. Permita o acesso à área de transferência."); return; }
-    const missing = picked.filter((l) => !cteOf(l) || !dffOf(l) || !cargaOf(l) || !chaveOf(l)).length;
-    toast.success(`${picked.length} linha(s) copiada(s). Cole na planilha com Ctrl+V.${missing ? ` ${missing} com carga, DFF, CT-e ou chave em branco.` : ""}`);
+    const missing = picked.filter((l) => !cteOf(l) || !dffOf(l) || !cargaOf(l) || (group === "outras" && !chaveOf(l))).length;
+    toast.success(group === "teresina"
+      ? `${picked.length} linha(s) de Teresina copiada(s). Cole na primeira célula da linha (coluna Descrição) com Ctrl+V.${missing ? ` ${missing} com NFS, DFF ou carga em branco.` : ""}`
+      : `${picked.length} linha(s) copiada(s). Cole na planilha com Ctrl+V.${missing ? ` ${missing} com carga, DFF, CT-e ou chave em branco.` : ""}`);
   }
 
   return <>
     <div className="flex flex-wrap gap-2 items-center mb-2">
       <Input aria-label="Buscar nas pendentes" className="h-9 w-64" placeholder="Buscar NF, cliente, carga, CT-e, DFF..." value={q} onChange={(e) => setQ(e.target.value)} />
-      {(hasActiveFilters(cf) || sort) && <Button size="sm" variant="ghost" onClick={() => { setCf({}); setSort(null); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}
+      {(hasActiveFilters(cf) || sortChanged) && <Button size="sm" variant="ghost" onClick={() => { setCf({}); setSort(DEFAULT_SORT); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}
       <div className="ml-auto text-sm">{chosen.length} linha(s) · <b>{fmtBRL(total)}</b>{pendingCalc && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
       <EspelhoImportButton notes={espelhoNotes} />
-      <Button variant="outline" disabled={!chosen.length} onClick={copy} title="Copia carga, notas, valor do frete, DFF, CT-e e chave do CT-e das linhas marcadas"><ClipboardCopy className="mr-1 h-4 w-4" />Copiar para a planilha</Button>
+      <Button variant="outline" disabled={!chosen.length} onClick={copy} title="Copia as linhas marcadas. Teresina é copiada à parte, no modelo da planilha de capitais"><ClipboardCopy className="mr-1 h-4 w-4" />Copiar para a planilha</Button>
       <Button disabled={!chosen.length || pendingCalc || busy} onClick={onSend}>Marcar como enviada</Button>
     </div>
     <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
       <thead><tr>
-        <th><Checkbox aria-label="Selecionar todas as linhas prontas" checked={ready.length > 0 && ready.every(isSel)} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...ready.flatMap(ids)])] : sel.filter((id) => !list.flatMap(ids).includes(id)))} /></th>
+        <th></th>
         {th("carga", "Carga")}{th("nf", "Notas")}<th className="text-right">Frete</th>{th("dff", "DFF")}{th("cte", "CT-e / NFS-e")}{th("chave", "Chave do CT-e")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}
-        <th className="text-right">Peso</th><th className="text-right">Descarga</th><th className="text-right">Diária</th>{th("situacao", "Situação")}
+        <th className="text-right">Peso</th>{th("situacao", "Situação")}
       </tr></thead>
-      <tbody>{list.map((l) => { const first = nota(l.notas[0]!); const ok = lineReady(l); const calc = l.pendentes.every((r) => r.calculado); const one = l.notas.length === 1 ? l.notas[0]! : null; return <tr key={l.key} className={ok ? "" : "text-muted-foreground"}>
+      <tbody>{sections.flatMap((s) => { const ready = s.lines.filter(lineReady); return [<tr key={s.key} className="bg-muted">
+        <td><Checkbox aria-label={`Selecionar as linhas prontas de ${s.label}`} disabled={!ready.length} checked={ready.length > 0 && ready.every(isSel)} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...ready.flatMap(ids)])] : sel.filter((id) => !s.lines.flatMap(ids).includes(id)))} /></td>
+        <td colSpan={11} className="font-semibold">{s.label} <span className="font-normal text-muted-foreground">· {s.lines.length} linha(s)</span></td>
+      </tr>, ...s.lines.map((l) => { const first = nota(l.notas[0]!); const ok = lineReady(l); const calc = l.pendentes.every((r) => r.calculado); const one = l.notas.length === 1 ? l.notas[0]! : null; return <tr key={l.key} className={ok ? "" : "text-muted-foreground"}>
         <td><Checkbox aria-label={`Selecionar NF ${nfsOf(l)}`} disabled={!ok} checked={ok && isSel(l)} onCheckedChange={(v) => toggle(l, v === true)} /></td>
         <td>{cargaOf(l) || "—"}</td>
         <td className="font-mono"><NotaLinks notas={l.notas.map((r) => ({ id: nota(r).id, numero: String(nota(r).numero ?? "?") }))} />{l.notas.length > 1 && <div className="font-sans text-[10px] text-muted-foreground">{l.notas.length} notas agrupadas</div>}</td>
@@ -138,10 +153,9 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, services, sel, se
         <td><LineInput className="w-44 font-mono text-[11px]" label={`Chave do CT-e NF ${nfsOf(l)}`} value={shared(l, (id) => dff.get(id)?.chave_cte ?? "")} save={(v) => saveChave(l, v)} /></td>
         <td title={first.cliente}>{get["cliente"]!(l)}</td><td>{get["cidade"]!(l)}</td><td>{day(entregaOf(l))}</td>
         <td className="text-right">{fmtNum(numeric.peso(l), 2)}</td>
-        <ServiceCells notas={l.notas.map((r) => ({ id: nota(r).id as string, numero: String(nota(r).numero ?? "") }))} services={services} />
         <td>{ok ? <span className="text-success font-medium">Pronta para enviar</span> : <span className="text-destructive font-medium" title="Todas as notas do agrupamento precisam estar entregues">Falta entregar NF {l.faltam.map((r) => nota(r).numero).join(", ")}</span>}</td>
-      </tr>; })}
-        {!list.length && <tr><td colSpan={14} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
+      </tr>; })]; })}
+        {!list.length && <tr><td colSpan={12} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
     </table></div>
   </>;
 }

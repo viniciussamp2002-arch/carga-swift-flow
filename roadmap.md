@@ -195,3 +195,7 @@
 ## Padronização numérica 10/12
 - [x] Padronizar pesos e reais com duas casas decimais nas telas e impressões, preservando cálculos.
 - [x] Conferir testes e apresentação do padrão: 345 testes passaram; Agendamentos, impressão por dia e Depósito conferidos com conta temporária, sem alterar notas.
+
+## Piracanjuba 15/12
+- [x] Financeiro Piracanjuba/Piracanjuba-13: abrir ordenado por carga decrescente, sem Descarga/Diária, Teresina separada das demais, cópia recusa mistura e Teresina copia no modelo da planilha de capitais (NFS).
+- [ ] Conferir na tela a separação de Teresina e a cópia nos dois modelos — a sessão de teste não abriu por causa da manutenção do Lovable Cloud em 15/12; regras cobertas por teste e compilação OK.

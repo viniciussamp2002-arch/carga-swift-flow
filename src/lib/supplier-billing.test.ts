@@ -86,3 +86,19 @@ describe("pallet billing (JM Cajuína)", () => {
     expect(parseAmount("-5")).toBeNaN();
   });
 });
+
+import { copyGroup, teresinaSheetRow } from "./supplier-billing";
+
+describe("Piracanjuba Teresina copy", () => {
+  it("refuses a selection that mixes Teresina with other cities", () => {
+    expect(copyGroup([true, false])).toBe("misturado");
+    expect(copyGroup([true, true])).toBe("teresina");
+    expect(copyGroup([false, false])).toBe("outras");
+    expect(copyGroup([])).toBeNull();
+  });
+  it("fills the capitals spreadsheet from column A to P", () => {
+    const line = { nfs: "55", emissao: "12/12/2026", valor: "48,25", dff: "8101307007", of: "6100280891", notas: "2580511 / 2580512", peso: "172,33" };
+    expect(teresinaSheetRow(line, "02089969000530")).toEqual(["FRETE", "55", "12/12/2026", "48,25", "NÃO", "ISS_016.02", "8101307007", "6100280891", "2580511 / 2580512", "172,33", "48,25", "TRANSP. DE CARGAS MERIDA LTDA", "33.146.732/0001-43", "10010850", "02.089.969/0005-30", "5005"]);
+    expect(teresinaSheetRow(line, "02.089.969/0013-40").slice(14)).toEqual(["02.089.969/0013-40", ""]);
+  });
+});
