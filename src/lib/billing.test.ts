@@ -21,4 +21,12 @@ describe("billing", () => {
     expect(supplierFinanceCards(rows, items, cobs, pays, "2026-12-01", "2026-12-31")[0]!.pagValor).toBe(0);
   });
   it("month range", () => { expect(monthRange("2026-02")).toEqual({ from: "2026-02-01", to: "2026-02-28" }); });
+  it("a paid document leaves only unpaid notes in sent counts while its charge is still open", () => {
+    const cobs = [{ id: "c", numero: 1, fornecedor_id: "S", fornecedor_nome: "Sup", enviada_em: "2026-12-05", valor_total: 300, situacao: "enviada", paga_em: null }];
+    const items = [{ cobranca_id: "c", financeiro_id: "1", nota_id: "n1", valor: 100, ativo: true, pago_individual: true, pago_em: "2026-12-16" }, { cobranca_id: "c", financeiro_id: "2", nota_id: "n2", valor: 200, ativo: true, pago_individual: false }];
+    const pays = [{ id: "p", cobranca_id: "c", data_pagamento: "2026-12-16", valor: 100, estornado: false }];
+    expect(financeStage(f("1"), items[0], cobs[0])).toBe("paga");
+    expect(financeStage(f("2"), items[1], cobs[0])).toBe("enviada");
+    expect(supplierFinanceCards([f("1"), f("2")], items, cobs, pays, "2026-12-01", "2026-12-31")[0]).toMatchObject({ envNotas: 1, envSaldo: 200, pagNotas: 1, pagValor: 100 });
+  });
 });

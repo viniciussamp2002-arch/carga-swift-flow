@@ -11,6 +11,7 @@ import { NotaLink } from "@/components/Consulta";
 import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { inPeriod, monthRange, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "@/lib/billing";
+import type { PaymentAllocation } from "@/lib/billing-documents";
 import { buildLines, filterRecibos, indicators, loadResults, monthlySeries, NO_FILTERS, pendencias, PENDENCIA_GRUPOS, supplierSummary, type DashFilters, type DashLine, type DashNote, type LoadRow, type Recibo, type SupplierRow } from "@/lib/finance-dashboard";
 import { RECEIPT_STATUS } from "@/lib/office-mobile";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
@@ -22,7 +23,7 @@ const mesLabel = (m: string) => m.split("-").reverse().join("/");
 const STAGE: Record<string, string> = { pendente: "Pendente de envio", enviada: "Enviada para cobrança", paga: "Paga", previsto: "Prevista (não entregue)" };
 type Ref = "entrega" | "envio" | "recebimento";
 type Report = { title: string; headers: string[]; rows: string[][]; totals: string[] };
-type Data = { items: any[]; cobrancas: any[]; pagamentos: any[]; docs: Map<string, any> };
+type Data = { items: any[]; cobrancas: any[]; pagamentos: any[]; docs: Map<string, any>; allocations: PaymentAllocation[] };
 
 function useDashboardExtras() {
   return useQuery({
@@ -65,7 +66,7 @@ export function FinanceDashboard({ rows, data, onSupplier }: { rows: (FinRow & {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [notes, supplierName]);
 
-  const lines = useMemo(() => buildLines(notes, data.items as Item[], data.cobrancas as Cobranca[], data.pagamentos as Pagamento[], f), [notes, data, f]);
+  const lines = useMemo(() => buildLines(notes, data.items as Item[], data.cobrancas as Cobranca[], data.pagamentos as Pagamento[], f, data.allocations), [notes, data, f]);
   const recibos = useMemo(() => filterRecibos(extra?.recibos ?? [], notes, f), [extra, notes, f]);
   const k = useMemo(() => indicators(lines, recibos, f), [lines, recibos, f]);
   const sup = useMemo(() => supplierSummary(lines), [lines]);

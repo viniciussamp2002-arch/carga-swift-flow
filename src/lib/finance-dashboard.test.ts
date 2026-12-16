@@ -33,6 +33,18 @@ describe("dashboard financeiro", () => {
     expect(lines.find((l) => l.note.id === "2")!.pagamentos).toEqual([{ data: "2026-12-02", valor: 60 }]);
     expect(lines.find((l) => l.note.id === "3")!.aberto).toBe(70);
   });
+  it("pagamento por CT-e não é rateado para as notas dos documentos não selecionados", () => {
+    const ns = [note("a", { valor_frete: 999 }), note("b", { valor_frete: 999 })];
+    const its = [{ cobranca_id: "cb1", financeiro_id: "a", nota_id: "na", valor: 100, ativo: true, pago_individual: true }, { cobranca_id: "cb1", financeiro_id: "b", nota_id: "nb", valor: 100, ativo: true, pago_individual: false }];
+    const cbs = [{ ...cobrancas[0]!, valor_total: 200 }];
+    const ps = [{ id: "p", cobranca_id: "cb1", data_pagamento: "2026-12-16", valor: 100, estornado: false }];
+    const alloc = [{ pagamento_id: "p", cobranca_id: "cb1", financeiro_id: "a", valor: 100 }];
+    const ls = buildLines(ns, its, cbs, ps, NO_FILTERS, alloc);
+    expect(ls.map((l) => [l.valor, l.aberto, l.recebidoPeriodo, l.pagamentos.length])).toEqual([[100, 0, 100, 1], [100, 100, 0, 0]]);
+    expect(indicators(ls, [], NO_FILTERS).enviado.valor).toBe(100);
+    expect(buildLines(ns, its.map((i) => ({ ...i, pago_individual: false })), cbs, [{ ...ps[0]!, estornado: true }], NO_FILTERS, alloc).map((l) => l.aberto)).toEqual([100, 100]);
+    expect(buildLines(ns, its, cbs, ps, { ...NO_FILTERS, de: "2026-11-01", ate: "2026-11-30" }, alloc).map((l) => l.recebidoPeriodo)).toEqual([0, 0]);
+  });
   it("recebido segue o período; saldos não", () => {
     const f = { ...NO_FILTERS, de: "2026-11-01", ate: "2026-11-30" };
     const k = indicators(buildLines(notes, items, cobrancas, pagamentos, f), filterRecibos(recibos, notes, f), f);

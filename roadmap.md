@@ -199,3 +199,8 @@
 ## Piracanjuba 15/12
 - [x] Financeiro Piracanjuba/Piracanjuba-13: abrir ordenado por carga decrescente, sem Descarga/Diária, Teresina separada das demais, cópia recusa mistura e Teresina copia no modelo da planilha de capitais (NFS).
 - [ ] Conferir na tela a separação de Teresina e a cópia nos dois modelos — a sessão de teste não abriu por causa da manutenção do Lovable Cloud em 15/12; regras cobertas por teste e compilação OK.
+
+## Piracanjuba-13 — pagamentos por documento 16/12
+- [x] Registrar título do envio e preservar os valores/documentos cobrados.
+- [x] Listar envios por CT-e/NFS-e e baixar apenas os documentos selecionados.
+- [x] Verificar seleção, pagamento individual, estorno e preservação das demais cobranças — navegador com respostas simuladas, 389 testes passaram; sem pagamentos reais registrados.

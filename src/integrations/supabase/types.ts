@@ -544,6 +544,8 @@ export type Database = {
         Row: {
           ativo: boolean
           cobranca_id: string
+          documento_numero: string | null
+          documento_tipo: string | null
           financeiro_id: string
           nota_id: string
           valor: number
@@ -552,6 +554,8 @@ export type Database = {
         Insert: {
           ativo?: boolean
           cobranca_id: string
+          documento_numero?: string | null
+          documento_tipo?: string | null
           financeiro_id: string
           nota_id: string
           valor: number
@@ -559,6 +563,8 @@ export type Database = {
         Update: {
           ativo?: boolean
           cobranca_id?: string
+          documento_numero?: string | null
+          documento_tipo?: string | null
           financeiro_id?: string
           nota_id?: string
           valor?: number
@@ -587,6 +593,43 @@ export type Database = {
           },
         ]
       }
+      cobranca_pagamento_itens: {
+        Row: {
+          cobranca_id: string
+          financeiro_id: string
+          pagamento_id: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          cobranca_id: string
+          financeiro_id: string
+          pagamento_id: string
+          valor: number
+        }
+        Update: {
+          cobranca_id?: string
+          financeiro_id?: string
+          pagamento_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobranca_pagamento_itens_cobranca_id_financeiro_id_fkey"
+            columns: ["cobranca_id", "financeiro_id"]
+            isOneToOne: false
+            referencedRelation: "cobranca_itens"
+            referencedColumns: ["cobranca_id", "financeiro_id"]
+          },
+          {
+            foreignKeyName: "cobranca_pagamento_itens_pagamento_id_fkey"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "cobranca_pagamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cobranca_pagamentos: {
         Row: {
           cobranca_id: string
@@ -599,6 +642,7 @@ export type Database = {
           estorno_motivo: string | null
           id: string
           observacao: string
+          pedido_documentos: string | null
           registrado_por: string | null
           registrado_por_nome: string | null
           valor: number
@@ -615,6 +659,7 @@ export type Database = {
           estorno_motivo?: string | null
           id?: string
           observacao?: string
+          pedido_documentos?: string | null
           registrado_por?: string | null
           registrado_por_nome?: string | null
           valor: number
@@ -630,6 +675,7 @@ export type Database = {
           estorno_motivo?: string | null
           id?: string
           observacao?: string
+          pedido_documentos?: string | null
           registrado_por?: string | null
           registrado_por_nome?: string | null
           valor?: number
@@ -659,6 +705,7 @@ export type Database = {
           observacao: string
           paga_em: string | null
           situacao: string
+          titulo: string | null
           valor_total: number
         }
         ComputedFields: never
@@ -676,6 +723,7 @@ export type Database = {
           observacao?: string
           paga_em?: string | null
           situacao?: string
+          titulo?: string | null
           valor_total: number
         }
         Update: {
@@ -692,6 +740,7 @@ export type Database = {
           observacao?: string
           paga_em?: string | null
           situacao?: string
+          titulo?: string | null
           valor_total?: number
         }
         Relationships: [
@@ -3208,6 +3257,15 @@ export type Database = {
         }
         Returns: string
       }
+      enviar_cobranca_titulo: {
+        Args: {
+          _data: string
+          _financeiros: string[]
+          _obs: string
+          _titulo: string
+        }
+        Returns: string
+      }
       estornar_pagamento_cobranca: {
         Args: { _motivo: string; _pagamento: string }
         Returns: undefined
@@ -3299,6 +3357,15 @@ export type Database = {
         }[]
       }
       prestar_contas_devolucao: { Args: { _id: string }; Returns: undefined }
+      quitar_documentos_cobranca: {
+        Args: {
+          _data: string
+          _financeiros: string[]
+          _obs: string
+          _pedido: string
+        }
+        Returns: number
+      }
       recalcular_frete: {
         Args: { _motivo: string; _nota: string }
         Returns: string

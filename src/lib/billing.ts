@@ -1,9 +1,10 @@
 import Decimal from "decimal.js";
+import type { PaymentAllocation } from "./billing-documents";
 
 /** Billing flow per supplier: delivered note → Pendentes de envio → Enviadas para cobrança → Pagas. */
 export type FinRow = { id: string; fornecedor_id: string | null; previsao: boolean; valor_frete: number; calculado: boolean; entregue: boolean; fornecedor_nome: string; data_entrega: string | null };
 export type Cobranca = { id: string; numero: number; fornecedor_id: string | null; fornecedor_nome: string; enviada_em: string; valor_total: number; situacao: string; paga_em: string | null };
-export type Item = { cobranca_id: string; financeiro_id: string; nota_id: string; valor: number; ativo: boolean };
+export type Item = { cobranca_id: string; financeiro_id: string; nota_id: string; valor: number; ativo: boolean; pago_individual?: boolean; pago_em?: string | null };
 export type Pagamento = { id: string; cobranca_id: string; data_pagamento: string; valor: number; estornado: boolean };
 export type Stage = "pendente" | "enviada" | "paga";
 
@@ -11,7 +12,7 @@ export const supplierKey = (r: { fornecedor_id: string | null; fornecedor_nome: 
 
 /** Only office-confirmed deliveries enter billing; a driver photo alone (previsao) never does. */
 export function financeStage(f: FinRow, activeItem: Item | undefined, cob: Cobranca | undefined): Stage | null {
-  if (activeItem && cob && cob.situacao !== "cancelada") return cob.situacao === "paga" ? "paga" : "enviada";
+  if (activeItem && cob && cob.situacao !== "cancelada") return activeItem.pago_individual === true || cob.situacao === "paga" ? "paga" : "enviada";
   if (!f.entregue || f.previsao) return null;
   return "pendente";
 }
@@ -19,6 +20,15 @@ export function financeStage(f: FinRow, activeItem: Item | undefined, cob: Cobra
 export function cobrancaSaldo(c: { id: string; valor_total: number }, pagamentos: Pagamento[]) {
   const recebido = pagamentos.filter((p) => p.cobranca_id === c.id && !p.estornado).reduce((s, p) => s.plus(p.valor), new Decimal(0));
   return { recebido: recebido.toNumber(), saldo: new Decimal(c.valor_total).minus(recebido).toNumber() };
+}
+
+/** Exact per-note movements for document payments; retain proportional legacy handling only for unallocated payments. */
+export function itemPayments(item: Item, c: Cobranca, pagamentos: Pagamento[], allocations: PaymentAllocation[]) {
+  return pagamentos.filter((p) => p.cobranca_id === c.id && !p.estornado).flatMap((p) => {
+    const linked = allocations.filter((a) => a.pagamento_id === p.id && a.cobranca_id === c.id);
+    const valor = linked.length ? linked.filter((a) => a.financeiro_id === item.financeiro_id).reduce((s, a) => s.plus(a.valor), new Decimal(0)) : Number(c.valor_total) > 0 ? new Decimal(p.valor).times(item.valor).div(c.valor_total) : new Decimal(0);
+    return valor.greaterThan(0) ? [{ data: p.data_pagamento, valor: valor.toDecimalPlaces(2).toNumber() }] : [];
+  });
 }
 
 export const inPeriod = (d: string | null | undefined, from: string, to: string) => !!d && (!from || d.slice(0, 10) >= from) && (!to || d.slice(0, 10) <= to);
@@ -41,9 +51,9 @@ export function supplierFinanceCards(rows: FinRow[], items: Item[], cobrancas: C
   for (const cb of cobrancas) {
     if (cb.situacao === "cancelada") continue;
     const c = card(supplierKey(cb), cb.fornecedor_nome);
-    const notas = items.filter((i) => i.cobranca_id === cb.id && i.ativo).length;
-    if (cb.situacao === "enviada") { c.envNotas += notas; c.envSaldo = new Decimal(c.envSaldo).plus(cobrancaSaldo(cb, pagamentos).saldo).toNumber(); }
-    if (cb.situacao === "paga" && inPeriod(cb.paga_em, from, to)) c.pagNotas += notas;
+    const chargeItems = items.filter((i) => i.cobranca_id === cb.id && i.ativo);
+    if (cb.situacao === "enviada") { c.envNotas += chargeItems.filter((i) => i.pago_individual !== true).length; c.envSaldo = new Decimal(c.envSaldo).plus(cobrancaSaldo(cb, pagamentos).saldo).toNumber(); }
+    c.pagNotas += chargeItems.filter((i) => (i.pago_individual === true || cb.situacao === "paga") && inPeriod(i.pago_em ?? cb.paga_em, from, to)).length;
     const recebidoPeriodo = pagamentos.filter((p) => p.cobranca_id === cb.id && !p.estornado && inPeriod(p.data_pagamento, from, to)).reduce((s, p) => s.plus(p.valor), new Decimal(0));
     c.pagValor = new Decimal(c.pagValor).plus(recebidoPeriodo).toNumber();
   }

@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
-import { cobrancaSaldo, financeStage, inPeriod, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "./billing";
+import { cobrancaSaldo, financeStage, inPeriod, itemPayments, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "./billing";
+import type { PaymentAllocation } from "./billing-documents";
 
 /**
  * Management view over the SAME records the Financeiro screen uses (financeiro, cobranças, payments,
@@ -28,7 +29,7 @@ const sum = <T,>(rows: T[], fn: (r: T) => number) => rows.reduce((s, r) => s.plu
 const noteMatches = (n: DashNote, f: DashFilters) =>
   (!f.fornecedor || supplierKey(n) === f.fornecedor) && (!f.cliente || n.cliente === f.cliente) && (!f.cidade || n.cidade === f.cidade) && (!f.carga || n.carga_id === f.carga);
 
-export function buildLines(notes: DashNote[], items: Item[], cobrancas: Cobranca[], pagamentos: Pagamento[], f: DashFilters): DashLine[] {
+export function buildLines(notes: DashNote[], items: Item[], cobrancas: Cobranca[], pagamentos: Pagamento[], f: DashFilters, allocations: PaymentAllocation[] = []): DashLine[] {
   const cobById = new Map(cobrancas.map((c) => [c.id, c]));
   const itemByFin = new Map(items.filter((i) => i.ativo).map((i) => [i.financeiro_id, i]));
   const out: DashLine[] = [];
@@ -41,8 +42,9 @@ export function buildLines(notes: DashNote[], items: Item[], cobrancas: Cobranca
     const charged = !!it && !!cob && stage !== "pendente" && stage !== "previsto";
     const valor = charged ? Number(it.valor) : note.calculado ? note.valor_frete : 0;
     const share = charged && Number(cob.valor_total) > 0 ? D(it.valor).div(cob.valor_total) : new Decimal(0);
-    const pays = charged ? pagamentos.filter((p) => p.cobranca_id === cob.id && !p.estornado).map((p) => ({ data: p.data_pagamento, valor: D(p.valor).times(share).toDecimalPlaces(2).toNumber() })) : [];
-    const aberto = charged && stage === "enviada" ? D(cobrancaSaldo(cob, pagamentos).saldo).times(share).toDecimalPlaces(2).toNumber() : 0;
+    const pays = charged ? itemPayments(it, cob, pagamentos, allocations) : [];
+    const exact = charged && allocations.some((a) => a.cobranca_id === cob.id);
+    const aberto = charged && stage === "enviada" ? exact ? D(valor).minus(sum(pays, (p) => p.valor)).toDecimalPlaces(2).toNumber() : D(cobrancaSaldo(cob, pagamentos).saldo).times(share).toDecimalPlaces(2).toNumber() : 0;
     const recebidoPeriodo = sum(pays.filter((p) => (!f.de && !f.ate) || inPeriod(p.data, f.de, f.ate)), (p) => p.valor);
     out.push({ note, stage, cobranca: cob ?? null, valor, aberto, pagamentos: pays, recebidoPeriodo });
   }
