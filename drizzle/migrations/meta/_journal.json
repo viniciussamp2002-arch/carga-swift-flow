@@ -575,6 +575,13 @@
       "when": 1797452193758,
       "tag": "0081_piracanjuba13_proteger_baixa_individual",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797454679301,
+      "tag": "0082_piracanjuba_baixa_por_documento",
+      "breakpoints": true
     }
   ]
 }

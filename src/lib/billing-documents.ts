@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import type { Cobranca, Item, Pagamento } from "./billing";
 
-export const isPiracanjuba13 = (cnpj: string | null | undefined) => (cnpj ?? "").replace(/\D/g, "") === "02089969001340";
+export const isPiracanjuba = (cnpj: string | null | undefined) => ["02089969000530", "02089969001340"].includes((cnpj ?? "").replace(/\D/g, ""));
 export type PaymentAllocation = { pagamento_id: string; cobranca_id: string; financeiro_id: string; valor: number };
 export type SentItem = Item & { documento_tipo?: string | null; documento_numero?: string | null };
 export type SentDocument = { key: string; cobranca: Cobranca & { titulo?: string | null }; items: SentItem[]; documento: string; tipo: string; valor: number; recebido: number; saldo: number; pagamentos: Pagamento[]; antigo: boolean };

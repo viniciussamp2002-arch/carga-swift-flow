@@ -20,7 +20,7 @@ import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type Co
 import { FinanceDashboard } from "@/components/FinanceDashboard";
 import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
 import { PiracanjubaSent } from "@/components/PiracanjubaSent";
-import { isPiracanjuba13, sentDocuments, type PaymentAllocation, type SentItem } from "@/lib/billing-documents";
+import { isPiracanjuba, sentDocuments, type PaymentAllocation, type SentItem } from "@/lib/billing-documents";
 import { PalletPending } from "@/components/PalletBilling";
 import { billingLayout, buildItalacExcelRows, isItalacSupplier } from "@/lib/supplier-billing";
 import { EditableFreight } from "@/components/ManualFreight";
@@ -71,7 +71,7 @@ function useFinanceData(enabled: boolean) {
         all((from, to) => supabase.from("cobranca_pagamento_itens").select("*").order("pagamento_id").order("financeiro_id").range(from, to)),
       ]);
       for (const x of [c, i, p, docs, dff, pal, srv, rec, allocations]) if (x.error) throw x.error;
-      const branchIds = new Set(fin.filter((f) => isPiracanjuba13(f.fornecedores?.cnpj)).map((f) => f.fornecedor_id));
+      const branchIds = new Set(fin.filter((f) => isPiracanjuba(f.fornecedores?.cnpj ?? f.notas_fiscais?.cnpj_emissor)).map((f) => f.fornecedor_id));
       const branchLines = sentDocuments((c.data ?? []).filter((cb) => branchIds.has(cb.fornecedor_id)), i.data ?? [], p.data ?? [], allocations.data ?? []);
       const byFin = new Map(branchLines.flatMap((l) => l.items.map((it) => [it.financeiro_id, { pago_individual: l.saldo <= 0, pago_em: l.pagamentos.filter((p) => !p.estornado).map((p) => p.data_pagamento).sort().at(-1) ?? l.cobranca.paga_em }] as const)));
       return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []).map((it) => ({ ...it, ...byFin.get(it.financeiro_id) })), pagamentos: (p.data ?? []) as any[], allocations: allocations.data ?? [], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])), pallets: new Map((pal.data ?? []).map((x) => [x.nota_id, { pallets: x.pallets == null ? null : Number(x.pallets), valor_pallet: x.valor_pallet == null ? null : Number(x.valor_pallet), descarga: Number(x.descarga) }])),
@@ -159,7 +159,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const mine = rows.filter((r) => supplierKey(r) === supplierKeyValue);
   const supplierCnpj = mine[0]?.raw.fornecedores?.cnpj ?? mine[0]?.raw.notas_fiscais?.cnpj_emissor;
   const layout = billingLayout(supplierCnpj);
-  const perDocument = isPiracanjuba13(supplierCnpj);
+  const perDocument = isPiracanjuba(supplierCnpj);
   const isItalac = isItalacSupplier(supplierCnpj);
   const forn = mine.find((r) => r.raw.fornecedores)?.raw.fornecedores;
   const num = (v: unknown) => (v == null ? null : Number(v));
