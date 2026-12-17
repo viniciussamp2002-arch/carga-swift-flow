@@ -692,6 +692,8 @@ export type Database = {
       }
       cobrancas: {
         Row: {
+          boleto_numero: string | null
+          boleto_vencimento: string | null
           cancelada_motivo: string | null
           created_at: string
           created_by: string | null
@@ -710,6 +712,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          boleto_numero?: string | null
+          boleto_vencimento?: string | null
           cancelada_motivo?: string | null
           created_at?: string
           created_by?: string | null
@@ -727,6 +731,8 @@ export type Database = {
           valor_total: number
         }
         Update: {
+          boleto_numero?: string | null
+          boleto_vencimento?: string | null
           cancelada_motivo?: string | null
           created_at?: string
           created_by?: string | null
@@ -3254,6 +3260,17 @@ export type Database = {
           _data: string
           _financeiros: string[]
           _obs: string
+        }
+        Returns: string
+      }
+      enviar_cobranca_paqueta: {
+        Args: {
+          _boleto_numero: string
+          _boleto_vencimento: string
+          _data: string
+          _financeiros: string[]
+          _obs: string
+          _titulo: string
         }
         Returns: string
       }

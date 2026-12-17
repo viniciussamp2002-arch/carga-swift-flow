@@ -3,7 +3,7 @@ import type { PaymentAllocation } from "./billing-documents";
 
 /** Billing flow per supplier: delivered note → Pendentes de envio → Enviadas para cobrança → Pagas. */
 export type FinRow = { id: string; fornecedor_id: string | null; previsao: boolean; valor_frete: number; calculado: boolean; entregue: boolean; fornecedor_nome: string; data_entrega: string | null };
-export type Cobranca = { id: string; numero: number; fornecedor_id: string | null; fornecedor_nome: string; enviada_em: string; valor_total: number; situacao: string; paga_em: string | null };
+export type Cobranca = { id: string; numero: number; fornecedor_id: string | null; fornecedor_nome: string; enviada_em: string; valor_total: number; situacao: string; paga_em: string | null; titulo?: string | null; boleto_numero?: string | null; boleto_vencimento?: string | null };
 export type Item = { cobranca_id: string; financeiro_id: string; nota_id: string; valor: number; ativo: boolean; pago_individual?: boolean; pago_em?: string | null };
 export type Pagamento = { id: string; cobranca_id: string; data_pagamento: string; valor: number; estornado: boolean };
 export type Stage = "pendente" | "enviada" | "paga";

@@ -15,6 +15,12 @@ export function isItalacSupplier(cnpj: string | null | undefined): boolean {
   return (cnpj ?? "").replace(/\D/g, "").slice(0, 8) === ITALAC_CNPJ_ROOT;
 }
 
+const PAQUETA_CNPJ_ROOT = "14515522";
+
+export function isPaquetaSupplier(cnpj: string | null | undefined): boolean {
+  return (cnpj ?? "").replace(/\D/g, "").slice(0, 8) === PAQUETA_CNPJ_ROOT;
+}
+
 export type SupplierExcelRow = {
   NF: string;
   Cliente: string;
@@ -53,6 +59,44 @@ export function buildItalacExcelRows<T>(
     "CT-e / NFS-e": get.doc(r),
     Frete: get.calculado(r) ? Number(get.frete(r) || 0) : "Cálculo pendente",
   }));
+}
+
+export type PaquetaExcelRow = {
+  "Nota fiscal": string;
+  Cliente: string;
+  Cidade: string;
+  Peso: number;
+  "Valor da nota": number;
+  "Valor do frete": number;
+};
+
+/** Paquetá's spreadsheet contains only the selected notes and no transport-document or service columns. */
+export function buildPaquetaExcelRows<T>(
+  rows: T[],
+  selectedIds: string[],
+  get: {
+    id: (r: T) => string;
+    nf: (r: T) => string;
+    cliente: (r: T) => string;
+    cidade: (r: T) => string;
+    peso: (r: T) => number;
+    valorNf: (r: T) => number;
+    frete: (r: T) => number;
+  },
+): PaquetaExcelRow[] {
+  return rows.filter((r) => selectedIds.includes(get.id(r))).map((r) => ({
+    "Nota fiscal": get.nf(r),
+    Cliente: get.cliente(r),
+    Cidade: get.cidade(r),
+    Peso: Number(get.peso(r) || 0),
+    "Valor da nota": Number(get.valorNf(r) || 0),
+    "Valor do frete": Number(get.frete(r) || 0),
+  }));
+}
+
+export function paquetaExcelTotals(rows: PaquetaExcelRow[]) {
+  const sum = (pick: (r: PaquetaExcelRow) => number) => rows.reduce((total, row) => total.plus(pick(row)), new Decimal(0)).toDecimalPlaces(2).toNumber();
+  return { peso: sum((r) => r.Peso), valorNf: sum((r) => r["Valor da nota"]), frete: sum((r) => r["Valor do frete"]) };
 }
 
 export type BillingLine<T> = {

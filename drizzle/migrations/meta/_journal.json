@@ -589,6 +589,13 @@
       "when": 1797508021745,
       "tag": "0083_frete_faixas_percentual_nf",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797509912848,
+      "tag": "0084_paqueta_boleto_cobranca",
+      "breakpoints": true
     }
   ]
 }

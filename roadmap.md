@@ -207,3 +207,8 @@
 - [x] Verificar seleção, pagamento individual, estorno e preservação das demais cobranças — navegador com respostas simuladas, 389 testes passaram; sem pagamentos reais registrados.
 
 - [x] Fornecedores / Cadastro / Frete: percentual do valor da NF por faixa de quilometragem; 33 testes locais e teste real de cálculo passaram, tela e salvamento conferidos com respostas simuladas, sem alterar contratos reais.
+
+## Paquetá — exportação e boletos 17/12
+- [x] Exportar as notas selecionadas em Excel com peso, valor das NFs e fretes totalizados; retirar CT-e/NFS-e, Descarga e Diária.
+- [x] Exigir título, boleto e vencimento no envio e mostrar esses dados nas cobranças agrupadas.
+- [x] Conferir download, envio e apresentação sem alterar cobranças reais: duas NFs marcadas antes/depois da busca permaneceram no Excel, totais e fórmulas sem erros, campos obrigatórios e grupo com boleto/vencimento. Revisão automática corrigiu a seleção oculta por filtros; 401 testes passaram e compilação OK. Envio à API foi simulado, sem criar cobrança real.

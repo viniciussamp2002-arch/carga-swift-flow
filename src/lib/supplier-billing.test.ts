@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { palletFreight, palletSheetTotals, parseAmount, suggestPallets, billingLayout, billingLines, buildItalacExcelRows, isItalacSupplier, joinDistinct, lineReady, spreadsheetText } from "./supplier-billing";
+import { palletFreight, palletSheetTotals, parseAmount, suggestPallets, billingLayout, billingLines, buildItalacExcelRows, buildPaquetaExcelRows, isItalacSupplier, isPaquetaSupplier, joinDistinct, lineReady, paquetaExcelTotals, spreadsheetText } from "./supplier-billing";
 
 type R = { id: string; g: string | null; st: string | null };
 const get = { id: (r: R) => r.id, grupo: (r: R) => r.g, stage: (r: R) => r.st };
@@ -57,6 +57,37 @@ describe("supplier billing", () => {
       { NF: "101", Cliente: "Super B", "Cidade / UF": "Parnaíba/PI", Entrega: "11/12/2026", Peso: 800, "Valor NF": 9200.1, "CT-e / NFS-e": "", Frete: "Cálculo pendente" },
     ]);
     expect(buildItalacExcelRows(sample, ["b"], getters).map((r) => r.NF)).toEqual(["101"]);
+  });
+});
+
+describe("Paquetá billing", () => {
+  it("identifies Paquetá by its CNPJ root, including another branch", () => {
+    expect(isPaquetaSupplier("14.515.522/0001-30")).toBe(true);
+    expect(isPaquetaSupplier("14515522000213")).toBe(true);
+    expect(isPaquetaSupplier("02089969000530")).toBe(false);
+    expect(isPaquetaSupplier(null)).toBe(false);
+  });
+
+  it("exports only selected notes with the six requested columns and exact totals", () => {
+    const sample = [
+      { id: "a", nf: "100", cliente: "Super A", cidade: "Teresina", peso: 1200.5, valorNf: 15000, frete: 350.25, doc: "não exportar", descarga: 50 },
+      { id: "b", nf: "101", cliente: "Super B", cidade: "Picos", peso: 800, valorNf: 9200.1, frete: 125.75, doc: "não exportar", descarga: 25 },
+      { id: "c", nf: "102", cliente: "Não marcada", cidade: "Floriano", peso: 999, valorNf: 100, frete: 10 },
+    ];
+    const rows = buildPaquetaExcelRows(sample, ["a", "b"], {
+      id: (r) => r.id,
+      nf: (r) => r.nf,
+      cliente: (r) => r.cliente,
+      cidade: (r) => r.cidade,
+      peso: (r) => r.peso,
+      valorNf: (r) => r.valorNf,
+      frete: (r) => r.frete,
+    });
+    expect(rows).toEqual([
+      { "Nota fiscal": "100", Cliente: "Super A", Cidade: "Teresina", Peso: 1200.5, "Valor da nota": 15000, "Valor do frete": 350.25 },
+      { "Nota fiscal": "101", Cliente: "Super B", Cidade: "Picos", Peso: 800, "Valor da nota": 9200.1, "Valor do frete": 125.75 },
+    ]);
+    expect(paquetaExcelTotals(rows)).toEqual({ peso: 2000.5, valorNf: 24200.1, frete: 476 });
   });
 });
 
