@@ -205,3 +205,5 @@
 - [x] Registrar título do envio e preservar os valores/documentos cobrados.
 - [x] Listar envios por CT-e/NFS-e e baixar apenas os documentos selecionados.
 - [x] Verificar seleção, pagamento individual, estorno e preservação das demais cobranças — navegador com respostas simuladas, 389 testes passaram; sem pagamentos reais registrados.
+
+- [x] Fornecedores / Cadastro / Frete: percentual do valor da NF por faixa de quilometragem; 33 testes locais e teste real de cálculo passaram, tela e salvamento conferidos com respostas simuladas, sem alterar contratos reais.

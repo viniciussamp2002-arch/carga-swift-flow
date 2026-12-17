@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { computeSimpleFreight, emptySimpleRule, toFreightRule, validateSimpleRule, type SimpleRule } from "./simple-freight";
 const rule = (p: Partial<SimpleRule>): SimpleRule => ({ ...emptySimpleRule(), ...p });
 describe("simple freight", () => {
+  it("applies each distance band's percentage to NF value, independently of weight", () => {
+    const r = rule({ unidade: "percentual", faixas: [{ inicio: 0, fim: 80, valor: 2 }, { inicio: 81, fim: 150, valor: 3.5 }] });
+    expect(validateSimpleRule(r)).toBeNull();
+    const x = { peso: 100, valor: 1000, cidade: "Altos", uf: "PI" };
+    expect(computeSimpleFreight(r, { ...x, km: 80 }).total).toBe(20);
+    expect(computeSimpleFreight(r, { ...x, km: 81, peso: 9000 }).total).toBe(35);
+    expect(computeSimpleFreight(r, { ...x, km: null }).total).toBeNull();
+    expect(toFreightRule(r)).toMatchObject({ metodo: "faixas", base_percentual: "nf", faixas: [{ unidade: "percentual", tarifa: 2 }, { unidade: "percentual", tarifa: 3.5 }] });
+  });
+  it("rejects invalid band percentages and rounds the NF-based amount", () => {
+    const r = rule({ unidade: "percentual", faixas: [{ inicio: 0, fim: 80, valor: 3.5 }] });
+    expect(computeSimpleFreight(r, { peso: 1, valor: 1234.56, km: 50, cidade: "Altos", uf: "PI" }).total).toBe(43.21);
+    for (const valor of [0, -1, 100, NaN]) expect(validateSimpleRule({ ...r, faixas: [{ inicio: 0, fim: 80, valor }] })).not.toBeNull();
+  });
   it("applies tax por dentro: 530 / (1 - 22,5%) = 683,87 with 153,87 tax", () => {
     const r = rule({ metodo: "fixo", fixo: 500, ad_valorem: { ativo: true, percentual: 1 }, impostos: { ativo: true, teresina: 2, interior: 22.5, outros: 12 } });
     const out = computeSimpleFreight(r, { peso: 100, valor: 3000, km: 100, cidade: "Campo Maior", uf: "PI" });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { emptyFreightRule } from "./freight";
+import { emptySimpleRule, toFreightRule } from "./simple-freight";
 const url = process.env["TEST_DB_URL"], key = process.env["TEST_DB_KEY"], token = process.env["TEST_DB_TOKEN"];
 const live = url && key && token ? createClient(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } }) : null;
 describe.skipIf(!live)("live financial engine", () => {
@@ -13,6 +14,14 @@ describe.skipIf(!live)("live financial engine", () => {
   it("ad valorem 0.3% uses NF value × 0.003", async () => {
     const r = await simulate({ ...emptyFreightRule(), metodo: "fixo", tarifa: 530, operacoes: [{ nome: "Ad valorem", tipo: "percentual", base: "nf", valor: 0.3 }] }, 500, 10000);
     expect(r.ad_valorem).toBe(30); expect(r.total).toBe(560);
+  });
+  it("serialized percentage bands use NF value at inclusive km boundaries", async () => {
+    const rule = toFreightRule({ ...emptySimpleRule(), unidade: "percentual", faixas: [{ inicio: 0, fim: 80, valor: 2 }, { inicio: 81, fim: 150, valor: 3.5 }] });
+    expect((await simulate(rule, 100, 1000, 80)).total).toBe(20);
+    expect((await simulate(rule, 9000, 1000, 81)).total).toBe(35);
+    expect((await simulate(rule, 1, 1234.56, 150)).total).toBe(43.21);
+    expect((await simulate(rule, 100, 1000, 151)).total).toBeNull();
+    expect((await simulate(rule, 100, 1000)).total).toBeNull();
   });
   it("gross-up 530 at 22.5% returns 683.87 with 153.87 embedded tax", async () => {
     const r = await simulate({ ...emptyFreightRule(), metodo: "fixo", tarifa: 530, operacoes: [{ nome: "ICMS contratual", tipo: "icms", base: "frete", valor: 22.5, por_dentro: true }] }, 500, 10000);

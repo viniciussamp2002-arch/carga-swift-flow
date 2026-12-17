@@ -12,7 +12,7 @@ export type SimpleRule = {
   grupos?: { ativo: boolean; itens: CityGroup[] };
   limites_inclusivos?: boolean;
   metodo: "faixa" | "percentual" | "fixo";
-  unidade: "kg" | "tonelada";
+  unidade: "kg" | "tonelada" | "percentual";
   faixas: SimpleBand[];
   percentual: number;
   fixo: number;
@@ -45,6 +45,7 @@ export function validateSimpleRule(r: SimpleRule): string | null {
     let prev = 0;
     for (const b of [...r.faixas].sort((a, c) => a.inicio - c.inicio)) {
       if (![b.inicio, b.fim, b.valor].every(Number.isFinite) || (r.limites_inclusivos ? b.fim < b.inicio : b.fim <= b.inicio) || b.valor <= 0) return "Complete KM inicial, KM final e valor de cada faixa";
+      if (r.unidade === "percentual" && b.valor >= 100) return "Informe o percentual da faixa sobre o valor da NF (maior que zero e menor que 100)";
       if (b.inicio < prev) return `Faixa ${b.inicio}–${b.fim} km sobreposta à anterior`;
       if (b.inicio > prev) return `Intervalo não atendido entre ${prev} e ${b.inicio} km`;
       if (r.limites_inclusivos && (!Number.isInteger(b.inicio) || !Number.isInteger(b.fim))) return "Informe quilômetros inteiros nas faixas";
@@ -94,7 +95,7 @@ export function computeSimpleFreight(r: SimpleRule, x: { peso: number; valor: nu
     if (r.limites_inclusivos && !Number.isInteger(km)) return { situacao: "calculo_pendente" as const, total: null };
     const b = [...r.faixas].sort((a, c) => a.inicio - c.inicio).find((f) => km <= f.fim && (r.limites_inclusivos ? km >= f.inicio : km > f.inicio || (km === 0 && f.inicio === 0)));
     if (!b) return { situacao: "calculo_pendente" as const, total: null };
-    base = r.unidade === "kg" ? new Decimal(x.peso).times(b.valor) : new Decimal(x.peso).div(1000).times(b.valor);
+    base = r.unidade === "percentual" ? new Decimal(x.valor).times(b.valor).div(100) : r.unidade === "kg" ? new Decimal(x.peso).times(b.valor) : new Decimal(x.peso).div(1000).times(b.valor);
   } else if (r.metodo === "percentual") base = new Decimal(x.valor).times(r.percentual).div(100);
   else base = new Decimal(r.fixo);
   base = round2(base);

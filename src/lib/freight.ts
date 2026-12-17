@@ -1,4 +1,4 @@
-export interface FreightBand { inicio: number; fim: number; unidade: "kg" | "tonelada" | "fixo"; tarifa: number }
+export interface FreightBand { inicio: number; fim: number; unidade: "kg" | "tonelada" | "fixo" | "percentual"; tarifa: number }
 export interface FreightOperation { regiao?: "capital" | "interior" | "interestadual"; nome: string; tipo: "percentual" | "fixo" | "minimo" | "icms" | "iss"; base: "nf" | "frete" | "acumulado" | "contratual"; valor: number; por_dentro?: boolean; cidade?: string; uf?: string; habilitado?: boolean; substitui_base?: boolean; por_agrupamento?: boolean }
 export interface FreightRule { limites_inclusivos?: boolean; /** Rounds the base and each step to 2 decimals; set on new saves, absent on legacy snapshots. */ arredondar_etapas?: boolean; metodo: "kg" | "tonelada" | "percentual" | "fixo" | "faixas"; tarifa: number; minimo: number; base_percentual: "nf" | "contratual"; base_contratual: number; faixas: FreightBand[]; operacoes: FreightOperation[] }
 export const emptyFreightRule = (): FreightRule => ({ limites_inclusivos: true, metodo: "kg", tarifa: 0, minimo: 0, base_percentual: "nf", base_contratual: 0, faixas: [], operacoes: [] });
@@ -10,6 +10,7 @@ export function validateFreightRule(rule: FreightRule): string | null {
     for (const b of [...rule.faixas].sort((a,b)=>a.inicio-b.inicio)) {
       if (b.inicio !== previous) return "Faixas sobrepostas ou com intervalo não coberto";
       if (![b.inicio,b.fim,b.tarifa].every(Number.isFinite) || (rule.limites_inclusivos ? b.fim < b.inicio : b.fim <= b.inicio) || b.tarifa <= 0) return "Complete as faixas e tarifas";
+      if (b.unidade === "percentual" && b.tarifa >= 100) return "Informe o percentual da faixa sobre o valor da NF (maior que zero e menor que 100)";
       if (rule.limites_inclusivos && (!Number.isInteger(b.inicio) || !Number.isInteger(b.fim))) return "Informe quilômetros inteiros nas faixas";
       previous = b.fim + (rule.limites_inclusivos ? 1 : 0);
     }

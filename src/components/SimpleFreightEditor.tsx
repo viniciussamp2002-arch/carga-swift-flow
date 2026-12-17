@@ -87,12 +87,13 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
       {([["faixa", "Faixa de quilometragem"], ["percentual", "Percentual sobre a NF"], ["fixo", "Valor fixo"]] as const).map(([k, l]) => <Button key={k} type="button" size="sm" variant={rule.metodo === k ? "default" : "outline"} onClick={() => setRule({ ...rule, metodo: k })}>{l}</Button>)}
     </div></div>
     {rule.metodo === "faixa" && <div className="space-y-2">
-      <div><Label className="text-[11px]">Unidade de cobrança</Label><div className="flex gap-1">{([["kg", "Por quilo"], ["tonelada", "Por tonelada"]] as const).map(([k, l]) => <Button key={k} type="button" size="sm" variant={rule.unidade === k ? "default" : "outline"} onClick={() => setRule({ ...rule, unidade: k })}>{l}</Button>)}</div></div>
-      <table className="table-erp"><thead><tr><th>KM inicial</th><th>KM final</th><th>Valor por {rule.unidade === "kg" ? "quilo" : "tonelada"} (R$)</th><th /></tr></thead><tbody>
+      <div><Label className="text-[11px]">Unidade de cobrança</Label><div className="flex flex-wrap gap-1">{([["kg", "Por quilo"], ["tonelada", "Por tonelada"], ["percentual", "Por percentual"]] as const).map(([k, l]) => <Button key={k} type="button" size="sm" variant={rule.unidade === k ? "default" : "outline"} onClick={() => setRule({ ...rule, unidade: k })}>{l}</Button>)}</div></div>
+      {rule.unidade === "percentual" && <p className="text-xs text-muted-foreground">A quilometragem define a faixa; o percentual dessa faixa incide sobre o valor da nota fiscal, não sobre o peso.</p>}
+      <table className="table-erp"><thead><tr><th>KM inicial</th><th>KM final</th><th>{rule.unidade === "percentual" ? "Percentual sobre o valor da NF (%)" : `Valor por ${rule.unidade === "kg" ? "quilo" : "tonelada"} (R$)`}</th><th /></tr></thead><tbody>
         {rule.faixas.map((b, i) => <tr key={i}>
           <td><Input aria-label={`KM inicial da faixa ${i + 1}`} type="number" min="0" step="1" className="h-8 w-28" value={b.inicio} onChange={(e) => setBand(i, { inicio: Number(e.target.value) })} /></td>
           <td><Input aria-label={`KM final da faixa ${i + 1}`} type="number" min="0" step="1" className="h-8 w-28" value={b.fim || ""} onChange={(e) => setBand(i, { fim: Number(e.target.value) })} /></td>
-          <td><Input aria-label={`Valor da faixa ${i + 1}`} type="number" min="0" step="0.0001" className="h-8 w-32" value={b.valor || ""} onChange={(e) => setBand(i, { valor: Number(e.target.value) })} /></td>
+          <td><Input aria-label={`${rule.unidade === "percentual" ? "Percentual" : "Valor"} da faixa ${i + 1}`} type="number" min="0" step="0.0001" className="h-8 w-32" value={b.valor || ""} onChange={(e) => setBand(i, { valor: Number(e.target.value) })} /></td>
           <td><Button size="icon" variant="ghost" aria-label={`Remover faixa ${i + 1}`} onClick={() => setRule({ ...rule, faixas: rule.faixas.filter((_, j) => j !== i) })}><Trash2 className="h-4 w-4" /></Button></td>
         </tr>)}
       </tbody></table>

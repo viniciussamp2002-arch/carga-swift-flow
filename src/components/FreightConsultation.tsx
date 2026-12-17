@@ -263,7 +263,7 @@ export function InformacoesFrete({ notaId, grupoImportacao }: { notaId: string; 
           <FreightLine label="Frete original (sem devolução)" value={fmtBRL(memoryNumber(memory, "total_original"))} />
           <FreightLine label="Ajuste por devolução" value={fmtBRL(memoryNumber(memory, "ajuste_devolucao"))} />
         </>}
-        {tariff != null && <FreightLine label="Tarifa aplicada" value={rules.metodo === "percentual" ? `${fmtNum(tariff, 4)}%` : `${fmtBRL(tariff)}${rules.metodo === "kg" ? " / kg" : rules.metodo === "tonelada" ? " / ton" : rules.metodo === "faixas" ? ` / ${String(faixa?.unidade ?? "")}` : ""}`} />}
+        {tariff != null && <FreightLine label="Tarifa aplicada" value={rules.metodo === "percentual" || (rules.metodo === "faixas" && faixa?.unidade === "percentual") ? `${fmtNum(tariff, 4)}% sobre o valor da NF` : `${fmtBRL(tariff)}${rules.metodo === "kg" ? " / kg" : rules.metodo === "tonelada" ? " / ton" : rules.metodo === "faixas" ? ` / ${String(faixa?.unidade ?? "")}` : ""}`} />}
         {base != null && <FreightLine label="Frete base" value={fmtBRL(base)} />}
         {adValorem != null && adValorem !== 0 && <FreightLine label="Ad valorem" value={fmtBRL(adValorem)} />}
         {extras != null && extras !== 0 && <FreightLine label="Taxas e adicionais" value={fmtBRL(extras)} />}
