@@ -33,6 +33,14 @@ export function orderedCities(notes: PlanNote[], sequencia: string[]): string[] 
   return [...saved, ...present.filter((c) => !saved.includes(c)).sort((a, b) => a.localeCompare(b, "pt-BR"))];
 }
 
+/** Cities of an official load in the saved map order (`cargas.mapa_layout`); cities of notes not yet on the map come last. */
+export function loadCities(notes: PlanNote[] | Pick<PlanNote, "id" | "cidade" | "uf">[], layout: unknown): string[] {
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const ids = (Array.isArray(layout) ? layout : []).flatMap((g): unknown[] => (Array.isArray(g?.notas) ? g.notas : []));
+  const seq = ids.flatMap((id) => { const n = byId.get(String(id)); return n ? [cityKey(n)] : []; });
+  return orderedCities(notes as PlanNote[], seq);
+}
+
 export function moveCity(order: string[], from: number, to: number): string[] {
   if (from < 0 || from >= order.length) return order;
   const next = [...order]; const [c] = next.splice(from, 1);

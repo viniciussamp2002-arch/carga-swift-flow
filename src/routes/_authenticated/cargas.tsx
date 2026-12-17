@@ -21,6 +21,7 @@ import { PlanningBoard } from "@/components/PlanningBoard";
 import { usePlanejamentos } from "@/components/Planning";
 import { LoadDeliveryProgress } from "@/components/LoadDeliveryProgress";
 import { loadDeliveryProgress } from "@/lib/load-delivery-progress";
+import { loadCities } from "@/lib/planning";
 
 export const Route = createFileRoute("/_authenticated/cargas")({
   head: () => pageHead("Montagem de Cargas", "Organização de notas para expedição e entrega."), component: CargasPage,
@@ -53,7 +54,7 @@ function CargasPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("cargas")
-        .select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa), notas_fiscais(id, status, peso, volumes), carga_retornos(id)")
+        .select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa), notas_fiscais(id, status, peso, volumes, cidade, uf), carga_retornos(id)")
         .order("numero", { ascending: false });
       return data ?? [];
     },
@@ -85,7 +86,9 @@ function CargasPage() {
 
   if (nested) return <Outlet />;
   const totals = (c: any) => (c.notas_fiscais ?? []).reduce((t: { peso: number; vol: number }, n: any) => ({ peso: t.peso + Number(n.peso || 0), vol: t.vol + Number(n.volumes || 0) }), { peso: 0, vol: 0 });
+  const cities = (c: any) => loadCities(c.notas_fiscais ?? [], c.mapa_layout).join(" → ");
   const get: Record<string, (c: any) => string> = {
+    cid: cities,
     num: (c) => `#${c.numero}`, data: (c) => fmtDate(c.created_at) ?? "", mot: (c) => c.motoristas?.nome ?? "", vei: (c) => c.veiculos?.placa ?? "",
     notas: (c) => String(c.notas_fiscais?.length ?? 0), peso: (c) => fmtKg(totals(c).peso), vol: (c) => fmtNum(totals(c).vol),
     baixas: (c) => { const p = loadDeliveryProgress(c.notas_fiscais, c.carga_retornos?.length ?? 0); return `${p.delivered}/${p.total} (${p.percent}%)${p.returned ? ` · ${p.returned} retorno(s)` : ""}`; },
@@ -112,7 +115,7 @@ function CargasPage() {
           <table className="table-erp">
             <thead>
               <tr>
-                {th("num", "Carga")}{th("data", "Data")}{th("mot", "Motorista")}{th("vei", "Veículo")}
+                {th("num", "Carga")}{th("data", "Data")}{th("mot", "Motorista")}{th("vei", "Veículo")}{th("cid", "Cidades")}
                 {th("notas", "Notas", "text-right")}{th("baixas", "Entregas")}{th("peso", "Peso", "text-right")}{th("vol", "Volumes", "text-right")}
                 {th("status", "Status")}{th("sit", "Situação")}
                 <th className="w-12 text-right">Ações</th>
@@ -129,6 +132,7 @@ function CargasPage() {
                     <td>{fmtDate(c.created_at)}</td>
                     <td>{c.motoristas?.nome ?? "—"}</td>
                     <td className="font-mono">{c.veiculos?.placa ?? "—"}</td>
+                    <td className="max-w-[320px]"><span title={cities(c)} className="line-clamp-2">{cities(c) || "—"}</span></td>
                     <td className="text-right">{c.notas_fiscais?.length ?? 0}</td>
                     <td>{["em_rota", "finalizada"].includes(c.status) ? <LoadDeliveryProgress notes={c.notas_fiscais} returned={c.carga_retornos?.length ?? 0} /> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="text-right">{fmtKg(t.peso)}</td>
@@ -151,7 +155,7 @@ function CargasPage() {
                 );
               })}
               {rows.length === 0 && (
-                <tr><td colSpan={11} className="text-center text-muted-foreground py-8">Nenhuma carga encontrada</td></tr>
+                <tr><td colSpan={12} className="text-center text-muted-foreground py-8">Nenhuma carga encontrada</td></tr>
               )}
             </tbody>
           </table>

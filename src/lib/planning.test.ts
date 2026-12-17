@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPlanNotes, cityKey, moveCity, nextPlanNumber, orderedCities, planLayout, planTotals, planTree, splitRomaneios, withWholeRomaneios, type PlanNote } from "./planning";
+import { canPlanNotes, cityKey, loadCities, moveCity, nextPlanNumber, orderedCities, planLayout, planTotals, planTree, splitRomaneios, withWholeRomaneios, type PlanNote } from "./planning";
 
 const n = (id: string, cidade: string, cnpj: string, extra: Partial<PlanNote> = {}): PlanNote =>
   ({ id, numero: id, cliente: `Cliente ${cnpj}`, cnpj_destinatario: cnpj, fornecedor: "F", cidade, uf: "PI", peso: 100, volumes: 2, ...extra });
@@ -43,5 +43,11 @@ describe("planejamento de cargas", () => {
     expect(canPlanNotes([{ status: "separacao", carga_id: "c" }])).toBe(false);
     expect(canPlanNotes([{ status: "disponivel", carga_id: null, recebida: false }])).toBe(false);
     expect(canPlanNotes([])).toBe(false);
+  });
+
+  it("lists a load's cities in the saved map order, then the ones not on the map", () => {
+    const notes = [{ id: "a", numero: "1", cidade: "Brejo", uf: "MA" }, { id: "b", numero: "2", cidade: "Piripiri", uf: "PI" }, { id: "c", numero: "3", cidade: "Altos", uf: "PI" }, { id: "d", numero: "4", cidade: "brejo", uf: "ma" }];
+    expect(loadCities(notes, [{ notas: ["b"] }, { notas: ["a", "gone"] }])).toEqual(["PIRIPIRI/PI", "BREJO/MA", "ALTOS/PI"]);
+    expect(loadCities(notes, null)).toEqual(["ALTOS/PI", "BREJO/MA", "PIRIPIRI/PI"]);
   });
 });

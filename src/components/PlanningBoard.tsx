@@ -34,7 +34,7 @@ export function PlanningBoard({ focus }: { focus?: string | undefined }) {
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [novo, setNovo] = useState(false);
   useEffect(() => { if (focus) setOpen((s) => new Set(s).add(focus)); }, [focus]);
-  const printCols = usePrintColumns("planejamentos", PLAN_PRINT_COLUMNS);
+  const printCols = usePrintColumns("planejamentos-lista", PLAN_PRINT_COLUMNS);
   const print = (list: Planejamento[]) => printCols.ask(() => { if (!list.length) return; if (!printPlans(list, name, supplierName, printCols.selected)) toast.error("Permita pop-ups para imprimir"); });
   const toggle = (set: Set<string>, id: string) => { const s = new Set(set); if (s.has(id)) s.delete(id); else s.add(id); return s; };
 

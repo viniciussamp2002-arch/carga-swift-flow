@@ -1,41 +1,45 @@
 /** Printable "PLANEJAMENTO DE CARGA": operational only, never shows freight and is not the official loading map. */
 import type { SupplierName } from "./supplier-display";
-import { esc, openReport, totalRowHtml } from "./print-report";
+import { esc, openReport, tableHtml, widenColumn } from "./print-report";
+import { pickTable } from "./print-columns";
 import { fmtNum } from "./format";
 import { planTotals, planTree, type PlanNote } from "./planning";
 
 export type PrintablePlan = { numero: string; identificacao: string; observacoes: string; sequencia: string[]; notas: PlanNote[] };
 
-export const PLAN_PRINT_COLUMNS = [{ key: "cliente", label: "Cliente", w: 30 }, { key: "fornecedor", label: "Fornecedor", w: 20 }, { key: "nfs", label: "Notas fiscais", w: 30 }, { key: "peso", label: "Peso (kg)", w: 11, right: true }, { key: "volumes", label: "Volumes", w: 9, right: true }];
+export const PLAN_PRINT_COLUMNS = [{ key: "seq", label: "Seq.", w: 5, right: true }, { key: "cidade", label: "Cidade", w: 17 }, { key: "cliente", label: "Cliente", w: 26 }, { key: "fornecedor", label: "Fornecedor", w: 17 },
+  { key: "nfs", label: "Notas fiscais", w: 19 }, { key: "peso", label: "Peso (kg)", w: 9, right: true }, { key: "volumes", label: "Volumes", w: 7, right: true }];
+const KEYS = PLAN_PRINT_COLUMNS.map((c) => c.key);
+const NFS = KEYS.indexOf("nfs");
 
-/** `columns` limits the printed columns (all when omitted); city headings, subtotals and totals always stay. */
+/** One row per delivery stop (client in a city), in the planned city order: the same flat grid as the Notas Fiscais print. */
+export function planRows(p: PrintablePlan, clientName: (n: PlanNote) => string, supplierName: SupplierName = value => value ?? ""): string[][] {
+  let seq = 0;
+  return planTree(p.notas, p.sequencia, clientName).flatMap((c) => c.clientes.map((cl) => [
+    String(++seq), c.key,
+    `${cl.nome}${cl.romaneios.length ? ` (Romaneio ${cl.romaneios.join(", ")} — Rancheiro)` : ""}`,
+    [...new Set(cl.notas.map(n => supplierName(n.fornecedor, n.cnpj_emissor)).filter(Boolean))].join(", ") || "—",
+    cl.notas.map((n) => n.numero).join(", "), fmtNum(cl.peso, 2), fmtNum(cl.volumes),
+  ]));
+}
+
+/** `columns` limits the printed columns (all when omitted); each total sits under its own column. */
 export function planReportHtml(plans: PrintablePlan[], clientName: (n: PlanNote) => string, supplierName: SupplierName = value => value ?? "", columns?: string[]): string {
-  const picked = PLAN_PRINT_COLUMNS.filter((c) => columns?.includes(c.key));
-  const cols = picked.length ? picked : PLAN_PRINT_COLUMNS;
-  const width = cols.reduce((a, c) => a + c.w, 0);
-  const text = cols.filter((c) => !c.right).length;
-  const nums = (peso: number, volumes: number) => cols.filter((c) => c.right).map((c) => ({ label: c.label, value: c.key === "peso" ? fmtNum(peso, 2) : fmtNum(volumes) }));
   return plans.map((p, i) => {
     const t = planTotals(p.notas);
-    const rows = planTree(p.notas, p.sequencia, clientName).map((c) => `
-      <tr><th colspan="${cols.length}">${esc(c.key)}</th></tr>
-      ${c.clientes.map((cl) => { const cell: Record<string, string> = {
-        cliente: `${esc(cl.nome)}${cl.romaneios.length ? ` <b>(Romaneio ${esc(cl.romaneios.join(", "))} — Rancheiro)</b>` : ""}`,
-        fornecedor: esc([...new Set(cl.notas.map(n => supplierName(n.fornecedor, n.cnpj_emissor)).filter(Boolean))].join(", ") || "—"),
-        nfs: esc(cl.notas.map((n) => n.numero).join(", ")), peso: fmtNum(cl.peso, 2), volumes: fmtNum(cl.volumes) };
-        return `<tr>${cols.map((col) => `<td${col.right ? ' class="r"' : ""}>${cell[col.key]}</td>`).join("")}</tr>`; }).join("")}
-      ${totalRowHtml(`Subtotal ${c.key} — ${c.notas} NF(s)`, text, nums(c.peso, c.volumes))}`).join("");
+    const rows = planRows(p, clientName, supplierName);
+    const table = pickTable(KEYS, columns?.length ? columns : KEYS, {
+      head: PLAN_PRINT_COLUMNS.map((c) => c.label), rows, right: PLAN_PRINT_COLUMNS.flatMap((c, at) => (c.right ? [at] : [])),
+      widths: PLAN_PRINT_COLUMNS.map((c) => c.w), fit: NFS, totals: KEYS.map((k) => k === "peso" ? fmtNum(t.peso, 2) : k === "volumes" ? fmtNum(t.volumes) : ""),
+    });
+    const widths = table.widths && table.fit != null ? widenColumn(table.widths, table.fit, table.rows.map((r) => String(r[table.fit!] ?? ""))) : table.widths;
     return `<h2${i ? ' style="page-break-before:always"' : ""}>PLANEJAMENTO DE CARGA Nº ${esc(p.numero)}${p.identificacao ? ` — ${esc(p.identificacao)}` : ""}</h2>
-      <p>Cidades: ${t.cidades.length} | Clientes: ${t.clientes} | Notas fiscais: ${t.notas} | Peso total: ${fmtNum(t.peso, 2)} kg | Volumes totais: ${fmtNum(t.volumes)}</p>
+      <p>Cidades: ${t.cidades.length} | Clientes: ${t.clientes} | NFs: ${t.notas}</p>
       ${p.observacoes ? `<p>Observações: ${esc(p.observacoes)}</p>` : ""}
-      <table class="fixed"><colgroup>${cols.map((c) => `<col style="width:${((c.w / width) * 100).toFixed(2)}%">`).join("")}</colgroup>
-      <thead><tr>${cols.map((c) => `<th${c.right ? ' class="r"' : ""}>${esc(c.label)}</th>`).join("")}</tr></thead>
-      <tbody>${rows || `<tr><td colspan="${cols.length}">Planejamento sem notas.</td></tr>`}
-      ${totalRowHtml(`TOTAL DO PLANEJAMENTO ${p.numero}`, text, nums(t.peso, t.volumes))}</tbody></table>
-      <p>Documento preliminar para análise da composição das carradas. Não substitui o mapa oficial de carregamento.</p>`;
+      ${rows.length ? tableHtml(table.head, table.rows, table.right, widths, table.fit, table.totals) : "<p>Planejamento sem notas.</p>"}`;
   }).join("");
 }
 
 export function printPlans(plans: PrintablePlan[], clientName: (n: PlanNote) => string, supplierName: SupplierName = value => value ?? "", columns?: string[]): boolean {
-  return openReport("PLANEJAMENTO DE CARGA", [`${plans.length} planejamento(s)`], planReportHtml(plans, clientName, supplierName, columns));
+  return openReport("PLANEJAMENTO DE CARGA", [`${plans.length} planejamento(s) — documento preliminar, não substitui o mapa oficial de carregamento`], planReportHtml(plans, clientName, supplierName, columns));
 }
