@@ -27,7 +27,7 @@ import { EditableFreight } from "@/components/ManualFreight";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
 import { useAuth } from "@/hooks/useAuth";
 import { useClientAliases } from "@/hooks/useClientAliases";
-import { cobrancaSaldo, financeStage, inPeriod, itemPayments, monthRange, supplierFinanceCards, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "@/lib/billing";
+import { chargedItemValue, cobrancaSaldo, financeStage, inPeriod, itemPayments, monthRange, supplierFinanceCards, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "@/lib/billing";
 import { BILLING_DOC_LABEL, suggestBillingDocument } from "@/lib/billing-doc";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
 import { tabularPdf, downloadBlob } from "@/lib/occurrence-pdf";
@@ -390,7 +390,7 @@ function Reports({ rows, data, back }: { rows: (FinRow & { raw: any })[]; data: 
     const dateRef = f.base === "entrega" ? r.data_entrega : f.base === "envio" ? c?.enviada_em : lastPay;
     if ((f.de || f.ate) && !inPeriod(dateRef, f.de, f.ate)) return [];
     const recebido = pays.reduce((s, p) => s + p.valor, 0);
-    return [{ r, st, c, recebido, lastPay, valor: c && it ? Number(it.valor) : r.valor_frete }];
+    return [{ r, st, c, recebido, lastPay, valor: c && it ? chargedItemValue(it, c) : r.valor_frete }];
   });
   const sum = (fn: (l: typeof lines[number]) => number) => lines.reduce((s, l) => s + fn(l), 0);
   const tot = { notas: lines.length, pend: sum((l) => (l.st === "pendente" && l.r.calculado ? l.valor : 0)), env: sum((l) => (l.st !== "pendente" ? l.valor : 0)), rec: sum((l) => l.recebido) };

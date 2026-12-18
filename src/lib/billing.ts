@@ -3,7 +3,7 @@ import type { PaymentAllocation } from "./billing-documents";
 
 /** Billing flow per supplier: delivered note → Pendentes de envio → Enviadas para cobrança → Pagas. */
 export type FinRow = { id: string; fornecedor_id: string | null; previsao: boolean; valor_frete: number; calculado: boolean; entregue: boolean; fornecedor_nome: string; data_entrega: string | null };
-export type Cobranca = { id: string; numero: number; fornecedor_id: string | null; fornecedor_nome: string; enviada_em: string; valor_total: number; situacao: string; paga_em: string | null; titulo?: string | null; boleto_numero?: string | null; boleto_vencimento?: string | null };
+export type Cobranca = { id: string; numero: number; fornecedor_id: string | null; fornecedor_nome: string; enviada_em: string; valor_total: number; situacao: string; paga_em: string | null; titulo?: string | null; boleto_numero?: string | null; boleto_vencimento?: string | null; extras?: unknown };
 export type Item = { cobranca_id: string; financeiro_id: string; nota_id: string; valor: number; ativo: boolean; pago_individual?: boolean; pago_em?: string | null };
 export type Pagamento = { id: string; cobranca_id: string; data_pagamento: string; valor: number; estornado: boolean };
 export type Stage = "pendente" | "enviada" | "paga";
@@ -23,10 +23,19 @@ export function cobrancaSaldo(c: { id: string; valor_total: number }, pagamentos
 }
 
 /** Exact per-note movements for document payments; retain proportional legacy handling only for unallocated payments. */
+export function chargedItemValue(item: Item, c: Cobranca): number {
+  const extras: unknown[] = Array.isArray(c.extras) ? c.extras : [];
+  return extras.reduce<Decimal>((s, e) => {
+    if (!e || typeof e !== "object" || !("nota_id" in e) || e.nota_id !== item.nota_id || !("valor" in e)) return s;
+    const valor = Number(e.valor);
+    return Number.isFinite(valor) && valor >= 0 ? s.plus(valor) : s;
+  }, new Decimal(item.valor)).toDecimalPlaces(2).toNumber();
+}
+
 export function itemPayments(item: Item, c: Cobranca, pagamentos: Pagamento[], allocations: PaymentAllocation[]) {
   return pagamentos.filter((p) => p.cobranca_id === c.id && !p.estornado).flatMap((p) => {
     const linked = allocations.filter((a) => a.pagamento_id === p.id && a.cobranca_id === c.id);
-    const valor = linked.length ? linked.filter((a) => a.financeiro_id === item.financeiro_id).reduce((s, a) => s.plus(a.valor), new Decimal(0)) : Number(c.valor_total) > 0 ? new Decimal(p.valor).times(item.valor).div(c.valor_total) : new Decimal(0);
+    const valor = linked.length ? linked.filter((a) => a.financeiro_id === item.financeiro_id).reduce((s, a) => s.plus(a.valor), new Decimal(0)) : Number(c.valor_total) > 0 ? new Decimal(p.valor).times(chargedItemValue(item, c)).div(c.valor_total) : new Decimal(0);
     return valor.greaterThan(0) ? [{ data: p.data_pagamento, valor: valor.toDecimalPlaces(2).toNumber() }] : [];
   });
 }

@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { cobrancaSaldo, financeStage, inPeriod, itemPayments, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "./billing";
+import { chargedItemValue, cobrancaSaldo, financeStage, inPeriod, itemPayments, supplierKey, type Cobranca, type FinRow, type Item, type Pagamento } from "./billing";
 import type { PaymentAllocation } from "./billing-documents";
 
 /**
@@ -40,8 +40,8 @@ export function buildLines(notes: DashNote[], items: Item[], cobrancas: Cobranca
     const stage: DashStage = financeStage(note, it, cob) ?? "previsto";
     if (f.situacao && f.situacao !== stage) continue;
     const charged = !!it && !!cob && stage !== "pendente" && stage !== "previsto";
-    const valor = charged ? Number(it.valor) : note.calculado ? note.valor_frete : 0;
-    const share = charged && Number(cob.valor_total) > 0 ? D(it.valor).div(cob.valor_total) : new Decimal(0);
+    const valor = charged ? chargedItemValue(it, cob) : note.calculado ? note.valor_frete : 0;
+    const share = charged && Number(cob.valor_total) > 0 ? D(valor).div(cob.valor_total) : new Decimal(0);
     const pays = charged ? itemPayments(it, cob, pagamentos, allocations) : [];
     const exact = charged && allocations.some((a) => a.cobranca_id === cob.id);
     const aberto = charged && stage === "enviada" ? exact ? D(valor).minus(sum(pays, (p) => p.valor)).toDecimalPlaces(2).toNumber() : D(cobrancaSaldo(cob, pagamentos).saldo).times(share).toDecimalPlaces(2).toNumber() : 0;

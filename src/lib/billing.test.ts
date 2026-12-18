@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cobrancaSaldo, financeStage, monthRange, supplierFinanceCards, type FinRow } from "./billing";
+import { chargedItemValue, cobrancaSaldo, financeStage, itemPayments, monthRange, supplierFinanceCards, type FinRow } from "./billing";
 const f = (id: string, p: Partial<FinRow> = {}): FinRow => ({ id, fornecedor_id: "S", previsao: false, valor_frete: 100, calculado: true, entregue: true, fornecedor_nome: "Sup", data_entrega: "2026-11-10", ...p });
 describe("billing", () => {
+  it("Lopes inclui apenas os serviços salvos da própria nota no envio e recebimento", () => {
+    const item = { cobranca_id: "c", financeiro_id: "f", nota_id: "n", valor: 100, ativo: true };
+    const c = { id: "c", numero: 1, fornecedor_id: "S", fornecedor_nome: "Lopes", enviada_em: "2026-12-18", valor_total: 170, situacao: "paga", paga_em: "2026-12-18", extras: [{ nota_id: "n", valor: 50 }, { nota_id: "n", valor: 20 }, { nota_id: "outra", valor: 80 }] };
+    const pays = [{ id: "p", cobranca_id: "c", data_pagamento: "2026-12-18", valor: 170, estornado: false }];
+    expect(chargedItemValue(item, c)).toBe(170);
+    expect(itemPayments(item, c, pays, [])).toEqual([{ data: "2026-12-18", valor: 170 }]);
+    expect(chargedItemValue(item, { ...c, extras: [] })).toBe(100);
+    expect(itemPayments(item, c, pays, [{ pagamento_id: "p", cobranca_id: "c", financeiro_id: "f", valor: 40 }])).toEqual([{ data: "2026-12-18", valor: 40 }]);
+  });
   it("only confirmed deliveries become pending; photo-only previews do not", () => {
     expect(financeStage(f("1"), undefined, undefined)).toBe("pendente");
     expect(financeStage(f("1", { previsao: true }), undefined, undefined)).toBeNull();
