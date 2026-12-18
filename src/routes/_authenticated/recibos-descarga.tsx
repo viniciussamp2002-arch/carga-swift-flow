@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHeader } from "@/components/PageHeader";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NotaLinks } from "@/components/Consulta";
+import { UnloadReceiptDialog } from "@/components/UnloadReceiptDialog";
 import { RECEIPT_STATUS } from "@/lib/office-mobile";
 import { fmtBRL, fmtDate, fmtDateTime } from "@/lib/format";
 
@@ -24,11 +25,12 @@ const d = (v: string | null | undefined) => (v ? fmtDate(v.slice(0, 10) + "T12:0
 const TONE: Record<string, string> = { nao_cobrado: "bg-warning/20 text-warning-foreground", cobrado: "bg-info/15 text-info", recebido: "bg-success/15 text-success" };
 
 function Receipts() {
-  const { canFinance, canWrite } = useAuth();
+  const { canFinance, canWrite, user } = useAuth();
   const qc = useQueryClient();
   const [situacao, setSituacao] = useState("");
   const [busca, setBusca] = useState("");
-  const [image, setImage] = useState<string | null>(null);
+  const [image, setImage] = useState<{ url: string; pdf: boolean } | null>(null);
+  const [novo, setNovo] = useState(false);
   const { data = [], isPending, error } = useQuery({
     queryKey: ["recibos-descarga-cliente"], enabled: canFinance,
     queryFn: async () => { const r = await supabase.from("recibos_descarga_cliente").select("*,recibo_descarga_cliente_notas(notas_fiscais(id,numero))").order("numero", { ascending: false }); if (r.error) throw r.error; return r.data as any[]; },
@@ -45,12 +47,13 @@ function Receipts() {
   }
   async function view(r: any) {
     const res = await supabase.storage.from("comprovantes").createSignedUrl(r.comprovante_path, 600);
-    if (res.data) setImage(res.data.signedUrl); else toast.error("Comprovante disponível apenas para o escritório");
+    if (res.data) setImage({ url: res.data.signedUrl, pdf: /\.pdf$/i.test(r.comprovante_path) }); else toast.error("Comprovante disponível apenas para o escritório");
   }
   return <div>
-    <PageHeader title="Recibos de Descarga no Cliente" subtitle="Cada recibo tem um único valor, mesmo vinculado a várias notas. O cadastro é feito pelo Portal Mobile do Escritório."
+    <PageHeader title="Recibos de Descarga no Cliente" subtitle="Cada recibo tem um único valor, mesmo vinculado a várias notas. Cadastre aqui pelo número da nota, na baixa da entrega ou pelo Portal Mobile do Escritório."
       actions={<><Input aria-label="Buscar recibo" className="h-8 w-52" placeholder="Buscar nº, cliente ou NF" value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <select aria-label="Situação da cobrança" className="h-8 border rounded-md px-2 bg-background text-sm" value={situacao} onChange={(e) => setSituacao(e.target.value)}><option value="">Todas as situações</option>{Object.entries(RECEIPT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="cancelado">Cancelados</option></select></>} />
+        <select aria-label="Situação da cobrança" className="h-8 border rounded-md px-2 bg-background text-sm" value={situacao} onChange={(e) => setSituacao(e.target.value)}><option value="">Todas as situações</option>{Object.entries(RECEIPT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="cancelado">Cancelados</option></select>
+        {canWrite && <Button size="sm" className="h-8" onClick={() => setNovo(true)}><Plus className="h-4 w-4" />Novo recibo</Button>}</>} />
     {error && <p className="text-sm text-destructive mb-2">Não foi possível carregar os recibos.</p>}
     <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
       <thead><tr><th>Nº</th><th>Data da descarga</th><th>Cliente</th><th>Notas fiscais</th><th>Situação</th><th>Cobrado em</th><th>Recebido em</th><th>Registrado por</th><th>Observação</th><th className="text-right">Valor</th><th className="w-10" /></tr></thead>
@@ -68,6 +71,7 @@ function Receipts() {
         {!rows.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">{isPending ? "Carregando…" : "Nenhum recibo de descarga registrado."}</td></tr>}</tbody>
       <tfoot><tr className="font-bold border-t-2"><td colSpan={9}>{rows.length} recibos</td><td className="text-right">{fmtBRL(total)}</td><td /></tr></tfoot>
     </table></div>
-    <Dialog open={!!image} onOpenChange={(o) => !o && setImage(null)}><DialogContent className="max-w-3xl max-h-[92vh] overflow-auto"><DialogHeader><DialogTitle>Comprovante do recibo</DialogTitle></DialogHeader>{image && <img src={image} alt="Recibo de descarga fotografado" className="w-full" />}</DialogContent></Dialog>
+    <Dialog open={!!image} onOpenChange={(o) => !o && setImage(null)}><DialogContent className="max-w-3xl max-h-[92vh] overflow-auto"><DialogHeader><DialogTitle>Comprovante do recibo</DialogTitle></DialogHeader>{image && (image.pdf ? <a className="text-primary underline" href={image.url} target="_blank" rel="noreferrer">Abrir o PDF do recibo</a> : <img src={image.url} alt="Recibo de descarga fotografado" className="w-full" />)}</DialogContent></Dialog>
+    {novo && user && <UnloadReceiptDialog userId={user.id} onClose={() => setNovo(false)} />}
   </div>;
 }

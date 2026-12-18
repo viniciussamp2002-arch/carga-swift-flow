@@ -231,3 +231,6 @@
 ## NORSAL — financeiro 18/12
 - [x] Manter CT-e/NFS-e e colocar Frete total após Descarga e Diária, com frete original separado.
 - [x] Somar descarga e diária ao total sem alterar frete ou base do imposto; envio específico com serviços por nota. 11 testes passaram; tela e envio conferidos com respostas simuladas, sem criar cobranças reais.
+
+## Recibos de descarga — cadastro manual 18/12
+- [x] Cadastrar na aba (nota, produtos, anexo, valor) e após a baixa; valor refletido na Descarga do Financeiro. Cadastro na aba conferido no navegador com respostas simuladas (sem criar recibos reais); o passo do recibo após a baixa compilou, mas não foi exercitado no navegador.

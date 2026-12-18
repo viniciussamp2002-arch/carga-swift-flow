@@ -12,6 +12,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { officeDeliveryReady } from "@/lib/office-delivery";
 import { canOfficeDeliverNote } from "@/lib/load-lifecycle";
+import { UnloadReceiptDialog } from "@/components/UnloadReceiptDialog";
 
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza" }).format(new Date());
 
@@ -23,7 +24,9 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
   const [file, setFile] = useState<File | null>(null);
   const [obs, setObs] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setData(hoje()); setMotorista(""); setVeiculo(""); setFile(null); setObs(""); } }, [open, nota?.id]);
+  const [recibo, setRecibo] = useState(false);
+  const [etapaRecibo, setEtapaRecibo] = useState(false);
+  useEffect(() => { if (open) { setData(hoje()); setMotorista(""); setVeiculo(""); setFile(null); setObs(""); setRecibo(false); setEtapaRecibo(false); } }, [open, nota?.id]);
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const { data: mots = [] } = useQuery({ queryKey: ["baixa-motoristas"], enabled: open, queryFn: async () => (await supabase.from("motoristas").select("id,nome,ativo").eq("ativo", true).order("nome")).data ?? [] });
@@ -66,9 +69,12 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
       if (error) throw error;
       toast.success(`NF ${nota.numero} entregue — enviada para Notas Entregues`);
       qc.invalidateQueries();
-      onClose();
+      if (recibo) setEtapaRecibo(true); else onClose();
     } catch (e: any) { toast.error(e.message ?? "Erro na baixa"); } finally { setBusy(false); }
   };
+
+  // The delivery is already saved at this point; the receipt is a separate record linked to the same note.
+  if (etapaRecibo) return <UnloadReceiptDialog userId={userId} preNotes={[{ id: nota.id, numero: String(nota.numero), cliente: nota.cliente, fornecedor: nota.fornecedor, cnpj_emissor: nota.cnpj_emissor, cidade: nota.cidade, uf: nota.uf }]} onClose={onClose} />;
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
@@ -103,10 +109,11 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
             ? <a className="text-primary underline" href={preview} target="_blank" rel="noreferrer">Visualizar PDF anexado</a>
             : <img src={preview} alt="Prévia do canhoto" className="max-h-56 rounded border object-contain" />)}
           <div><Label>Observação</Label><Textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} /></div>
+          <label className="flex items-center gap-2 rounded-md border bg-card p-2"><input type="checkbox" className="h-4 w-4" checked={recibo} onChange={(e) => setRecibo(e.target.checked)} />Esta entrega possui recibo de descarga no cliente</label>
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button>
-          <Button disabled={!ok} onClick={confirmar}>{busy ? "Registrando…" : "Confirmar baixa de entrega"}</Button>
+          <Button disabled={!ok} onClick={confirmar}>{busy ? "Registrando…" : recibo ? "Confirmar baixa e lançar recibo" : "Confirmar baixa de entrega"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
