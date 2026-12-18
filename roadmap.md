@@ -223,3 +223,7 @@
 
 ## Lopes — boleto no envio 18/12
 - [x] Número e vencimento obrigatórios na confirmação; dados preservados na cobrança enviada, sem alterar valores ou cobranças anteriores. 19 testes passaram e confirmação conferida no navegador com respostas simuladas, sem criar cobranças reais.
+
+## Financeiro por fornecedor — linhas e filtros 18/12
+- [x] Alternar linhas/cartões e filtrar fornecedores pelas etapas existentes, mantendo valores e acesso.
+- [x] Conferir filtros, alternância, recarga, seleção por coluna, abertura do fornecedor e tela móvel com dados simulados; 11 testes passaram, sem criar cobranças reais.

@@ -33,8 +33,16 @@ import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
 import { tabularPdf, downloadBlob } from "@/lib/occurrence-pdf";
 import { isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesReceipts, LOPES_PRINT_COLUMNS, openLopesSheet } from "@/lib/lopes-billing";
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
+import { matchesSupplierFinanceStatus } from "@/lib/supplier-finance-filter";
 
 export const Route = createFileRoute("/_authenticated/financeiro")({
+  validateSearch: (s: Record<string, unknown>): { supplierView?: string; supplierStatus?: string; supplierQuery?: string; supplierFilters?: ColFilters; supplierSort?: ColSort } => ({
+    ...(typeof s["supplierView"] === "string" ? { supplierView: s["supplierView"] } : {}),
+    ...(typeof s["supplierStatus"] === "string" ? { supplierStatus: s["supplierStatus"] } : {}),
+    ...(typeof s["supplierQuery"] === "string" ? { supplierQuery: s["supplierQuery"] } : {}),
+    ...(s["supplierFilters"] && typeof s["supplierFilters"] === "object" && !Array.isArray(s["supplierFilters"]) ? { supplierFilters: Object.fromEntries(Object.entries(s["supplierFilters"]).filter(([, v]) => Array.isArray(v) && v.every((x) => typeof x === "string"))) } : {}),
+    ...(s["supplierSort"] && typeof s["supplierSort"] === "object" && "key" in s["supplierSort"] && typeof s["supplierSort"].key === "string" && "dir" in s["supplierSort"] && (s["supplierSort"].dir === "asc" || s["supplierSort"].dir === "desc") ? { supplierSort: { key: s["supplierSort"].key, dir: s["supplierSort"].dir } } : {}),
+  }),
   head: () => pageHead("Financeiro", "Cobranças de frete por fornecedor: pendentes de envio, enviadas e pagas."),
   component: Finance,
 });
@@ -83,6 +91,12 @@ function useFinanceData(enabled: boolean) {
 }
 
 function Finance() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const supplierView = search.supplierView === "cards" ? "cards" : "rows";
+  const filters = search.supplierFilters ?? {};
+  const sort = search.supplierSort ?? null;
+  const updateOverview = (next: Partial<typeof search>) => navigate({ to: ".", replace: true, search: (prev) => ({ ...prev, ...next }) });
   const { canFinance } = useAuth();
   const supplierName = useSupplierNames();
   const [month, setMonth] = useState(today().slice(0, 7));
@@ -96,6 +110,12 @@ function Finance() {
   if (error || !data) return <p className="text-sm text-destructive">Não foi possível carregar o financeiro.</p>;
   const { from, to } = monthRange(month);
   const cards = supplierFinanceCards(rows, data.items, data.cobrancas, data.pagamentos, from, to);
+  const namedCards = cards.map((c) => ({ ...c, nome: supplierName(c.nome, null, c.key) }));
+  type Card = (typeof namedCards)[number];
+  const getters: Getters<Card> = { nome: (c) => c.nome, pendente: (c) => fmtBRL(c.pendValor), enviada: (c) => fmtBRL(c.envSaldo), paga: (c) => fmtBRL(c.pagValor), calculo: (c) => String(c.pendCalculo) };
+  const overviewBase = namedCards.filter((c) => matchesSupplierFinanceStatus(c, search.supplierStatus ?? "all") && c.nome.toLocaleLowerCase("pt-BR").includes((search.supplierQuery ?? "").trim().toLocaleLowerCase("pt-BR")));
+  const visibleCards = sortRows(applyColumnFilters(overviewBase, filters, getters), sort, getters, { pendente: (c) => c.pendValor, enviada: (c) => c.envSaldo, paga: (c) => c.pagValor, calculo: (c) => c.pendCalculo });
+  const overviewTh = (label: string, colKey: string) => <FilterTh key={colKey} label={label} colKey={colKey} filters={filters} setFilters={(supplierFilters) => updateOverview({ supplierFilters })} sort={sort} setSort={(supplierSort) => updateOverview({ supplierSort })} options={() => cascadeOptions(overviewBase, filters, getters, colKey)} />;
   if (reports) return <Reports rows={rows} data={data} back={() => setReports(false)} />;
   if (supplier) { const card = cards.find((c) => c.key === supplier); return <SupplierArea supplierKeyValue={supplier} nome={supplierName(card?.nome ?? "Fornecedor", null, card?.key)} rows={rows} data={data} back={() => setSupplier(null)} />; }
   const tabs = <div className="flex gap-1 border-b mb-3" role="tablist">{([["fornecedores", "Fornecedores"], ["dashboard", "Dashboard Financeiro"]] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`px-3 py-1.5 text-sm -mb-px border-b-2 ${view === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{l}</button>)}</div>;
@@ -109,16 +129,26 @@ function Finance() {
       actions={<><div className="flex items-center gap-1"><Label className="text-xs">Pagamentos do mês</Label><Input aria-label="Mês dos pagamentos" type="month" className="h-9 w-40" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
         <Button variant="outline" onClick={() => setReports(true)}>Relatórios</Button></>} />
     {tabs}
-    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {cards.map((c) => <button key={c.key} type="button" onClick={() => setSupplier(c.key)} className="text-left bg-card border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow flex flex-col gap-2">
-        <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{supplierName(c.nome, null, c.key)}</div>
+    <div className="flex flex-wrap items-end gap-2 mb-3">
+      <div className="min-w-0 flex-1 sm:flex-none"><Label htmlFor="supplier-query" className="text-xs">Fornecedor</Label><Input id="supplier-query" aria-label="Buscar fornecedor" placeholder="Buscar fornecedor…" className="h-9 sm:w-64" value={search.supplierQuery ?? ""} onChange={(e) => updateOverview({ supplierQuery: e.target.value })} /></div>
+      <div><Label htmlFor="supplier-status" className="text-xs">Situação</Label><select id="supplier-status" aria-label="Filtrar fornecedores por situação" className="block h-9 max-w-full rounded border bg-background px-2 text-sm" value={search.supplierStatus ?? "all"} onChange={(e) => updateOverview({ supplierStatus: e.target.value })}><option value="all">Todas as situações</option><option value="pendente">Pendentes de envio</option><option value="enviada">Enviadas — aguardando pagamento</option><option value="aberta">Com qualquer pendência</option><option value="calculo">Com cálculo pendente</option><option value="paga">Com pagamentos no mês</option></select></div>
+      <div className="flex gap-1" role="group" aria-label="Visualização dos fornecedores"><Button variant={supplierView === "rows" ? "default" : "outline"} aria-pressed={supplierView === "rows"} onClick={() => updateOverview({ supplierView: "rows" })}>Por linha</Button><Button variant={supplierView === "cards" ? "default" : "outline"} aria-pressed={supplierView === "cards"} onClick={() => updateOverview({ supplierView: "cards" })}>Cartões</Button></div>
+      {(search.supplierQuery || search.supplierStatus && search.supplierStatus !== "all" || hasActiveFilters(filters) || sort) && <Button variant="ghost" onClick={() => updateOverview({ supplierQuery: "", supplierStatus: "all", supplierFilters: {}, supplierSort: null })}>Limpar filtros</Button>}
+      <span className="text-xs text-muted-foreground sm:ml-auto">{visibleCards.length} de {cards.length} fornecedor(es)</span>
+    </div>
+    {supplierView === "rows" ? <div className="overflow-x-auto border rounded"><table className="data-table w-full" aria-label="Resumo financeiro por fornecedor"><thead><tr>{overviewTh("Fornecedor", "nome")}{overviewTh("Pendentes de envio", "pendente")}{overviewTh("Enviadas para cobrança · saldo", "enviada")}{overviewTh(`Pagamentos em ${month.split("-").reverse().join("/")}`, "paga")}{overviewTh("Cálculo pendente", "calculo")}</tr></thead><tbody>
+      {visibleCards.map((c) => <tr key={c.key} className="cursor-pointer hover:bg-muted/50" onClick={() => setSupplier(c.key)}><td className="min-w-44"><button type="button" className="text-left font-semibold text-primary underline decoration-dotted" onClick={(e) => { e.stopPropagation(); setSupplier(c.key); }}>{c.nome}</button></td><td className="text-right whitespace-nowrap"><b>{fmtBRL(c.pendValor)}</b><span className="ml-2 text-xs text-muted-foreground">{c.pendNotas} NF</span></td><td className="text-right whitespace-nowrap"><b>{fmtBRL(c.envSaldo)}</b><span className="ml-2 text-xs text-muted-foreground">{c.envNotas} NF</span></td><td className="text-right whitespace-nowrap"><b className="text-success">{fmtBRL(c.pagValor)}</b><span className="ml-2 text-xs text-muted-foreground">{c.pagNotas} NF pagas</span></td><td className="text-right text-xs">{c.pendCalculo ? <span className="text-warning-foreground">{c.pendCalculo} NF (não somadas)</span> : "—"}</td></tr>)}
+      {!visibleCards.length && <tr><td colSpan={5} className="text-center text-muted-foreground py-6">{cards.length ? "Nenhum fornecedor corresponde aos filtros." : "Nenhuma nota entregue ou cobrança registrada ainda."}</td></tr>}
+    </tbody></table></div> : <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {visibleCards.map((c) => <button key={c.key} type="button" onClick={() => setSupplier(c.key)} className="text-left bg-card border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow flex flex-col gap-2">
+        <div className="text-base font-bold leading-tight line-clamp-2 min-h-[2.5rem]">{c.nome}</div>
         <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Pendentes de envio</div><div className="flex justify-between"><span>{c.pendNotas} NF</span><b>{fmtBRL(c.pendValor)}</b></div>
           {c.pendCalculo > 0 && <div className="text-[11px] text-warning-foreground">{c.pendCalculo} NF com cálculo pendente (não somadas)</div>}</div>
         <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Enviadas para cobrança</div><div className="flex justify-between"><span>{c.envNotas} NF</span><b>{fmtBRL(c.envSaldo)}</b></div></div>
         <div className="rounded border p-2"><div className="text-[10px] uppercase text-muted-foreground">Pagas em {month.split("-").reverse().join("/")}</div><div className="flex justify-between"><span>{c.pagNotas} NF</span><b className="text-success">{fmtBRL(c.pagValor)}</b></div></div>
       </button>)}
-      {!cards.length && <p className="text-sm text-muted-foreground col-span-full">Nenhuma nota entregue ou cobrança registrada ainda.</p>}
-    </div>
+      {!visibleCards.length && <p className="text-sm text-muted-foreground col-span-full">{cards.length ? "Nenhum fornecedor corresponde aos filtros." : "Nenhuma nota entregue ou cobrança registrada ainda."}</p>}
+    </div>}
   </div>;
 }
 
