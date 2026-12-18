@@ -3268,6 +3268,10 @@ export type Database = {
         }
         Returns: string
       }
+      enviar_cobranca_norsal: {
+        Args: { _data: string; _financeiros: string[]; _obs: string }
+        Returns: string
+      }
       enviar_cobranca_pallet: {
         Args: {
           _carrada: number

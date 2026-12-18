@@ -617,6 +617,13 @@
       "when": 1797605740652,
       "tag": "0087_lopes_boleto_envio",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797612383071,
+      "tag": "0088_norsal_cobranca_servicos",
+      "breakpoints": true
     }
   ]
 }

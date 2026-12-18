@@ -227,3 +227,7 @@
 ## Financeiro por fornecedor — linhas e filtros 18/12
 - [x] Alternar linhas/cartões e filtrar fornecedores pelas etapas existentes, mantendo valores e acesso.
 - [x] Conferir filtros, alternância, recarga, seleção por coluna, abertura do fornecedor e tela móvel com dados simulados; 11 testes passaram, sem criar cobranças reais.
+
+## NORSAL — financeiro 18/12
+- [x] Manter CT-e/NFS-e e colocar Frete total após Descarga e Diária, com frete original separado.
+- [x] Somar descarga e diária ao total sem alterar frete ou base do imposto; envio específico com serviços por nota. 11 testes passaram; tela e envio conferidos com respostas simuladas, sem criar cobranças reais.

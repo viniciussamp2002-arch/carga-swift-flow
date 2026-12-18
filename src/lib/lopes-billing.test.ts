@@ -31,3 +31,10 @@ it("envio Lopes exige número e vencimento do boleto", () => {
   expect(lopesBoletoValid("BL-123", "")).toBe(false);
   expect(lopesBoletoValid("1".repeat(101), "2026-12-30")).toBe(false);
 });
+
+it("NORSAL soma os serviços depois do frete já tributado, preservando o valor original", () => {
+  // Frete já calculado de 125; descarga 50 e diária 20 não recebem novo imposto.
+  const manual = new Map([["nf-norsal", { descarga: 50, diaria: 20 }]]);
+  expect(lopesAmounts("nf-norsal", 125, manual, [])).toEqual({ frete: 125, descarga: 50, diaria: 20, total: 195 });
+  expect(lopesAmounts("nf-norsal", null, manual, []).total).toBeNull();
+});
