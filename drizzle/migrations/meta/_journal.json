@@ -596,6 +596,20 @@
       "when": 1797509912848,
       "tag": "0084_paqueta_boleto_cobranca",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797601254843,
+      "tag": "0085_lopes_cobranca_servicos",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797601451799,
+      "tag": "0086_lopes_extras_envio",
+      "breakpoints": true
     }
   ]
 }

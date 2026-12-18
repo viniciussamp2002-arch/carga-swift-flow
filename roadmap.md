@@ -216,3 +216,7 @@
 ## Planilha de chaves — 18/12
 - [x] Modelo Excel com chaves em texto, validação e busca em lote na janela existente.
 - [x] Importação individual/agrupada em Notas e Cargas de Entrada. 409 testes passaram; download, perda de dígitos, chaves repetidas, falhas isoladas, dois modos no Depósito e portal móvel conferidos com respostas simuladas, sem inserir notas reais. Revisão corrigiu a oferta de agrupamento no portal (individual).
+
+## Lopes — 18/12
+- [x] Somar serviços ao frete exibido e enviado, preservando cobranças anteriores; recibos compartilhados divididos sem duplicar.
+- [x] Folha detalhada com dados da Transmerida, escolha de colunas e totais. Tela, edição de serviços, seleção escondida por busca, impressão e envio conferidos com respostas simuladas, sem cobranças reais; 412 testes passaram. Impressora física não testada.

@@ -1,0 +1,26 @@
+import { expect, it } from "vitest";
+import { isLopesSupplier, lopesAmounts, lopesSheetTable } from "./lopes-billing";
+
+it("Lopes soma descarga e diária ao frete, sem converter cálculo pendente em zero", () => {
+  const manual = new Map([["a", { descarga: 50, diaria: 20 }]]);
+  expect(lopesAmounts("a", 100, manual, []).total).toBe(170);
+  expect(lopesAmounts("a", null, manual, []).total).toBeNull();
+  expect(isLopesSupplier("74.175.159/0001-83")).toBe(true);
+  expect(isLopesSupplier("14.515.522/0001-30")).toBe(false);
+});
+
+it("recibo compartilhado é somado uma vez, com centavos preservados, e manual prevalece", () => {
+  const rec = [{ id: "r", numero: 1, valor: 100.01, notas: ["b", "a"] }];
+  expect(lopesAmounts("a", 100, new Map(), rec)).toMatchObject({ descarga: 50.01, total: 150.01 });
+  expect(lopesAmounts("b", 100, new Map(), rec)).toMatchObject({ descarga: 50, total: 150 });
+  expect(lopesAmounts("a", 100, new Map([["a", { descarga: 0, diaria: null }]]), rec).total).toBe(100);
+});
+
+it("folha detalha e totaliza somente as linhas fornecidas", () => {
+  const html = lopesSheetTable([{ nf: "123", cliente: "Cliente & Lopes", cidade: "Teresina/PI", entrega: "18/12/2026", peso: 100, valorNf: 1000, doc: "CT123", frete: 100, descarga: 50, diaria: 20, total: 170 }]);
+  expect(html).toContain("CT123");
+  expect(html).toContain("Cliente &amp; Lopes");
+  expect(html.replace(/\u00a0/g, " ")).toContain("R$ 170,00");
+  expect(html).toContain("TOTAL");
+  expect(html).toContain("100,00");
+});

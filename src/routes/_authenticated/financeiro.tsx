@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ArrowLeft, FileDown, X } from "lucide-react";
+import { ArrowLeft, FileDown, Printer, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,8 @@ import { cobrancaSaldo, financeStage, inPeriod, itemPayments, monthRange, suppli
 import { BILLING_DOC_LABEL, suggestBillingDocument } from "@/lib/billing-doc";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
 import { tabularPdf, downloadBlob } from "@/lib/occurrence-pdf";
+import { isLopesSupplier, lopesAmounts, lopesReceipts, LOPES_PRINT_COLUMNS, openLopesSheet } from "@/lib/lopes-billing";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 
 export const Route = createFileRoute("/_authenticated/financeiro")({
   head: () => pageHead("Financeiro", "Cobranças de frete por fornecedor: pendentes de envio, enviadas e pagas."),
@@ -138,6 +140,7 @@ function DocCell({ nota, doc }: { nota: any; doc: any }) {
 function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKeyValue: string; nome: string; rows: (FinRow & { raw: any })[]; data: Data; back: () => void }) {
   const qc = useQueryClient();
   const alias = useClientAliases();
+  const lopesPrint = usePrintColumns("financeiro-lopes", LOPES_PRINT_COLUMNS);
   const [tab, setTab] = useState<"pendente" | "enviada" | "paga">("pendente");
   const [sel, setSel] = useState<string[]>([]);
   const [f, setF] = useState({ de: "", ate: "", busca: "" });
@@ -164,6 +167,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const perDocument = isPiracanjuba(supplierCnpj);
   const isItalac = isItalacSupplier(supplierCnpj);
   const isPaqueta = isPaquetaSupplier(supplierCnpj);
+  const isLopes = isLopesSupplier(supplierCnpj);
+  const amounts = (r: FinRow & { raw: any }) => lopesAmounts(r.raw.notas_fiscais?.id, r.calculado ? r.valor_frete : null, data.services.manual, data.services.recibos);
   const forn = mine.find((r) => r.raw.fornecedores)?.raw.fornecedores;
   const num = (v: unknown) => (v == null ? null : Number(v));
   const stageOf = (r: FinRow) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined); };
@@ -184,9 +189,18 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   };
   const list = sortRows(applyColumnFilters(pend, cf, get), sort, get, { entrega: (r) => Date.parse(r.data_entrega || "1970-01-01") });
   const th = (key: string, label: string) => <FilterTh label={label} colKey={key} options={() => cascadeOptions(pend, cf, get, key)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
-  const selRows = isPaqueta ? mine.filter((r) => sel.includes(r.id) && stageOf(r) === "pendente") : pend.filter((r) => sel.includes(r.id));
-  const selTotal = selRows.reduce((s, r) => s + r.valor_frete, 0);
+  const selRows = isPaqueta || isLopes ? mine.filter((r) => sel.includes(r.id) && stageOf(r) === "pendente") : pend.filter((r) => sel.includes(r.id));
+  const selTotal = selRows.reduce((s, r) => s + (isLopes ? amounts(r).total ?? 0 : r.valor_frete), 0);
   const selPending = selRows.some((r) => !r.calculado);
+  function printLopes() {
+    if (!selRows.length || selPending) return;
+    const ok = openLopesSheet(nome, selRows.map((r) => {
+      const n = r.raw.notas_fiscais;
+      const a = amounts(r);
+      return { nf: String(n.numero), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", cidade: `${n.cidade ?? ""}/${n.uf ?? ""}`, entrega: d(r.data_entrega), peso: Number(n.peso ?? 0), valorNf: Number(n.valor ?? 0), doc: data.docs.get(n.id)?.numero ?? "", frete: a.frete ?? 0, descarga: a.descarga, diaria: a.diaria, total: a.total ?? 0 };
+    }), lopesPrint.selected);
+    if (!ok) toast.error("Permita pop-ups para imprimir a folha");
+  }
   function exportItalacExcel() {
     const exportRows = buildItalacExcelRows(list, sel, {
       id: (r) => r.id,
@@ -275,17 +289,19 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         <div className="ml-auto text-sm">{sel.length} selecionada(s) · <b>{fmtBRL(selTotal)}</b>{selPending && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
         {isItalac && <Button variant="outline" disabled={!list.length} onClick={exportItalacExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
         {isPaqueta && <Button variant="outline" disabled={!sel.length || selPending} title={selPending ? "Há nota selecionada com cálculo de frete pendente" : "Exportar somente as notas selecionadas"} onClick={exportPaquetaExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
+        {isLopes && selRows.length > 0 && <Button variant="outline" disabled={selPending || busy} onClick={() => lopesPrint.ask(printLopes)}><Printer className="h-4 w-4 mr-1" />Imprimir folha</Button>}
         <Button disabled={!sel.length || selPending || busy} onClick={() => setSend(true)}>Marcar como enviada</Button>
       </div>
       <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
-        <thead><tr><th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}<th className="text-right">Peso</th><th className="text-right">Valor NF</th>{!isPaqueta && th("doc", "CT-e / NFS-e")}<th className="text-right">Frete</th>{!isPaqueta && <><th className="text-right">Descarga</th><th className="text-right">Diária</th></>}</tr></thead>
+        <thead><tr><th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}<th className="text-right">Peso</th><th className="text-right">Valor NF</th>{!isPaqueta && th("doc", "CT-e / NFS-e")}{!isLopes && <th className="text-right">Frete</th>}{!isPaqueta && <><th className="text-right">Descarga</th><th className="text-right">Diária</th></>}{isLopes && <th className="text-right">Frete total</th>}</tr></thead>
         <tbody>{list.map((r) => { const n = r.raw.notas_fiscais; return <tr key={r.id}>
           <td><Checkbox aria-label={`Selecionar NF ${n?.numero}`} checked={sel.includes(r.id)} onCheckedChange={(v) => setSel((s) => v === true ? [...s, r.id] : s.filter((x) => x !== r.id))} /></td>
           <td className="font-mono"><NotaLink id={n?.id} numero={n?.numero} />{n?.romaneio?.numero && <div className="font-sans text-[10px] text-muted-foreground">Romaneio {n.romaneio.numero}</div>}</td><td title={n?.cliente}>{alias(n?.cliente, n?.cnpj_destinatario)}</td><td>{n?.cidade}/{n?.uf}</td><td>{d(r.data_entrega)}</td>
           <td className="text-right">{fmtNum(n?.peso, 2)}{Number(r.raw.calculos_frete?.memoria?.peso_devolvido) > 0 && <div className="text-[10px] text-muted-foreground" title="Peso original − peso devolvido">líq. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_liquido), 2)} (dev. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_devolvido), 2)})</div>}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
           {!isPaqueta && <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>}
-          <td className="text-right">{r.calculado ? r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>
-          {!isPaqueta && <ServiceCells notas={[{ id: n?.id, numero: String(n?.numero ?? "") }]} services={data.services} />}
+          {!isLopes && <td className="text-right">{r.calculado ? r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>}
+          {!isPaqueta && <ServiceCells notas={[{ id: n?.id, numero: String(n?.numero ?? "") }]} services={isLopes ? { manual: data.services.manual, recibos: lopesReceipts(n.id, data.services.recibos) } : data.services} />}
+          {isLopes && <td className="text-right" title="Frete base + descarga + diária">{r.calculado ? <><b>{fmtBRL(amounts(r).total)}</b><div className="text-[10px] text-muted-foreground">Base: {r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button>}</div></> : <span className="text-warning-foreground font-semibold">Cálculo pendente</span>}</td>}
         </tr>; })}
           {!list.length && <tr><td colSpan={isPaqueta ? 8 : 11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
       </table></div>
@@ -315,6 +331,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         {!paid.length && <tr><td colSpan={7} className="text-center text-muted-foreground py-6">Nenhuma cobrança paga neste filtro.</td></tr>}
       </tbody></table></div>
     </>}
+    <PrintColumnsDialog cols={lopesPrint} />
     <Dialog open={send} onOpenChange={(o) => !busy && setSend(o)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Marcar cobrança como enviada</DialogTitle></DialogHeader>
       <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(selTotal + (layout === "pallet" ? sendExtras.carrada + sendExtras.descarga : 0))}</b></p>
       {layout === "pallet" && <p className="text-xs text-muted-foreground">Frete {fmtBRL(selTotal)} · descarga no cliente {fmtBRL(sendExtras.descarga)} · frete indústria → depósito {fmtBRL(sendExtras.carrada)}</p>}
@@ -325,7 +342,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         <div><Label htmlFor="send-due">Data de vencimento do boleto</Label><Input id="send-due" type="date" value={sendDue} onChange={(e) => setSendDue(e.target.value)} /></div>
       </>}
       <div><Label>Observação</Label><Textarea aria-label="Observação da cobrança" value={sendObs} onChange={(e) => setSendObs(e.target.value)} /></div>
-      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || (isPaqueta && (!sendBoleto.trim() || !sendDue))} onClick={async () => { if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); } }}>Confirmar envio</Button></DialogFooter>
+      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || (isPaqueta && (!sendBoleto.trim() || !sendDue))} onClick={async () => { if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : isLopes ? supabase.rpc("enviar_cobranca_lopes", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); } }}>Confirmar envio</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!pay} onOpenChange={(o) => !o && !busy && setPay(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Baixa de pagamento — cobrança #{pay?.c.numero}</DialogTitle></DialogHeader>
       {pay && <div className="space-y-2">

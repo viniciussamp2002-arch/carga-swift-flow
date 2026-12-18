@@ -3254,6 +3254,10 @@ export type Database = {
         Args: { _data: string; _financeiros: string[]; _obs: string }
         Returns: string
       }
+      enviar_cobranca_lopes: {
+        Args: { _data: string; _financeiros: string[]; _obs: string }
+        Returns: string
+      }
       enviar_cobranca_pallet: {
         Args: {
           _carrada: number
