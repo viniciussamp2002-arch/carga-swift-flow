@@ -67,12 +67,17 @@ export function mergePrintNotes(notes: PrintNote[]): PrintNote {
   };
 }
 
-/** `groupKey` joins notes sharing a key into one printed line, in first-appearance order; without it every note prints alone. */
+/** `groupKey` joins notes sharing a key into one printed line; every load prints by city alphabetically, without changing fiscal records. */
 export function inboundPrintData<N extends PrintNote>(selected: string[], load: PrintLoad, notes: N[], groupKey?: (n: N) => string) {
   const columns = INBOUND_PRINT_COLUMNS.filter((c) => selected.includes(c.key));
   const groups = new Map<string, N[]>();
   notes.forEach((n, i) => { const k = groupKey ? groupKey(n) : `i:${i}`; groups.set(k, [...(groups.get(k) ?? []), n]); });
-  const lines = [...groups.values()].map(mergePrintNotes);
+  const lines = [...groups.values()].map(mergePrintNotes).sort((a, b) => {
+    const cityA = (a.cidade ?? "").trim();
+    const cityB = (b.cidade ?? "").trim();
+    if (!cityA || !cityB) return Number(!cityA) - Number(!cityB);
+    return cityA.localeCompare(cityB, "pt-BR", { sensitivity: "base" });
+  });
   const nf = columns.findIndex((c) => c.key === "nf");
   return {
     headers: columns.map((c) => c.label),

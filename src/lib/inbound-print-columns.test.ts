@@ -30,4 +30,27 @@ describe("seleção de dados para impressão de cargas de entrada", () => {
     expect(out.rows).toEqual([["1, 2", "ATACADAO", "10,75", "5"], ["3", "ASSAI", "7,00", "1"]]);
     expect(out.fit).toBe(0);
   });
+
+  it("ordena automaticamente cidades de A a Z em cada carga, mesmo sem imprimir a coluna Cidade", () => {
+    const original = [
+      { numero: "1", cidade: "TERESINA" }, { numero: "2", cidade: "picos" },
+      { numero: "3", cidade: "Água Branca" }, { numero: "4", cidade: "PARNAÍBA" },
+      { numero: "5", cidade: " Picos " }, { numero: "6", cidade: null },
+    ];
+    for (const numero_transporte of ["100", "200"]) {
+      expect(inboundPrintData(["nf"], { numero_transporte }, original).rows)
+        .toEqual([["3"], ["4"], ["2"], ["5"], ["1"], ["6"]]);
+    }
+    expect(original.map(n => n.numero)).toEqual(["1", "2", "3", "4", "5", "6"]);
+  });
+
+  it("ordena as linhas agrupadas por cidade sem desfazer grupos nem modificar seus totais", () => {
+    const grouped = [
+      { numero: "1", cidade: "TERESINA", peso: 10, g: "a" },
+      { numero: "2", cidade: "PICOS", peso: 7, g: "b" },
+      { numero: "3", cidade: "TERESINA", peso: 5, g: "a" },
+    ];
+    expect(inboundPrintData(["nf", "cidade", "peso"], load, grouped, n => n.g).rows)
+      .toEqual([["2", "PICOS", "7,00"], ["1, 3", "TERESINA", "15,00"]]);
+  });
 });
