@@ -7,6 +7,8 @@ import { pickTable } from "./print-columns";
 
 export const isLopesSupplier = (cnpj: string | null | undefined) => (cnpj ?? "").replace(/\D/g, "") === "74175159000183";
 
+export const lopesBoletoValid = (numero: string, vencimento: string) => numero.trim().length > 0 && numero.trim().length <= 100 && /^\d{4}-\d{2}-\d{2}$/.test(vencimento);
+
 /** Allocate receipt cents once across all linked notes, independent of filters or selection. */
 export function lopesReceipts(nota: string, receipts: UnloadReceipt[]): UnloadReceipt[] {
   return receipts.filter((r) => r.notas.includes(nota)).map((r) => {

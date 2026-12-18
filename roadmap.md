@@ -220,3 +220,6 @@
 ## Lopes — 18/12
 - [x] Somar serviços ao frete exibido e enviado, preservando cobranças anteriores; recibos compartilhados divididos sem duplicar.
 - [x] Folha detalhada com dados da Transmerida, escolha de colunas e totais. Tela, edição de serviços, seleção escondida por busca, impressão e envio conferidos com respostas simuladas, sem cobranças reais; 412 testes passaram. Impressora física não testada.
+
+## Lopes — boleto no envio 18/12
+- [x] Número e vencimento obrigatórios na confirmação; dados preservados na cobrança enviada, sem alterar valores ou cobranças anteriores. 19 testes passaram e confirmação conferida no navegador com respostas simuladas, sem criar cobranças reais.

@@ -610,6 +610,13 @@
       "when": 1797601451799,
       "tag": "0086_lopes_extras_envio",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797605740652,
+      "tag": "0087_lopes_boleto_envio",
+      "breakpoints": true
     }
   ]
 }

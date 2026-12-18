@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isLopesSupplier, lopesAmounts, lopesSheetTable } from "./lopes-billing";
+import { isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesSheetTable } from "./lopes-billing";
 
 it("Lopes soma descarga e diária ao frete, sem converter cálculo pendente em zero", () => {
   const manual = new Map([["a", { descarga: 50, diaria: 20 }]]);
@@ -23,4 +23,11 @@ it("folha detalha e totaliza somente as linhas fornecidas", () => {
   expect(html.replace(/\u00a0/g, " ")).toContain("R$ 170,00");
   expect(html).toContain("TOTAL");
   expect(html).toContain("100,00");
+});
+
+it("envio Lopes exige número e vencimento do boleto", () => {
+  expect(lopesBoletoValid("BL-123", "2026-12-30")).toBe(true);
+  expect(lopesBoletoValid("   ", "2026-12-30")).toBe(false);
+  expect(lopesBoletoValid("BL-123", "")).toBe(false);
+  expect(lopesBoletoValid("1".repeat(101), "2026-12-30")).toBe(false);
 });
