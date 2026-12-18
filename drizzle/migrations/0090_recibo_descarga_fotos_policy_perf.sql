@@ -1,0 +1,2 @@
+ALTER POLICY recibo_descarga_fotos_read ON public.recibo_descarga_fotos
+  USING ((select private.can_finance((select auth.uid()))) OR (created_by = (select auth.uid()) AND (select private.can_write((select auth.uid())))));

@@ -57,14 +57,16 @@ function OfficePortal() {
   const { data: sent = [] } = useQuery({
     queryKey: ["office-portal-history", user?.id], enabled: !!user && canWrite, refetchInterval: 60000,
     queryFn: async () => {
-      const [docs, recs] = await Promise.all([
+      const [docs, recs, fotos] = await Promise.all([
         supabase.from("comprovantes").select("id,tipo_documento,status,triagem,capturado_em,notas_fiscais:nota_id(numero),documento_vinculos(notas_fiscais(numero))").eq("user_id", user?.id ?? "").like("storage_path", "escritorio/%").order("capturado_em", { ascending: false }).limit(30),
         supabase.from("recibos_descarga_cliente").select("id,numero,valor,situacao,cancelado,created_at,recibo_descarga_cliente_notas(notas_fiscais(numero))").eq("created_by", user?.id ?? "").order("created_at", { ascending: false }).limit(30),
+        supabase.from("recibo_descarga_fotos").select("id,recibo_id,descartado,created_at").eq("created_by", user?.id ?? "").order("created_at", { ascending: false }).limit(30),
       ]);
-      if (docs.error) throw docs.error; if (recs.error) throw recs.error;
+      if (docs.error) throw docs.error; if (recs.error) throw recs.error; if (fotos.error) throw fotos.error;
       const a = (docs.data as any[]).map((d) => ({ id: d.id, tipo: d.tipo_documento === "canhoto" ? "Canhoto de entrega" : d.tipo_documento === "recusa" ? "Documento de recusa" : "Nota de devolução", nf: d.notas_fiscais?.numero ?? (d.documento_vinculos ?? []).map((v: any) => v.notas_fiscais?.numero).filter(Boolean).join(", "), quando: d.capturado_em, situacao: d.tipo_documento === "canhoto" ? (d.status === "aprovado" ? "Entrega confirmada" : "Em processamento") : d.triagem === "analisado" ? "Tratado" : "Pendente de tratamento", ok: d.tipo_documento === "canhoto" ? d.status === "aprovado" : d.triagem === "analisado" }));
       const b = (recs.data as any[]).map((r) => ({ id: r.id, tipo: `Recibo de descarga nº ${r.numero} · ${fmtBRL(Number(r.valor))}`, nf: (r.recibo_descarga_cliente_notas ?? []).map((v: any) => v.notas_fiscais?.numero).filter(Boolean).join(", "), quando: r.created_at, situacao: r.cancelado ? "Cancelado" : `Registrado · ${RECEIPT_STATUS[r.situacao] ?? r.situacao}`, ok: !r.cancelado }));
-      return [...a, ...b].sort((x, y) => String(y.quando).localeCompare(String(x.quando))).slice(0, 40);
+      const c = fotos.data.filter((f) => !f.recibo_id).map((f) => ({ id: f.id, tipo: "Foto de recibo de descarga", nf: "", quando: f.created_at, situacao: f.descartado ? "Descartada" : "Pendente de atribuição no computador", ok: false }));
+      return [...a, ...b, ...c].sort((x, y) => String(y.quando).localeCompare(String(x.quando))).slice(0, 40);
     },
   });
 
@@ -402,10 +404,20 @@ function ReceiptForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string)
     if (error) { toast.error(error.message || "Recibo não registrado"); return; }
     onDone(`Recibo de descarga de ${fmtBRL(numero)} registrado${notes.length ? ` para ${notes.length} nota(s)` : ""}. Um único valor, mesmo com várias notas.`);
   }
+  /** Photo only: no note and no amount; the office assigns it on the computer, so nothing reaches finance yet. */
+  async function soFoto() {
+    if (!path) { toast.error("A fotografia ainda não foi enviada"); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc("enviar_foto_recibo_descarga", { _id: flow.docId, _path: path, _obs: obs.trim(), _leitura: flow.reading as any });
+    setBusy(false);
+    if (error) { toast.error(error.message || "Foto não enviada"); return; }
+    onDone("Foto do recibo enviada. Situação: pendente de atribuição — a nota e o valor serão informados pelo computador, em Recibos de Descarga. Nenhum valor foi lançado.");
+  }
   return <div className="space-y-3">
     <Photo page={flow.pages[0]} onZoom={onZoom} label="recibo fotografado" />
     {flow.readError && <p className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">{flow.readError}</p>}
-    <p className="text-xs text-muted-foreground">Campos preenchidos pela leitura automática quando possível — confira e corrija.</p>
+    <Button className="w-full h-14 text-base" disabled={busy || !path} onClick={soFoto}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}Enviar só a foto — atribuir no computador</Button>
+    <p className="text-xs text-muted-foreground">Ou preencha abaixo para registrar o recibo completo agora. Campos preenchidos pela leitura automática quando possível — confira e corrija.</p>
     <div><Label htmlFor="office-receipt-client">Cliente</Label><Input id="office-receipt-client" className="h-12 text-base" value={cliente} onChange={(e) => setCliente(e.target.value)} /></div>
     <div className="grid grid-cols-2 gap-3">
       <div><Label htmlFor="office-receipt-value">Valor da descarga (R$) *</Label><Input id="office-receipt-value" className="h-12 text-base" inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
@@ -418,7 +430,7 @@ function ReceiptForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string)
       <NoteSearch exclude={notes.map((n) => n.id)} onPick={(n) => setNotes([...notes, n])} />
     </div>
     <div><Label htmlFor="office-receipt-obs">Observação (opcional)</Label><Textarea id="office-receipt-obs" rows={2} className="text-base" value={obs} onChange={(e) => setObs(e.target.value)} /></div>
-    <Button className="w-full h-14 text-lg" disabled={busy || !path} onClick={salvar}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}Registrar recibo</Button>
+    <Button variant="outline" className="w-full h-14 text-lg border-2" disabled={busy || !path} onClick={salvar}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}Registrar recibo</Button>
   </div>;
 }
 

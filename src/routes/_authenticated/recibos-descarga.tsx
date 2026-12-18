@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NotaLinks } from "@/components/Consulta";
-import { UnloadReceiptDialog } from "@/components/UnloadReceiptDialog";
+import { UnloadReceiptDialog, type PendingReceiptPhoto } from "@/components/UnloadReceiptDialog";
 import { RECEIPT_STATUS } from "@/lib/office-mobile";
 import { fmtBRL, fmtDate, fmtDateTime } from "@/lib/format";
 
@@ -31,6 +31,23 @@ function Receipts() {
   const [busca, setBusca] = useState("");
   const [image, setImage] = useState<{ url: string; pdf: boolean } | null>(null);
   const [novo, setNovo] = useState(false);
+  const [atribuir, setAtribuir] = useState<PendingReceiptPhoto | null>(null);
+  const { data: fotos = [] } = useQuery({
+    queryKey: ["recibo-descarga-fotos-pendentes"], enabled: canFinance,
+    queryFn: async () => {
+      const r = await supabase.from("recibo_descarga_fotos").select("id,storage_path,observacao,leitura,created_by_nome,created_at").is("recibo_id", null).eq("descartado", false).order("created_at").limit(200);
+      if (r.error) throw r.error;
+      const rows = r.data as unknown as PendingReceiptPhoto[];
+      const urls = rows.length ? (await supabase.storage.from("comprovantes").createSignedUrls(rows.map((x) => x.storage_path), 900)).data ?? [] : [];
+      return rows.map((x) => ({ ...x, url: urls.find((u) => u.path === x.storage_path)?.signedUrl ?? null }));
+    },
+  });
+  async function descartar(f: PendingReceiptPhoto) {
+    const motivo = window.prompt("Motivo para descartar esta foto de recibo:")?.trim() ?? "";
+    if (!motivo) return;
+    const res = await supabase.rpc("descartar_foto_recibo_descarga", { _foto: f.id, _motivo: motivo });
+    if (res.error) toast.error(res.error.message); else { toast.success("Foto descartada"); qc.invalidateQueries({ queryKey: ["recibo-descarga-fotos-pendentes"] }); }
+  }
   const { data = [], isPending, error } = useQuery({
     queryKey: ["recibos-descarga-cliente"], enabled: canFinance,
     queryFn: async () => { const r = await supabase.from("recibos_descarga_cliente").select("*,recibo_descarga_cliente_notas(notas_fiscais(id,numero))").order("numero", { ascending: false }); if (r.error) throw r.error; return r.data as any[]; },
@@ -55,6 +72,16 @@ function Receipts() {
         <select aria-label="Situação da cobrança" className="h-8 border rounded-md px-2 bg-background text-sm" value={situacao} onChange={(e) => setSituacao(e.target.value)}><option value="">Todas as situações</option>{Object.entries(RECEIPT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="cancelado">Cancelados</option></select>
         {canWrite && <Button size="sm" className="h-8" onClick={() => setNovo(true)}><Plus className="h-4 w-4" />Novo recibo</Button>}</>} />
     {error && <p className="text-sm text-destructive mb-2">Não foi possível carregar os recibos.</p>}
+    {fotos.length > 0 && <section aria-label="Fotos pendentes de atribuição" className="mb-3 rounded-md border border-warning/50 bg-warning/10 p-3">
+      <h2 className="text-sm font-semibold">Fotos pendentes de atribuição ({fotos.length})</h2>
+      <p className="text-xs text-muted-foreground mb-2">Recibos fotografados pelo celular, ainda sem nota e sem valor. Nada entra no Financeiro até a atribuição.</p>
+      <ul className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]">{fotos.map((f) => <li key={f.id} className="rounded-md border bg-card p-2 text-xs">
+        <button type="button" className="block w-full" onClick={() => f.url && setImage({ url: f.url, pdf: false })} aria-label="Ampliar foto do recibo">{f.url ? <img src={f.url} alt="Recibo de descarga fotografado" loading="lazy" className="h-36 w-full rounded object-cover bg-muted" /> : <div className="h-36 grid place-items-center bg-muted rounded text-muted-foreground">Foto indisponível</div>}</button>
+        <div className="mt-1 font-medium truncate">{f.created_by_nome || "—"}</div><div className="text-muted-foreground">{fmtDateTime(f.created_at)}</div>
+        {f.observacao && <div className="truncate" title={f.observacao}>{f.observacao}</div>}
+        {canWrite && <div className="mt-2 flex gap-1"><Button size="sm" className="h-7 flex-1 text-xs" onClick={() => setAtribuir(f)}>Atribuir à nota</Button><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => descartar(f)}>Descartar</Button></div>}
+      </li>)}</ul>
+    </section>}
     <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
       <thead><tr><th>Nº</th><th>Data da descarga</th><th>Cliente</th><th>Notas fiscais</th><th>Situação</th><th>Cobrado em</th><th>Recebido em</th><th>Registrado por</th><th>Observação</th><th className="text-right">Valor</th><th className="w-10" /></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.id} className={r.cancelado ? "opacity-60" : ""}>
@@ -73,5 +100,6 @@ function Receipts() {
     </table></div>
     <Dialog open={!!image} onOpenChange={(o) => !o && setImage(null)}><DialogContent className="max-w-3xl max-h-[92vh] overflow-auto"><DialogHeader><DialogTitle>Comprovante do recibo</DialogTitle></DialogHeader>{image && (image.pdf ? <a className="text-primary underline" href={image.url} target="_blank" rel="noreferrer">Abrir o PDF do recibo</a> : <img src={image.url} alt="Recibo de descarga fotografado" className="w-full" />)}</DialogContent></Dialog>
     {novo && user && <UnloadReceiptDialog userId={user.id} onClose={() => setNovo(false)} />}
+    {atribuir && user && <UnloadReceiptDialog key={atribuir.id} userId={user.id} photo={atribuir} onClose={() => setAtribuir(null)} />}
   </div>;
 }

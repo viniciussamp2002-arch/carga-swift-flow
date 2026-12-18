@@ -234,3 +234,6 @@
 
 ## Recibos de descarga — cadastro manual 18/12
 - [x] Cadastrar na aba (nota, produtos, anexo, valor) e após a baixa; valor refletido na Descarga do Financeiro. Cadastro na aba conferido no navegador com respostas simuladas (sem criar recibos reais); o passo do recibo após a baixa compilou, mas não foi exercitado no navegador.
+
+## Recibos de descarga — fotos pendentes 18/12
+- [x] Celular envia só a foto; computador atribui nota e valor ou descarta. Regras testadas no banco com tudo desfeito (foto não cria valor, exige nota, só vira um recibo); telas do celular e do computador conferidas com respostas simuladas. Descarte e câmera real do celular não exercitados.

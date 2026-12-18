@@ -624,6 +624,20 @@
       "when": 1797612383071,
       "tag": "0088_norsal_cobranca_servicos",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797616656373,
+      "tag": "0089_recibo_descarga_fotos_pendentes",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1797616863126,
+      "tag": "0090_recibo_descarga_fotos_policy_perf",
+      "breakpoints": true
     }
   ]
 }

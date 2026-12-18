@@ -2738,6 +2738,57 @@ export type Database = {
           },
         ]
       }
+      recibo_descarga_fotos: {
+        Row: {
+          created_at: string
+          created_by: string
+          created_by_nome: string
+          descartado: boolean
+          descartado_motivo: string | null
+          id: string
+          leitura: NonNullable<Json>
+          observacao: string
+          recibo_id: string | null
+          storage_path: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          created_by_nome?: string
+          descartado?: boolean
+          descartado_motivo?: string | null
+          id?: string
+          leitura?: NonNullable<Json>
+          observacao?: string
+          recibo_id?: string | null
+          storage_path: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          created_by_nome?: string
+          descartado?: boolean
+          descartado_motivo?: string | null
+          id?: string
+          leitura?: NonNullable<Json>
+          observacao?: string
+          recibo_id?: string | null
+          storage_path?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recibo_descarga_fotos_recibo_id_fkey"
+            columns: ["recibo_id"]
+            isOneToOne: true
+            referencedRelation: "recibos_descarga_cliente"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recibo_recebimento_eventos: {
         Row: {
           created_at: string
@@ -3151,6 +3202,10 @@ export type Database = {
         Args: { _data_entrega: string; _id: string; _nota: string }
         Returns: string
       }
+      atribuir_foto_recibo_descarga: {
+        Args: { _dados: Json; _foto: string; _id: string }
+        Returns: string
+      }
       atualizar_recibo_descarga_cliente: {
         Args: {
           _data?: string
@@ -3222,6 +3277,10 @@ export type Database = {
       desagrupar_notas_entrada: {
         Args: { _carga: string; _notas: string[] }
         Returns: number
+      }
+      descartar_foto_recibo_descarga: {
+        Args: { _foto: string; _motivo: string }
+        Returns: undefined
       }
       desvincular_documento_transporte: {
         Args: { _nota: string }
@@ -3299,6 +3358,10 @@ export type Database = {
           _obs: string
           _titulo: string
         }
+        Returns: string
+      }
+      enviar_foto_recibo_descarga: {
+        Args: { _id: string; _leitura?: Json; _obs?: string; _path: string }
         Returns: string
       }
       estornar_pagamento_cobranca: {

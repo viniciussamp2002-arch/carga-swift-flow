@@ -9,24 +9,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useSupplierNames } from "@/hooks/useSupplierNames";
-import { RECEIPT_STATUS, exactNumberPick, receiptFormError } from "@/lib/office-mobile";
+import { RECEIPT_STATUS, exactNumberPick, receiptFormError, type OfficeReading } from "@/lib/office-mobile";
 import { parseMoneyBR } from "@/lib/finance-summary";
 import { fiscalItems } from "@/lib/returns-rules";
 import { fmtBRL, fmtNum } from "@/lib/format";
 
 export type ReceiptNote = { id: string; numero: string; cliente?: string | null; fornecedor?: string | null; cnpj_emissor?: string | null; cidade?: string | null; uf?: string | null };
 const FIELDS = "id,numero,cliente,fornecedor,cnpj_emissor,cidade,uf";
+export type PendingReceiptPhoto = { id: string; storage_path: string; observacao: string; leitura: OfficeReading | null; created_by_nome: string; created_at: string };
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza" }).format(new Date());
 
 /** Office registration of a client unloading receipt: one amount for all linked notes, saved only by the existing RPC. */
-export function UnloadReceiptDialog({ userId, preNotes = [], onClose }: { userId: string; preNotes?: ReceiptNote[]; onClose: () => void }) {
+export function UnloadReceiptDialog({ userId, preNotes = [], photo, onClose }: { userId: string; preNotes?: ReceiptNote[]; photo?: PendingReceiptPhoto; onClose: () => void }) {
   const qc = useQueryClient();
   const supplierName = useSupplierNames();
   const [id] = useState(() => crypto.randomUUID());
   const [notes, setNotes] = useState<ReceiptNote[]>(preNotes);
   const [q, setQ] = useState(""); const [found, setFound] = useState<ReceiptNote[] | null>(null); const [searching, setSearching] = useState(false);
-  const [valor, setValor] = useState(""); const [data, setData] = useState(hoje()); const [situacao, setSituacao] = useState("nao_cobrado");
-  const [obs, setObs] = useState(""); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
+  const read = photo?.leitura ?? null;
+  const [valor, setValor] = useState(() => (read?.valor && read.valor > 0 ? read.valor.toFixed(2).replace(".", ",") : ""));
+  const [data, setData] = useState(() => (read?.data && /^\d{4}-\d{2}-\d{2}$/.test(read.data) && read.data <= hoje() ? read.data : hoje())); const [situacao, setSituacao] = useState("nao_cobrado");
+  const [obs, setObs] = useState(photo?.observacao ?? ""); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
   const uploaded = useRef<{ file: File; path: string } | null>(null);
   const ids = notes.map((n) => n.id);
   const { data: itens = [], isFetching: loadingItems } = useQuery({
@@ -34,6 +37,10 @@ export function UnloadReceiptDialog({ userId, preNotes = [], onClose }: { userId
     queryFn: async () => { const r = await supabase.from("notas_fiscais").select("id,itens_xml").in("id", ids); if (r.error) throw r.error; return r.data; },
   });
   const products = useMemo(() => notes.map((n) => ({ note: n, items: fiscalItems(itens.find((x) => x.id === n.id)?.itens_xml) })), [notes, itens]);
+  const { data: photoUrl } = useQuery({
+    queryKey: ["recibo-descarga-foto-url", photo?.storage_path], enabled: !!photo, staleTime: 5 * 60_000,
+    queryFn: async () => (await supabase.storage.from("comprovantes").createSignedUrl(photo?.storage_path ?? "", 600)).data?.signedUrl ?? null,
+  });
   const numero = parseMoneyBR(valor);
   const err = !notes.length ? "Informe a nota fiscal do recibo" : receiptFormError({ valor: numero, data, hoje: hoje() });
 
@@ -59,7 +66,7 @@ export function UnloadReceiptDialog({ userId, preNotes = [], onClose }: { userId
     setBusy(true);
     try {
       let path: string | null = null;
-      if (file) {
+      if (file && !photo) {
         if (uploaded.current?.file === file) path = uploaded.current.path;
         else {
           const ext = (file.name.split(".").pop() || (file.type === "application/pdf" ? "pdf" : "jpg")).toLowerCase();
@@ -69,7 +76,9 @@ export function UnloadReceiptDialog({ userId, preNotes = [], onClose }: { userId
           uploaded.current = { file, path };
         }
       }
-      const { error } = await supabase.rpc("registrar_recibo_descarga_cliente", { _id: id, _dados: { cliente: notes[0]?.cliente ?? "", valor: numero, data_descarga: data, situacao, observacao: obs.trim(), ...(path ? { comprovante_path: path } : {}), notas: ids } });
+      const dados = { cliente: notes[0]?.cliente ?? "", valor: numero, data_descarga: data, situacao, observacao: obs.trim(), ...(path ? { comprovante_path: path } : {}), notas: ids };
+      // A pending phone photo becomes the receipt attachment on the server; it can be assigned only once.
+      const { error } = photo ? await supabase.rpc("atribuir_foto_recibo_descarga", { _foto: photo.id, _id: id, _dados: dados }) : await supabase.rpc("registrar_recibo_descarga_cliente", { _id: id, _dados: dados });
       if (error) throw error;
       toast.success(`Recibo de descarga de ${fmtBRL(numero ?? 0)} registrado — o valor já aparece na Descarga do Financeiro`);
       qc.invalidateQueries();
@@ -79,8 +88,12 @@ export function UnloadReceiptDialog({ userId, preNotes = [], onClose }: { userId
 
   return <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
     <DialogContent className="max-w-2xl max-h-[92vh] overflow-auto">
-      <DialogHeader><DialogTitle>Novo recibo de descarga no cliente</DialogTitle><DialogDescription>Um único valor por recibo, mesmo com várias notas. O valor entra na coluna Descarga do Financeiro.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{photo ? "Atribuir foto de recibo à nota" : "Novo recibo de descarga no cliente"}</DialogTitle><DialogDescription>Um único valor por recibo, mesmo com várias notas. O valor entra na coluna Descarga do Financeiro.</DialogDescription></DialogHeader>
       <div className="grid gap-3 text-sm">
+        {photo && <div className="rounded-md border bg-muted/40 p-2">
+          <div className="text-xs text-muted-foreground mb-1">Foto enviada pelo celular{photo.created_by_nome ? ` por ${photo.created_by_nome}` : ""}</div>
+          {photoUrl ? <a href={photoUrl} target="_blank" rel="noreferrer" title="Abrir a foto em tamanho real"><img src={photoUrl} alt="Recibo de descarga fotografado" className="max-h-80 w-full rounded object-contain bg-background" /></a> : <div className="h-40 grid place-items-center text-xs text-muted-foreground">Carregando a foto…</div>}
+        </div>}
         <div>
           <Label htmlFor="receipt-note-search">Nota fiscal *</Label>
           <div className="flex gap-2"><Input id="receipt-note-search" placeholder="Número da nota, cliente ou chave de acesso" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(); } }} />
@@ -101,7 +114,7 @@ export function UnloadReceiptDialog({ userId, preNotes = [], onClose }: { userId
           <div><Label htmlFor="receipt-value">Valor da descarga (R$) *</Label><Input id="receipt-value" inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
           <div><Label htmlFor="receipt-date">Data da descarga *</Label><Input id="receipt-date" type="date" max={hoje()} value={data} onChange={(e) => setData(e.target.value)} /></div>
         </div>
-        <div><Label htmlFor="receipt-file">Recibo (foto ou PDF)</Label><Input id="receipt-file" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
+        {!photo && <div><Label htmlFor="receipt-file">Recibo (foto ou PDF)</Label><Input id="receipt-file" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>}
         <div><Label htmlFor="receipt-status">Situação da cobrança</Label><select id="receipt-status" className="h-9 w-full rounded-md border bg-background px-2" value={situacao} onChange={(e) => setSituacao(e.target.value)}>{Object.entries(RECEIPT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div><Label htmlFor="receipt-obs">Observação</Label><Textarea id="receipt-obs" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} /></div>
       </div>
