@@ -623,7 +623,7 @@ function NotasPage() {
                   onChange={(e) => { if (e.target.files) importXml(e.target.files, true); e.target.value = ""; }} />
                 <input ref={xlsRef} type="file" accept=".xlsx,.xls,.csv" className="hidden"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) importExcel(f); e.target.value = ""; }} />
-                <MeuDanfeDialog open={openChave} onOpenChange={setOpenChave} onImport={files => importXml(files, false)} />
+                <MeuDanfeDialog allowGrouping open={openChave} onOpenChange={setOpenChave} onImport={(files, agrupado = false) => importXml(files, agrupado)} />
               </>
             )}
             {(canWrite || cte.allowed) && <DropdownMenu>

@@ -453,7 +453,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               </DropdownMenuContent>
             </DropdownMenu>}
             {cte.element}
-            {podeAdicionar && <MeuDanfeDialog open={openChave} onOpenChange={setOpenChave} onImport={async files => { importMode.current = "individual"; await importar(files); }} />}
+            {podeAdicionar && <MeuDanfeDialog allowGrouping open={openChave} onOpenChange={setOpenChave} onImport={async (files, agrupado = false) => { importMode.current = agrupado ? "agrupada" : "individual"; await importar(files); }} />}
             {((podeAdicionar && data.status !== "recebida") || cte.allowed) && <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={importando || cte.busy}><Upload className="h-4 w-4 mr-1" />Importar<ChevronDown className="h-4 w-4 ml-1" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent>

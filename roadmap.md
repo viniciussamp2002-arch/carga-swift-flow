@@ -212,3 +212,7 @@
 - [x] Exportar as notas selecionadas em Excel com peso, valor das NFs e fretes totalizados; retirar CT-e/NFS-e, Descarga e Diária.
 - [x] Exigir título, boleto e vencimento no envio e mostrar esses dados nas cobranças agrupadas.
 - [x] Conferir download, envio e apresentação sem alterar cobranças reais: duas NFs marcadas antes/depois da busca permaneceram no Excel, totais e fórmulas sem erros, campos obrigatórios e grupo com boleto/vencimento. Revisão automática corrigiu a seleção oculta por filtros; 401 testes passaram e compilação OK. Envio à API foi simulado, sem criar cobrança real.
+
+## Planilha de chaves — 18/12
+- [x] Modelo Excel com chaves em texto, validação e busca em lote na janela existente.
+- [x] Importação individual/agrupada em Notas e Cargas de Entrada. 409 testes passaram; download, perda de dígitos, chaves repetidas, falhas isoladas, dois modos no Depósito e portal móvel conferidos com respostas simuladas, sem inserir notas reais. Revisão corrigiu a oferta de agrupamento no portal (individual).
