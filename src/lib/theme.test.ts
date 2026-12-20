@@ -16,10 +16,12 @@ describe("temas", () => {
   it("mantém a escolha salva no aparelho", () => {
     expect(storedTheme("classico", "dark")).toBe("classico");
   });
-  it("a preferência da conta vale mais que a do aparelho; sem preferência, fica a do aparelho", () => {
-    expect(resolveTheme("executive_dark", "classico")).toBe("executive_dark");
-    expect(resolveTheme(null, "classico")).toBe("classico");
-    expect(resolveTheme("azul", "executive")).toBe("executive");
+  it("a preferência da conta vale mais; conta sem preferência recebe Executive, não o tema de quem usou o computador antes", () => {
+    expect(resolveTheme("executive_dark", null)).toBe("executive_dark");
+    expect(resolveTheme("classico", "dark")).toBe("classico");
+    expect(resolveTheme(null, null)).toBe("executive");
+    expect(resolveTheme("azul", "light")).toBe("executive");
+    expect(resolveTheme(null, "dark")).toBe("executive_dark");
   });
   it("marca a página conforme o tema", () => {
     expect(themeClasses("classico")).toEqual({ classic: true, dark: false });

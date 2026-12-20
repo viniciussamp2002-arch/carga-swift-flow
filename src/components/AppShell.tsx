@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
       <header className="bg-header text-header-foreground border-b-[3px] border-header-line">
-        <div className="h-12 flex items-center gap-1.5 px-2 sm:gap-3 sm:px-3">
+        <div className="h-12 flex items-center gap-3 px-3">
           <Button size="icon" variant="ghost" className="hover:bg-header-foreground/10 hover:text-header-foreground" onClick={() => setOpen(true)} aria-label="Abrir menu">
             <Menu className="h-5 w-5" />
           </Button>

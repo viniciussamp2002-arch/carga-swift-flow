@@ -398,12 +398,12 @@
 .stage-entrada { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
 .stage-em_entrega { background: var(--muted); color: var(--foreground); border-color: var(--muted-foreground); }
 .stage-entregue { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success-tint-foreground); border-color: color-mix(in srgb, var(--success) 50%, transparent); }
-.theme-classic .stage-nao_solicitado { background: #fef08a; color: #422006; border-color: #facc15; }
-.theme-classic .stage-solicitado { background: #2563eb; color: #ffffff; border-color: #1d4ed8; }
-.theme-classic .stage-agendado { background: #bae6fd; color: #082f49; border-color: #38bdf8; }
-.theme-classic .stage-entrada { background: #ddd6fe; color: #2e1065; border-color: #a78bfa; }
-.theme-classic .stage-em_entrega { background: #fed7aa; color: #431407; border-color: #fb923c; }
-.theme-classic .stage-entregue { background: #e4e4e7; color: #27272a; border-color: #a1a1aa; }
+.theme-classic .stage-nao_solicitado { background: oklch(94.5% 0.129 101.54); color: oklch(28.6% 0.066 53.813); border-color: oklch(85.2% 0.199 91.936); }
+.theme-classic .stage-solicitado { background: oklch(54.6% 0.245 262.881); color: #ffffff; border-color: oklch(48.8% 0.243 264.376); }
+.theme-classic .stage-agendado { background: oklch(90.1% 0.058 230.902); color: oklch(29.3% 0.066 243.157); border-color: oklch(74.6% 0.16 232.661); }
+.theme-classic .stage-entrada { background: oklch(89.4% 0.057 293.283); color: oklch(28.3% 0.141 291.089); border-color: oklch(70.2% 0.183 293.541); }
+.theme-classic .stage-em_entrega { background: oklch(90.1% 0.076 70.697); color: oklch(26.6% 0.079 36.259); border-color: oklch(75% 0.183 55.934); }
+.theme-classic .stage-entregue { background: oklch(92% 0.004 286.32); color: oklch(27.4% 0.006 286.033); border-color: oklch(70.5% 0.015 286.067); }
 .client-row-cinza { background: var(--client-row-cinza); }
 .client-row-laranja { background: var(--client-row-laranja); }
 .client-row-azul { background: var(--client-row-azul); }

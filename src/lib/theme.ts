@@ -18,9 +18,9 @@ export function storedTheme(saved: string | null, legacy: string | null): Theme 
   return legacy === "dark" ? "executive_dark" : DEFAULT_THEME;
 }
 
-/** The account's saved choice wins over the device's; an account with none keeps what the device shows. */
-export function resolveTheme(account: unknown, device: Theme): Theme {
-  return isTheme(account) ? account : device;
+/** The account's saved choice always wins. An account with none gets the default (or Executive Dark if this device used the old night mode), never whatever the previous person on this computer was using. */
+export function resolveTheme(account: unknown, legacy: string | null): Theme {
+  return isTheme(account) ? account : storedTheme(null, legacy);
 }
 
 export function themeClasses(t: Theme): { classic: boolean; dark: boolean } {
