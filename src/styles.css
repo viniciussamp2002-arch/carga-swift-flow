@@ -30,6 +30,8 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-live-dot: var(--live-dot);
+  --color-live-dot-edge: var(--live-dot-edge);
   --color-expiry-attention: var(--expiry-attention);
   --color-expiry-attention-foreground: var(--expiry-attention-foreground);
   --color-expiry-moderate: var(--expiry-moderate);
@@ -93,6 +95,8 @@
   --success-foreground: oklch(0.99 0 0);
   --warning: oklch(0.75 0.16 75);
   --warning-foreground: oklch(0.2 0.05 75);
+  --live-dot: oklch(0.92 0.12 98);
+  --live-dot-edge: oklch(0.78 0.13 92);
   --expiry-attention: oklch(0.88 0.17 98);
   --expiry-attention-foreground: oklch(0.36 0.08 95);
   --expiry-moderate: oklch(0.72 0.18 55);
@@ -147,6 +151,8 @@
   --success-foreground: oklch(0.99 0 0);
   --warning: oklch(0.78 0.16 75);
   --warning-foreground: oklch(0.18 0.04 75);
+  --live-dot: oklch(0.93 0.12 98);
+  --live-dot-edge: oklch(0.82 0.13 95);
   --expiry-attention: oklch(0.86 0.16 98);
   --expiry-attention-foreground: oklch(0.90 0.13 98);
   --expiry-moderate: oklch(0.76 0.17 55);
@@ -232,3 +238,22 @@
 .dense-tables .table-erp tbody td input { height: 20px; font-size: 12px; padding-top: 0; padding-bottom: 0; }
 .dense-tables .table-erp tbody td svg { width: 14px; height: 14px; }
 .dense-tables .table-erp tbody td [data-slot="badge"] { padding-top: 0; padding-bottom: 0; font-size: 11px; }
+
+/* Load on the road: a pastel drop that lands fast ("plim") and fades slowly, with a ripple spreading like water. */
+@keyframes live-dot-drop {
+  0% { opacity: 0.15; transform: scale(0.7); }
+  12% { opacity: 1; transform: scale(1.12); }
+  22% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0.15; transform: scale(0.9); }
+}
+@keyframes live-dot-ripple {
+  0%, 10% { opacity: 0; transform: scale(1); }
+  14% { opacity: 0.7; transform: scale(1); }
+  100% { opacity: 0; transform: scale(3); }
+}
+.live-dot-core { animation: live-dot-drop 1.9s cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
+.live-dot-ripple { animation: live-dot-ripple 1.9s cubic-bezier(0.16, 0.6, 0.3, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .live-dot-core { animation: none; }
+  .live-dot-ripple { animation: none; display: none; }
+}
