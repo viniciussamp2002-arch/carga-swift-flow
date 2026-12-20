@@ -1,7 +1,12 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
+
+/** Bar colour per billing stage; each theme sets these in src/styles.css (yellow pending, green received in the Executive themes). */
+/** Small status marker on the indicators (hidden in the classic theme, which keeps its original look). */
+const KPI_MARK: Record<string, string> = { pendente: "var(--chart-pending)", recebido: "var(--chart-received)", rnc: "var(--chart-pending)", rc: "var(--chart-pending)", rr: "var(--chart-received)" };
+const STAGE_FILL: Record<string, string> = { pendente: "var(--chart-pending)", enviado: "var(--chart-sent)", recebido: "var(--chart-received)", previsto: "var(--chart-forecast)" };
 import { ArrowDown, ArrowUp, FileDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -152,14 +157,14 @@ export function FinanceDashboard({ rows, data, onSupplier }: { rows: (FinRow & {
       </div>
       <p className="text-[11px] text-muted-foreground">Saldos mostram a posição atual, independentemente do período. Recebimentos, gráficos mensais e despesas seguem o período ({period}).</p>
     </div>
-    {error && <p className="text-sm text-destructive">Não foi possível carregar recibos de descarga e cargas.</p>}
+    {error && <p className="text-sm text-destructive-ink">Não foi possível carregar recibos de descarga e cargas.</p>}
 
     <div className="grid gap-2 grid-cols-2 lg:grid-cols-4">
       {kpis.map(([key, label, v, unit, hint]) => { const clickable = key in detailSets; return <button key={key} type="button" disabled={!clickable} onClick={() => setDetail(detail === key ? "" : key)} className={`text-left bg-card border rounded-md p-3 ${clickable ? "hover:border-primary" : "cursor-default"} ${detail === key ? "border-primary ring-1 ring-primary" : ""} ${key === "aReceber" ? "border-l-[3px] border-l-primary" : ""}`}>
-        <div className="text-[10px] uppercase tracking-wide text-muted-foreground leading-tight min-h-[1.6rem]">{label}</div>
+        <div className="text-[10px] uppercase tracking-wide text-muted-foreground leading-tight min-h-[1.6rem]">{KPI_MARK[key] && <span className="kpi-mark mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: KPI_MARK[key] }} aria-hidden="true" />}{label}</div>
         <div className="text-lg font-bold tabular-nums">{fmtBRL(v.valor)}</div>
         <div className="text-[11px] text-muted-foreground">{fmtNum(v.qtd)} {unit} · {hint}</div>
-        {!!v.semCalculo && <div className="text-[11px] text-warning-foreground">{v.semCalculo} com cálculo pendente (não somadas)</div>}
+        {!!v.semCalculo && <div className="text-[11px] text-warning-tint-foreground">{v.semCalculo} com cálculo pendente (não somadas)</div>}
       </button>; })}
     </div>
 
@@ -177,9 +182,9 @@ export function FinanceDashboard({ rows, data, onSupplier }: { rows: (FinRow & {
 
     <div className="grid gap-3 lg:grid-cols-2">
       {chart("Fretes gerados por entregas × valores recebidos", <BarChart data={series.map((p) => ({ ...p, mes: mesLabel(p.mes) }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} /><XAxis dataKey="mes" {...axis} /><YAxis {...axis} width={70} tickFormatter={(v) => fmtNum(Number(v))} /><Tooltip {...tip} /><Legend wrapperStyle={{ fontSize: 11 }} /><Bar dataKey="gerado" name="Gerado por entregas" fill="var(--primary)" /><Bar dataKey="recebido" name="Recebido" fill="var(--success)" /></BarChart>, "Gerado pela data de entrega; recebido pela data do pagamento.")}
-      {chart("Despesas operacionais registradas nas cargas", <BarChart data={series.map((p) => ({ ...p, mes: mesLabel(p.mes) }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} /><XAxis dataKey="mes" {...axis} /><YAxis {...axis} width={70} tickFormatter={(v) => fmtNum(Number(v))} /><Tooltip {...tip} /><Bar dataKey="despesas" name="Descarga + combustível + diárias" fill="var(--brand-accent)" /></BarChart>, "Somente o que está lançado nos mapas das cargas.")}
+      {chart("Despesas operacionais registradas nas cargas", <BarChart data={series.map((p) => ({ ...p, mes: mesLabel(p.mes) }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} /><XAxis dataKey="mes" {...axis} /><YAxis {...axis} width={70} tickFormatter={(v) => fmtNum(Number(v))} /><Tooltip {...tip} /><Bar dataKey="despesas" name="Descarga + combustível + diárias" fill="var(--chart-expense)" /></BarChart>, "Somente o que está lançado nos mapas das cargas.")}
       {chart("Valores a receber por fornecedor", <BarChart data={bySupplier} layout="vertical" margin={{ left: 10 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} /><XAxis type="number" {...axis} tickFormatter={(v) => fmtNum(Number(v))} /><YAxis type="category" dataKey="nome" {...axis} width={130} /><Tooltip {...tip} /><Bar dataKey="saldo" name="Saldo a receber" fill="var(--primary)" className="cursor-pointer" onClick={(p: any) => p?.key && onSupplier(p.key)} /></BarChart>, "Clique em uma barra para abrir o fornecedor.")}
-      {chart("Valores por situação de cobrança", <BarChart data={byStage}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} /><XAxis dataKey="nome" {...axis} /><YAxis {...axis} width={70} tickFormatter={(v) => fmtNum(Number(v))} /><Tooltip {...tip} /><Bar dataKey="valor" name="Valor" fill="var(--muted-foreground)" className="cursor-pointer" onClick={(p: any) => p?.key && setDetail(p.key)} /></BarChart>, "Clique em uma barra para ver as notas.")}
+      {chart("Valores por situação de cobrança", <BarChart data={byStage}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} /><XAxis dataKey="nome" {...axis} /><YAxis {...axis} width={70} tickFormatter={(v) => fmtNum(Number(v))} /><Tooltip {...tip} /><Bar dataKey="valor" name="Valor" fill="var(--muted-foreground)" className="cursor-pointer" onClick={(p: any) => p?.key && setDetail(p.key)}>{byStage.map((b) => <Cell key={b.key} fill={STAGE_FILL[b.key]} />)}</Bar></BarChart>, "Clique em uma barra para ver as notas.")}
     </div>
 
     <section>
@@ -196,7 +201,7 @@ export function FinanceDashboard({ rows, data, onSupplier }: { rows: (FinRow & {
       <p className="text-[11px] text-muted-foreground mb-1">Frete das notas menos as despesas lançadas no mapa da carga. Não é o lucro líquido da empresa: custos administrativos, tributários e outros não estão registrados. "Parcial" indica despesa ou cálculo ainda não preenchido.</p>
       <div className="bg-card border rounded-md overflow-auto max-h-[28rem]"><table className="table-erp min-w-max">
         <thead><tr><th>Carga</th><th>Motorista</th><th>Veículo</th><th className="text-right">Frete previsto</th><th className="text-right">Frete entregue</th><th className="text-right">Recebido</th><th className="text-right">Descarga</th><th className="text-right">Combustível</th><th className="text-right">Diárias</th><th className="text-right">Outras</th><th className="text-right">Total despesas</th><th className="text-right">Resultado previsto</th><th className="text-right">Resultado apurado</th><th>Situação</th></tr></thead>
-        <tbody>{loads.map((c) => { const v = (x: number | null) => (x === null ? <span className="text-muted-foreground">não lançado</span> : money(x)); return <tr key={c.id}><td><button type="button" className="text-primary hover:underline font-medium" onClick={() => set({ carga: c.id })}>#{c.numero}</button></td><td>{c.motorista}</td><td>{c.veiculo}</td><td className="text-right">{money(c.previsto)}</td><td className="text-right">{money(c.concluido)}</td><td className="text-right">{money(c.recebido)}</td><td className="text-right">{v(c.descarga)}</td><td className="text-right">{v(c.combustivel)}</td><td className="text-right">{v(c.diarias)}</td><td className="text-right text-muted-foreground">sem registro</td><td className="text-right">{money(c.despesas)}</td><td className="text-right">{money(c.resultadoPrevisto)}</td><td className="text-right font-semibold">{money(c.resultadoApurado)}</td><td>{c.parcial ? <span className="rounded bg-warning/20 text-warning-foreground px-1.5 py-0.5 text-[11px]">Parcial</span> : "Completo"}</td></tr>; })}
+        <tbody>{loads.map((c) => { const v = (x: number | null) => (x === null ? <span className="text-muted-foreground">não lançado</span> : money(x)); return <tr key={c.id}><td><button type="button" className="text-primary hover:underline font-medium" onClick={() => set({ carga: c.id })}>#{c.numero}</button></td><td>{c.motorista}</td><td>{c.veiculo}</td><td className="text-right">{money(c.previsto)}</td><td className="text-right">{money(c.concluido)}</td><td className="text-right">{money(c.recebido)}</td><td className="text-right">{v(c.descarga)}</td><td className="text-right">{v(c.combustivel)}</td><td className="text-right">{v(c.diarias)}</td><td className="text-right text-muted-foreground">sem registro</td><td className="text-right">{money(c.despesas)}</td><td className="text-right">{money(c.resultadoPrevisto)}</td><td className="text-right font-semibold">{money(c.resultadoApurado)}</td><td>{c.parcial ? <span className="rounded bg-warning/20 text-warning-tint-foreground px-1.5 py-0.5 text-[11px]">Parcial</span> : "Completo"}</td></tr>; })}
           {!loads.length && <tr><td colSpan={14} className="text-center text-muted-foreground py-6">Nenhuma carga neste filtro.</td></tr>}</tbody>
         <tfoot><tr className="font-bold border-t-2"><td>{loads.length} cargas</td><td /><td />{(["previsto", "concluido", "recebido"] as const).map((x) => <td key={x} className="text-right">{money(loads.reduce((s, c) => s + c[x], 0))}</td>)}{(["descarga", "combustivel", "diarias"] as const).map((x) => <td key={x} className="text-right">{money(loads.reduce((s, c) => s + (c[x] ?? 0), 0))}</td>)}<td />{(["despesas", "resultadoPrevisto", "resultadoApurado"] as const).map((x) => <td key={x} className="text-right">{money(loads.reduce((s, c) => s + c[x], 0))}</td>)}<td /></tr></tfoot>
       </table></div>

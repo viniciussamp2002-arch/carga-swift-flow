@@ -60,7 +60,7 @@ function AuthPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-sidebar to-background p-4">
+    <div className="min-h-screen flex items-center justify-center auth-backdrop p-4">
       <div className="w-full max-w-sm bg-card border border-border rounded-lg shadow-xl p-6">
         <div className="flex items-center gap-2 mb-1">
           <div className="p-2 rounded-md bg-primary text-primary-foreground"><Truck className="h-5 w-5" /></div>

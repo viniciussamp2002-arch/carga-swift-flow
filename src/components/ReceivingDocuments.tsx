@@ -94,7 +94,7 @@ export function ReceivingDocuments({
   if (checklist.isPending) return <p className="text-sm py-4">Carregando conferência...</p>;
   if (checklist.error)
     return (
-      <p role="alert" className="text-destructive">
+      <p role="alert" className="text-destructive-ink">
         Não foi possível carregar a conferência.
       </p>
     );
@@ -525,7 +525,7 @@ function ReceivingForm({
               ))}
             </div>
             {charges.length > 1 && (
-              <p className="text-sm text-warning-foreground">
+              <p className="text-sm text-warning-tint-foreground">
                 Modalidade mista — informe apenas a parcela cobrada em cada modalidade, sem repetir
                 mercadorias.
               </p>
@@ -598,7 +598,7 @@ function ReceivingForm({
           <section className="space-y-2">
             <h3 className="font-semibold">DADOS PARA PAGAMENTO</h3>
             {payment.error ? (
-              <p role="alert" className="text-destructive">
+              <p role="alert" className="text-destructive-ink">
                 Não foi possível carregar os dados para pagamento.
               </p>
             ) : (
@@ -698,7 +698,7 @@ function ReceivingForm({
           {kind === "recibo" ? "Recibos emitidos" : "Versões do checklist"}
         </h3>
         {versions.error && (
-          <p className="text-destructive text-sm">Não foi possível carregar versões anteriores.</p>
+          <p className="text-destructive-ink text-sm">Não foi possível carregar versões anteriores.</p>
         )}
         {(versions.data || [])
           .filter((d) => d.tipo === kind)
@@ -836,7 +836,7 @@ export function ReceivingHistory({ loadId, notes }: { loadId: string; notes: Rec
     <div className="space-y-2">
       <h2 className="font-semibold">Histórico da carga</h2>
       {isPending && <p>Carregando...</p>}
-      {error && <p className="text-destructive">Não foi possível carregar o histórico.</p>}
+      {error && <p className="text-destructive-ink">Não foi possível carregar o histórico.</p>}
       {data.map((e) => (
         <div key={e.id} className="border-b py-2 text-sm">
           <p>{e.descricao}</p>

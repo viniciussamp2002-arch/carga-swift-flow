@@ -39,7 +39,7 @@ export function GlobalSearch() {
   }, [q]);
 
   return (
-    <div className="relative w-full max-w-xl">
+    <div className="relative w-full min-w-0 max-w-xl">
       <div className="flex items-center gap-2 bg-muted rounded-md px-3 h-8">
         <Search className="h-3.5 w-3.5 text-muted-foreground" />
         <input
@@ -48,7 +48,7 @@ export function GlobalSearch() {
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 200)}
           placeholder="Buscar nota, cliente ou cidade..."
-          className="bg-transparent outline-none text-[13px] flex-1"
+          className="bg-transparent outline-none text-[13px] flex-1 min-w-0"
         />
       </div>
       {open && hits.length > 0 && (

@@ -125,7 +125,7 @@ function DriverPage() {
       <div>
         <div className="text-xs text-muted-foreground">Motorista</div>
         <h1 className="text-xl font-bold text-primary">{me.nome}</h1>
-        {!online && <div className="mt-1 text-xs flex items-center gap-1 text-destructive"><WifiOff className="h-3 w-3" />Sem internet — as fotos ficam guardadas no celular</div>}
+        {!online && <div className="mt-1 text-xs flex items-center gap-1 text-destructive-ink"><WifiOff className="h-3 w-3" />Sem internet — as fotos ficam guardadas no celular</div>}
       </div>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={e => { const file = e.target.files?.[0]; if (file) setPreview({ file, url: URL.createObjectURL(file) }); }} />
       <div><label className="text-sm font-semibold" htmlFor="driver-load">Carga em andamento</label><select id="driver-load" className="w-full h-12 border rounded-md bg-background px-3" value={currentLoad} onChange={e => setSelectedLoad(e.target.value)}>{loads.map(l => <option value={l.id} key={l.id}>Carga #{l.numero}</option>)}{!loads.length && <option value="">Nenhuma carga em andamento</option>}</select></div>

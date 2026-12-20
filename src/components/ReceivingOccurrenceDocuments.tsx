@@ -252,7 +252,7 @@ export function ReceivingOccurrenceDocuments({
           </p>
         )}
         {reports.error && (
-          <p role="alert" className="text-destructive">
+          <p role="alert" className="text-destructive-ink">
             Não foi possível consultar documentos.
           </p>
         )}

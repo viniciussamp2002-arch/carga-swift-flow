@@ -20,10 +20,10 @@ export const Route = createFileRoute("/_authenticated/motoristas")({
   head: () => pageHead("Motoristas", "Cadastro e disponibilidade de motoristas."), component: MotPage });
 
 const SIT_COLOR: Record<string, string> = {
-  disponivel: "bg-success/15 text-success border-success/30",
+  disponivel: "bg-success/15 text-success-ink border-success/30",
   em_viagem: "bg-primary/15 text-primary border-primary/30",
   ferias: "bg-info/15 text-info border-info/30",
-  afastado: "bg-warning/15 text-warning-foreground border-warning/40",
+  afastado: "bg-warning/15 text-warning-tint-foreground border-warning/40",
 };
 
 function MotPage() {

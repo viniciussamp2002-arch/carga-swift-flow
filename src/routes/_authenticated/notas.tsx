@@ -97,7 +97,7 @@ const COLS: ColDef[] = [
       const diverge = n.previsao_entrega && a?.status === "confirmado" && a.data_agendada && n.previsao_entrega > a.data_agendada;
       return <span className={PRAZO_CLASS[c.prazo]} title={c.texto}>
         {n.previsao_entrega ? `${fmtDate(n.previsao_entrega + "T12:00:00")} · ` : ""}{c.texto === "No prazo" ? `${c.dias}d` : c.texto}
-        {diverge && <AlertTriangle aria-label="Previsão depois do agendamento confirmado" className="inline h-3 w-3 ml-1 text-destructive" />}</span>; } },
+        {diverge && <AlertTriangle aria-label="Previsão depois do agendamento confirmado" className="inline h-3 w-3 ml-1 text-destructive-ink" />}</span>; } },
   { key: "status", label: "Status", width: 110, get: (n) => isEmPlanejamento(n) ? EM_PLANEJAMENTO_LABEL : noteStatusLabel(n), options: true, render: (n) => isEmPlanejamento(n) ? <StatusBadge className="bg-primary/10 text-primary border-primary/30">{EM_PLANEJAMENTO_LABEL}</StatusBadge> : <StatusBadge className={noteStatusClass(n)}>{noteStatusLabel(n)}</StatusBadge> },
   { key: "carga", label: "Carga", width: 100, options: true, get: (n) => n.cargas?.numero ? `#${n.cargas.numero}` : "", render: (n) => n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—" },
   { key: "planejamento", label: "Planejamento", width: 120, options: true, get: (n) => n.planejamento?.numero ? `Plan. ${n.planejamento.numero}` : "",
@@ -108,7 +108,7 @@ const COLS: ColDef[] = [
     render: (n) => { const a = Array.isArray(n.agendamentos) ? n.agendamentos[0] : n.agendamentos;
       if (!a) return n.agendamento ? "Sim" : "—";
       const pend = a.status === "nao_solicitado" || a.status === "solicitado" || a.status === "aguardando_confirmacao";
-      return <StatusBadge className={pend ? "bg-warning/15 text-warning-foreground border-warning/40" : "bg-info/15 text-info border-info/30"}>
+      return <StatusBadge className={pend ? "bg-warning/15 text-warning-tint-foreground border-warning/40" : "bg-info/15 text-info border-info/30"}>
         {AG_STATUS_LABEL[a.status]}{a.data_agendada ? ` ${a.data_agendada.split("-").reverse().join("/")}` : ""}</StatusBadge>; } },
   { key: "motorista", label: "Motorista", width: 140, get: (n) => n.cargas?.motoristas?.nome ?? "", options: true },
   { key: "observacoes", label: "Observações", width: 200, get: (n) => n.observacoes ?? "", edit: { field: "observacoes", type: "text" } },
@@ -673,7 +673,7 @@ function NotasPage() {
           <DialogHeader><DialogTitle>Resultado da importação</DialogTitle></DialogHeader>
           {resultadoXml && <div className="space-y-2 text-sm">
             <p><b>{resultadoXml.importadas} nota(s) importada(s)</b></p>
-            {resultadoXml.erros.length > 0 ? <><p className="text-destructive">{resultadoXml.erros.length} arquivo(s) rejeitado(s)</p><ul className="list-disc pl-5 max-h-60 overflow-auto">{resultadoXml.erros.map((e, i) => <li key={i}>{e}</li>)}</ul></> : <p className="text-muted-foreground">Nenhum arquivo rejeitado.</p>}
+            {resultadoXml.erros.length > 0 ? <><p className="text-destructive-ink">{resultadoXml.erros.length} arquivo(s) rejeitado(s)</p><ul className="list-disc pl-5 max-h-60 overflow-auto">{resultadoXml.erros.map((e, i) => <li key={i}>{e}</li>)}</ul></> : <p className="text-muted-foreground">Nenhum arquivo rejeitado.</p>}
           </div>}
           <Button onClick={() => setResultadoXml(null)}>OK</Button>
         </DialogContent>

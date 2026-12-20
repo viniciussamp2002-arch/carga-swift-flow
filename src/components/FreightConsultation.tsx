@@ -104,7 +104,7 @@ function NoteButton({ row, onOpen }: { row: FreightSummary["notes"][number]; onO
 function SupplierTable({ summary, onOpenNote }: { summary: FreightSummary; onOpenNote?: () => void }) {
   return <div className="space-y-2">
     {summary.fornecedores.map(group => <details key={group.key} className="rounded-md border px-3 py-2">
-      <summary className="cursor-pointer text-sm flex flex-wrap gap-2 items-center"><span className="font-medium flex-1">{group.fornecedor}</span><span>{group.notas} NF{group.notas > 1 ? "s" : ""}</span><b>{knownAmount(group.total, group.pendentes, group.notas)}</b>{group.pendentes > 0 && <span className="text-xs text-warning-foreground">{group.pendentes} pendente{group.pendentes > 1 ? "s" : ""}</span>}</summary>
+      <summary className="cursor-pointer text-sm flex flex-wrap gap-2 items-center"><span className="font-medium flex-1">{group.fornecedor}</span><span>{group.notas} NF{group.notas > 1 ? "s" : ""}</span><b>{knownAmount(group.total, group.pendentes, group.notas)}</b>{group.pendentes > 0 && <span className="text-xs text-warning-tint-foreground">{group.pendentes} pendente{group.pendentes > 1 ? "s" : ""}</span>}</summary>
       <ul className="mt-2 border-t pt-2 grid sm:grid-cols-2 gap-1 text-xs">{summary.notes.filter(row => group.noteIds.includes(row.id)).map(row => <li key={row.id} className="flex gap-2 items-center"><NoteButton row={row} onOpen={onOpenNote} /><span className="truncate flex-1" title={row.cliente ?? ""}>{row.cliente}</span><span>{row.frete == null ? "Pendente" : fmtBRL(row.frete)}</span></li>)}</ul>
     </details>)}
   </div>;
@@ -112,7 +112,7 @@ function SupplierTable({ summary, onOpenNote }: { summary: FreightSummary; onOpe
 
 function NotesTable({ summary, onOpenNote }: { summary: FreightSummary; onOpenNote?: () => void }) {
   return <div className="overflow-auto rounded-md border"><table className="table-erp w-full min-w-[850px]"><thead><tr><th>NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Frete</th></tr></thead><tbody>
-    {summary.notes.map(row => <tr key={row.id}><td><NoteButton row={row} onOpen={onOpenNote} /></td><td>{row.fornecedor}</td><td>{row.cliente}</td><td>{row.cidade}/{row.uf}</td><td className="text-right">{fmtNum(Number(row.peso ?? 0), 2)}</td><td className="text-right">{fmtNum(Number(row.volumes ?? 0))}</td><td className="text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</td></tr>)}
+    {summary.notes.map(row => <tr key={row.id}><td><NoteButton row={row} onOpen={onOpenNote} /></td><td>{row.fornecedor}</td><td>{row.cliente}</td><td>{row.cidade}/{row.uf}</td><td className="text-right">{fmtNum(Number(row.peso ?? 0), 2)}</td><td className="text-right">{fmtNum(Number(row.volumes ?? 0))}</td><td className="text-right">{row.frete == null ? <span className="text-warning-tint-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</td></tr>)}
   </tbody></table></div>;
 }
 
@@ -122,7 +122,7 @@ function GroupedNotesTable({ lines, onOpenNote }: { lines: FreightGroupLine[]; o
     {lines.map(line => <tr key={line.key}><td className="!whitespace-normal"><span className="flex flex-wrap gap-x-2 items-center">{line.rows.map(row => <NoteButton key={row.id} row={row} onOpen={onOpenNote} />)}{line.rows.length > 1 && <span className="text-[10px] text-muted-foreground">{line.rows.length} notas agrupadas</span>}</span></td>
       <td>{uniq(line.rows.map(row => row.fornecedor))}</td><td>{uniq(line.rows.map(row => row.cliente))}</td><td>{uniq(line.rows.map(row => `${row.cidade ?? ""}/${row.uf ?? ""}`))}</td>
       <td className="text-right">{fmtNum(line.peso, 2)}</td><td className="text-right">{fmtNum(line.volumes)}</td>
-      <td className="text-right font-semibold" title={line.rows.length > 1 ? line.rows.map(row => `NF ${row.numero}: ${row.frete == null ? "pendente" : fmtBRL(row.frete)}`).join(" + ") : undefined}>{line.frete == null ? <span className="text-warning-foreground font-medium">Cálculo pendente</span> : <EditableFreight items={line.rows} className="font-semibold">{lineAmount(line)}</EditableFreight>}</td></tr>)}
+      <td className="text-right font-semibold" title={line.rows.length > 1 ? line.rows.map(row => `NF ${row.numero}: ${row.frete == null ? "pendente" : fmtBRL(row.frete)}`).join(" + ") : undefined}>{line.frete == null ? <span className="text-warning-tint-foreground font-medium">Cálculo pendente</span> : <EditableFreight items={line.rows} className="font-semibold">{lineAmount(line)}</EditableFreight>}</td></tr>)}
   </tbody></table></div>;
 }
 
@@ -146,7 +146,7 @@ function FreightSummaryBody({ title, meta, summary: originalSummary, expenses, o
   const printCols = useFreightPrintColumns();
   return <div className="space-y-3">
     <GeneralTotals summary={summary} />
-    {summary.pendentes > 0 && <p role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning-foreground"><AlertTriangle className="inline h-4 w-4 mr-1" />{pendingText(summary)}. O total apresentado é parcial e não trata pendências como zero.</p>}
+    {summary.pendentes > 0 && <p role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm text-warning-tint-foreground"><AlertTriangle className="inline h-4 w-4 mr-1" />{pendingText(summary)}. O total apresentado é parcial e não trata pendências como zero.</p>}
     <section><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Subtotal por fornecedor</h3><SupplierTable summary={summary} onOpenNote={onOpenNote} /></section>
     <section><div className="mb-2 flex flex-wrap items-center gap-2"><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Notas fiscais{agrupado ? " · agrupadas com frete somado" : ""}</h3>
       {hasGroups && <Button size="sm" variant="outline" className="h-7" onClick={() => setSeparado(!separado)}><Layers className="h-3.5 w-3.5 mr-1" />{separado ? "Ver agrupado" : "Ver separado"}</Button>}</div>
@@ -162,7 +162,7 @@ function Expenses({ summary, expenses }: { summary: FreightSummary; expenses: Lo
     <div>Diárias: <b>{expenses.diarias == null ? "Não registrado" : fmtBRL(expenses.diarias)}</b></div><div>Total de despesas registradas: <b>{fmtBRL(expenses.total)}</b></div>
     <div>Frete das notas entregues: <b>{knownAmount(summary.entregue, summary.entreguesPendentes, summary.entregues)}</b></div><div>Frete das notas não entregues: <b>{knownAmount(summary.naoEntregue, summary.naoEntreguesPendentes, summary.naoEntregues)}</b></div>
   </div><div className="mt-2 border-t pt-2 font-semibold">Resultado previsto após despesas registradas: {summary.pendentes === summary.notas && summary.notas > 0 ? "Cálculo pendente" : fmtBRL(expenses.resultado)}</div>
-  {(summary.pendentes > 0 || expenses.faltantes.length > 0) && <p className="text-xs text-warning-foreground mt-1">Resultado parcial: {summary.pendentes > 0 ? "há fretes pendentes" : ""}{summary.pendentes > 0 && expenses.faltantes.length ? "; " : ""}{expenses.faltantes.length ? `despesas não informadas: ${expenses.faltantes.join(", ")}` : ""}.</p>}</section>;
+  {(summary.pendentes > 0 || expenses.faltantes.length > 0) && <p className="text-xs text-warning-tint-foreground mt-1">Resultado parcial: {summary.pendentes > 0 ? "há fretes pendentes" : ""}{summary.pendentes > 0 && expenses.faltantes.length ? "; " : ""}{expenses.faltantes.length ? `despesas não informadas: ${expenses.faltantes.join(", ")}` : ""}.</p>}</section>;
 }
 
 export function ConsultaFreteDialog({ open, onOpenChange, notes, loadIds, title = "Consulta de Frete" }: { open: boolean; onOpenChange: (open: boolean) => void; notes?: FreightNote[]; loadIds?: string[]; title?: string }) {
@@ -189,7 +189,7 @@ export function ConsultaFreteDialog({ open, onOpenChange, notes, loadIds, title 
   const error = inbound.error ?? finances.error;
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
     <DialogHeader><DialogTitle className="flex items-center gap-2"><Calculator className="h-5 w-5" />{title}</DialogTitle></DialogHeader>
-    {loading ? <p className="text-sm">Carregando cálculos…</p> : error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os fretes: {error.message}</p> : <FreightSummaryBody title={title} meta={[`Consulta solicitada pelo usuário autorizado`, `Quantidade de notas: ${summary.notas}`]} summary={summary} onOpenNote={() => onOpenChange(false)} />}
+    {loading ? <p className="text-sm">Carregando cálculos…</p> : error ? <p role="alert" className="text-sm text-destructive-ink">Não foi possível consultar os fretes: {error.message}</p> : <FreightSummaryBody title={title} meta={[`Consulta solicitada pelo usuário autorizado`, `Quantidade de notas: ${summary.notas}`]} summary={summary} onOpenNote={() => onOpenChange(false)} />}
   </DialogContent></Dialog>;
 }
 
@@ -220,13 +220,13 @@ function FreteAgrupado({ notaId, grupo }: { notaId: string; grupo: string }) {
   if (ids.length < 2) return null;
   return <section className="border-t pt-3 mt-3" data-testid="frete-agrupado">
     <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Frete das notas agrupadas ({summary.notas})</h3>
-    {notesQuery.error || finances.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar o frete do agrupamento.</p> : finances.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : <div className="rounded-md border bg-muted/30 p-3 space-y-1">
+    {notesQuery.error || finances.error ? <p role="alert" className="text-sm text-destructive-ink">Não foi possível consultar o frete do agrupamento.</p> : finances.isPending ? <p className="text-sm text-muted-foreground">Carregando…</p> : <div className="rounded-md border bg-muted/30 p-3 space-y-1">
       {summary.notes.map(row => <div key={row.id} className="flex justify-between gap-3 text-sm">
         <span className="text-muted-foreground">{row.id === notaId ? <span className="font-mono font-semibold text-foreground">NF {row.numero} (esta nota)</span> : <>NF <NoteButton row={row} /></>}</span>
-        <span className="font-medium text-right">{row.frete == null ? <span className="text-warning-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</span>
+        <span className="font-medium text-right">{row.frete == null ? <span className="text-warning-tint-foreground">Cálculo pendente</span> : <EditableFreight items={[row]}>{fmtBRL(row.frete)}</EditableFreight>}</span>
       </div>)}
       <div className="border-t mt-2 pt-2 flex justify-between items-center"><span className="font-semibold">Frete somado do agrupamento{summary.pendentes && summary.pendentes < summary.notas ? " (parcial)" : ""}</span><span className="text-xl font-bold text-primary">{summary.pendentes === summary.notas ? "Cálculo pendente" : fmtBRL(summary.total)}</span></div>
-      {summary.pendentes > 0 && summary.pendentes < summary.notas && <p className="text-[11px] text-warning-foreground">{pendingText(summary)}; a soma considera só as notas já calculadas.</p>}
+      {summary.pendentes > 0 && summary.pendentes < summary.notas && <p className="text-[11px] text-warning-tint-foreground">{pendingText(summary)}; a soma considera só as notas já calculadas.</p>}
     </div>}
   </section>;
 }
@@ -249,7 +249,7 @@ export function InformacoesFrete({ notaId, grupoImportacao }: { notaId: string; 
   const taxSteps = steps.filter(step => step.tipo === "icms" || step.tipo === "iss");
   return <><Collapsible className="border-t pt-3 mt-3"><CollapsibleTrigger className="group flex w-full items-center gap-2 text-left"><Calculator className="h-4 w-4 text-primary" /><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Informações de Frete</h3><span className="text-sm font-semibold">{query.isPending ? "Carregando…" : value == null ? "Cálculo pendente" : fmtBRL(value)}</span><ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" /></CollapsibleTrigger>
     <CollapsibleContent className="pt-3"><div className="rounded-md border bg-muted/30 p-3 space-y-1">
-      {query.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar o frete.</p> : value == null ? <div className="text-sm"><b>Cálculo Pendente</b><p className="text-muted-foreground">{String(memory.erro ?? (calc?.situacao === "aguardando_distancia" ? "Quilometragem do destino não informada." : "Cadastre ou selecione a tabela de frete e complete os dados necessários."))}</p></div> : <>
+      {query.error ? <p role="alert" className="text-sm text-destructive-ink">Não foi possível consultar o frete.</p> : value == null ? <div className="text-sm"><b>Cálculo Pendente</b><p className="text-muted-foreground">{String(memory.erro ?? (calc?.situacao === "aguardando_distancia" ? "Quilometragem do destino não informada." : "Cadastre ou selecione a tabela de frete e complete os dados necessários."))}</p></div> : <>
         {method && <FreightLine label="Método de cálculo" value={method} />}
         {memory.tabela != null && <FreightLine label="Tabela / versão" value={`${String(memory.tabela)}${memory.versao != null ? ` · v${String(memory.versao)}` : ""}`} />}
         {memoryNumber(memory, "distancia") != null && <FreightLine label="Quilometragem considerada" value={`${fmtNum(memoryNumber(memory, "distancia"))} km`} />}
@@ -287,7 +287,7 @@ export function ResumoFinanceiroCarga({ carga, notas }: { carga: any; notas: Fre
   if (!canFinance) return null;
   const meta = [`Carga #${carga.numero}`, `Motorista: ${carga.motoristas?.nome ?? "—"}`, `Veículo / placa: ${carga.placa || carga.veiculos?.placa || "—"}${carga.veiculos?.modelo ? ` · ${carga.veiculos.modelo}` : ""}`, `Data: ${carga.data_prevista_saida ? String(carga.data_prevista_saida).split("-").reverse().join("/") : "—"}`, `Status: ${CARGA_STATUS_LABEL[carga.status] ?? carga.status ?? "—"}`, `Entregas: ${summary.entregues} entregues · ${summary.naoEntregues} não entregues`];
   return <section className="border-t pt-3 mt-3"><div className="flex flex-wrap items-center gap-2 mb-3"><h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex-1">Resumo Financeiro da Carga</h3><PrintColumnsDialog cols={printCols} /><Button size="sm" variant="outline" disabled={!summary.notas || finances.isPending || !!finances.error} onClick={() => printCols.ask(() => printSummary(`Carga #${carga.numero}`, meta, summary, printCols.selected, expenses))}><Printer className="h-4 w-4 mr-1" />Imprimir Resumo Financeiro</Button></div>
-    {finances.isPending && notas.length ? <p className="text-sm">Carregando cálculos…</p> : finances.error ? <p role="alert" className="text-sm text-destructive">Não foi possível consultar os fretes: {finances.error.message}</p> : <FreightSummaryBody title={`Carga #${carga.numero}`} meta={meta} summary={summary} expenses={expenses} />}
+    {finances.isPending && notas.length ? <p className="text-sm">Carregando cálculos…</p> : finances.error ? <p role="alert" className="text-sm text-destructive-ink">Não foi possível consultar os fretes: {finances.error.message}</p> : <FreightSummaryBody title={`Carga #${carga.numero}`} meta={meta} summary={summary} expenses={expenses} />}
     <p className="text-[11px] text-muted-foreground mt-2">O mapa de carregamento operacional continua sem valores de frete. Notas entregues são parcela do total previsto, não receita adicional.</p>
   </section>;
 }

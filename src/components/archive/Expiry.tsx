@@ -32,7 +32,7 @@ export function ExpiryPanel({ alerts, loading, error }: { alerts: ExpiryAlert[];
           </button>
         ))}
       </div>
-      {error ? <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">Não foi possível carregar os avisos de vencimento. Recarregue a página.</div>
+      {error ? <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive-ink">Não foi possível carregar os avisos de vencimento. Recarregue a página.</div>
         : loading ? <div className="rounded-md border bg-card p-4 text-sm text-muted-foreground">Carregando avisos…</div>
         : shown.length === 0 ? <div className="rounded-md border bg-card p-4 text-sm text-muted-foreground">{alerts.length === 0 ? "Nada vencido nem vencendo nos próximos 45 dias." : "Nenhum aviso nesta faixa."}</div>
         : <div className="overflow-x-auto rounded-md border bg-card">
@@ -62,7 +62,7 @@ export function ExpiryBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="icon" variant="ghost" className="relative hover:bg-primary-foreground/10 hover:text-primary-foreground" aria-label={`Vencimentos de documentos: ${total} ${total === 1 ? "aviso" : "avisos"}`} title="Vencimentos de documentos">
+        <Button size="icon" variant="ghost" className="relative hover:bg-header-foreground/10 hover:text-header-foreground" aria-label={`Vencimentos de documentos: ${total} ${total === 1 ? "aviso" : "avisos"}`} title="Vencimentos de documentos">
           <FileWarning className="h-5 w-5" />
           {total > 0 && <span className={`absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] leading-4 font-bold ${overdue ? "bg-destructive text-destructive-foreground" : "bg-expiry-attention text-expiry-attention-foreground"}`}>{total}</span>}
         </Button>

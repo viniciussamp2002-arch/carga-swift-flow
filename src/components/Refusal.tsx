@@ -84,7 +84,7 @@ export function RecusaNotaButton({ carga, nota }: { carga: any; nota: any }) {
   const [open, setOpen] = useState(false);
   if (!canWrite || !canReturnNote(carga, nota)) return null;
   return <>
-    <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" aria-label={`Registrar recusa da NF ${nota.numero}`} onClick={() => setOpen(true)}><Ban className="h-3.5 w-3.5 mr-1" />Recusada</Button>
+    <Button size="sm" variant="outline" className="h-7 text-xs text-destructive-ink" aria-label={`Registrar recusa da NF ${nota.numero}`} onClick={() => setOpen(true)}><Ban className="h-3.5 w-3.5 mr-1" />Recusada</Button>
     {open && <RecusaDialog nota={nota} cargaNumero={carga.numero} onClose={() => setOpen(false)} />}
   </>;
 }
@@ -155,12 +155,12 @@ export function RefaturaDialog({ nota, onClose }: { nota: any; onClose: () => vo
                 <div><Label htmlFor={`ref-vol-${r.key}`}>Volumes</Label><Input id={`ref-vol-${r.key}`} inputMode="numeric" value={r.volumes} onChange={(e) => patch(r.key, { volumes: e.target.value })} /></div>
                 <div className="col-span-2 sm:col-span-6"><Label htmlFor={`ref-chave-${r.key}`}>Chave de acesso (opcional)</Label><Input id={`ref-chave-${r.key}`} className="font-mono" value={r.chave_nfe} onChange={(e) => patch(r.key, { chave_nfe: e.target.value })} /></div>
               </div>}
-              {rows.length > 1 && <div><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}><Trash2 className="h-3.5 w-3.5 mr-1" />Remover esta nota</Button></div>}
+              {rows.length > 1 && <div><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive-ink" onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}><Trash2 className="h-3.5 w-3.5 mr-1" />Remover esta nota</Button></div>}
             </fieldset>
           ))}
           <Button variant="outline" size="sm" className="justify-self-start" onClick={() => setRows((prev) => [...prev, { ...emptyRow(), key: crypto.randomUUID() }])}><Plus className="h-4 w-4 mr-1" />Adicionar outra nota (refatura dividida)</Button>
           <p className="text-xs text-muted-foreground">Peso das novas notas: {fmtKg(pesoNovo)} · peso da nota original: {fmtKg(nota.peso)}</p>
-          {(error || badNumber) && <p className="text-sm text-destructive" role="alert">{error ?? "Confira peso, valor e volumes: use apenas números"}</p>}
+          {(error || badNumber) && <p className="text-sm text-destructive-ink" role="alert">{error ?? "Confira peso, valor e volumes: use apenas números"}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={mutation.isPending} onClick={onClose}>Cancelar</Button>
@@ -252,7 +252,7 @@ export function RefusedNotes() {
                       {stage === "recusada" && <DropdownMenuItem onSelect={() => act.mutate(() => supabase.rpc("definir_refatura_nota", { _nota: n.id, _aguardando: true }))}><Hourglass className="h-4 w-4" />Marcar como aguardando refatura</DropdownMenuItem>}
                       {stage === "aguardando" && <DropdownMenuItem onSelect={() => act.mutate(() => supabase.rpc("definir_refatura_nota", { _nota: n.id, _aguardando: false }))}><Hourglass className="h-4 w-4" />Não vai mais ser refaturada</DropdownMenuItem>}
                       {n.recusa?.anexo_path && <DropdownMenuItem onSelect={() => void abrirAnexo(n.recusa.anexo_path)}><Paperclip className="h-4 w-4" />Ver foto da recusa</DropdownMenuItem>}
-                      {stage !== "refaturada" && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => setDesfazer(n)}><RotateCcw className="h-4 w-4" />Desfazer recusa</DropdownMenuItem></>}
+                      {stage !== "refaturada" && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive-ink" onSelect={() => setDesfazer(n)}><RotateCcw className="h-4 w-4" />Desfazer recusa</DropdownMenuItem></>}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </td>

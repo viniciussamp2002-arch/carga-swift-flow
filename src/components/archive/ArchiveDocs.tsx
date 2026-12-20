@@ -139,7 +139,7 @@ export function ArchiveDocs({ table, types, owner, filters, onFilters, addLabel 
                 <td className="text-right">
                   <Button size="sm" variant="ghost" className="h-8" onClick={() => renew(r)} title="Registrar a renovação deste documento"><RefreshCw className="mr-1 h-3.5 w-3.5" />Renovar</Button>
                   <Button size="icon" variant="ghost" className="h-8 w-9" onClick={() => edit(r)} aria-label={`Editar ${docTypeLabel(types, r.tipo)}`}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-9 text-destructive" onClick={() => setDel(r)} aria-label={`Excluir ${docTypeLabel(types, r.tipo)}`}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-9 text-destructive-ink" onClick={() => setDel(r)} aria-label={`Excluir ${docTypeLabel(types, r.tipo)}`}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </td>
               </tr>
             ))}</tbody>

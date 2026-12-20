@@ -54,7 +54,7 @@ export const EXPIRY_FILTER_OPTIONS: Option[] = [
 ];
 
 export function ListState({ loading, error, empty, emptyText }: { loading: boolean; error: boolean; empty: boolean; emptyText: string }) {
-  if (error) return <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">Não foi possível carregar. Recarregue a página.</div>;
+  if (error) return <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive-ink">Não foi possível carregar. Recarregue a página.</div>;
   if (loading) return <div className="rounded-md border bg-card p-4 text-sm text-muted-foreground">Carregando…</div>;
   if (empty) return <div className="rounded-md border bg-card p-6 text-center text-sm text-muted-foreground">{emptyText}</div>;
   return null;

@@ -61,9 +61,9 @@ export const Route = createFileRoute("/_authenticated/cargas-previstas")({
 const STATUS_COLOR: Record<string, string> = {
   prevista: "bg-muted text-foreground border-border",
   em_transito: "bg-info/15 text-info border-info/30",
-  recebida_parcial: "bg-warning/15 text-warning-foreground border-warning/40",
-  recebida: "bg-success/15 text-success border-success/30",
-  cancelada: "bg-destructive/10 text-destructive border-destructive/30",
+  recebida_parcial: "bg-warning/15 text-warning-tint-foreground border-warning/40",
+  recebida: "bg-success/15 text-success-ink border-success/30",
+  cancelada: "bg-destructive/10 text-destructive-ink border-destructive/30",
 };
 const EMPTY = { numero_transporte: "", transportadora: "", fornecedor: "", motorista: "", placa: "", data_carregamento: "", previsao_chegada: "", status: "prevista", observacoes: "" };
 
@@ -413,8 +413,8 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   }
 
   const acoes = (n: any) => canWrite && !inativa && <div className="flex items-center gap-2 justify-end">
-    <Button variant="ghost" size="sm" title="Registrar Ocorrência" onClick={() => setOcNota(n)} className="text-warning-foreground"><AlertTriangle className="h-3.5 w-3.5" />Ocorrência</Button>
-    {<Button variant="ghost" size="icon" title="Excluir nota" aria-label={`Excluir nota ${n.numero}`} onClick={() => setRemoveIds([n.id])} className="text-destructive h-8 w-8"><Trash2 className="h-4 w-4" /></Button>}
+    <Button variant="ghost" size="sm" title="Registrar Ocorrência" onClick={() => setOcNota(n)} className="text-warning-tint-foreground"><AlertTriangle className="h-3.5 w-3.5" />Ocorrência</Button>
+    {<Button variant="ghost" size="icon" title="Excluir nota" aria-label={`Excluir nota ${n.numero}`} onClick={() => setRemoveIds([n.id])} className="text-destructive-ink h-8 w-8"><Trash2 className="h-4 w-4" /></Button>}
   </div>;
 
   return (
@@ -441,7 +441,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
           <TabsContent value="notas" className="space-y-3">
           {resultado && <div role="alert" className="rounded-md border bg-muted p-3 text-sm space-y-1">
             <div className="flex items-center justify-between"><b>Resultado da importação: {resultado.importadas} nota(s) importada(s)</b><Button size="sm" variant="ghost" onClick={() => setResultado(null)}>Fechar aviso</Button></div>
-            {resultado.erros.length > 0 ? <><p className="text-destructive">{resultado.erros.length} arquivo(s) rejeitado(s):</p><ul className="list-disc pl-5 max-h-60 overflow-auto">{resultado.erros.map((e, i) => <li key={i}>{e}</li>)}</ul></> : <p className="text-muted-foreground">Nenhum arquivo rejeitado.</p>}
+            {resultado.erros.length > 0 ? <><p className="text-destructive-ink">{resultado.erros.length} arquivo(s) rejeitado(s):</p><ul className="list-disc pl-5 max-h-60 overflow-auto">{resultado.erros.map((e, i) => <li key={i}>{e}</li>)}</ul></> : <p className="text-muted-foreground">Nenhum arquivo rejeitado.</p>}
           </div>}
           {canWrite && <div className="flex flex-wrap gap-2">
             <input ref={xmlRef} type="file" accept=".xml" multiple className="hidden" onChange={(e) => { if (e.target.files) importar(e.target.files); e.target.value = ""; }} />
@@ -481,7 +481,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => alterarGrupo("cliente")}>Agrupar todas por cliente</DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu>}
-            {canWrite && !inativa && <Button size="sm" variant="outline" className="h-8 text-destructive" title={inboundDeleteError(selecionadas) ?? "Excluir as notas selecionadas, recebidas ou não, que ainda não seguiram na operação"} disabled={!!inboundDeleteError(selecionadas) || agrupando || removendo || importando} onClick={() => setRemoveIds(selecionadas.map(n => n.id))}><Trash2 className="h-4 w-4 mr-1" />Excluir notas selecionadas{selecionadas.length ? ` (${selecionadas.length})` : ""}</Button>}
+            {canWrite && !inativa && <Button size="sm" variant="outline" className="h-8 text-destructive-ink" title={inboundDeleteError(selecionadas) ?? "Excluir as notas selecionadas, recebidas ou não, que ainda não seguiram na operação"} disabled={!!inboundDeleteError(selecionadas) || agrupando || removendo || importando} onClick={() => setRemoveIds(selecionadas.map(n => n.id))}><Trash2 className="h-4 w-4 mr-1" />Excluir notas selecionadas{selecionadas.length ? ` (${selecionadas.length})` : ""}</Button>}
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8">Visualização <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={modo} onValueChange={value => { if(value === "individual" || value === "agrupada") setModo(value); }}><DropdownMenuRadioItem value="individual">Visualização Individual</DropdownMenuRadioItem><DropdownMenuRadioItem value="agrupada">Visualização Agrupada por Cliente</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
           </div>
           <div className="border rounded-md overflow-auto">
@@ -532,7 +532,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
         {freteNotas && <ConsultaFreteDialog open onOpenChange={open => { if (!open) setFreteNotas(null); }} notes={freteNotas} title={`Consulta de Frete — Carga de Entrada ${data?.numero_transporte ?? ""}`} />}
         {ocNota && <RegistrarOcorrencia nota={ocNota} transporte={data?.numero_transporte} cargaEntradaId={id} onClose={() => setOcNota(null)} />}
         {confirmar && data && <ConfirmarChegada carga={data} onClose={() => setConfirmar(false)} onDone={refresh} />}
-        {removeIds.length > 0 && <Dialog open onOpenChange={o => { if (!o && !removendo) { setRemoveIds([]); setRemoveMotivo(""); } }}><DialogContent><DialogHeader><DialogTitle>Excluir {removeIds.length === 1 ? "nota" : `${removeIds.length} notas`} da carga de entrada?</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. Nota já recebida ou com ocorrência também pode ser excluída, desde que ainda não esteja em planejamento, romaneio ou carga de saída e não tenha entrega ou cobrança. A exclusão fica registrada no histórico da carga e não pode ser desfeita.</p>{removeIds.some(hasOccurrence) && <p role="alert" className="text-sm text-destructive">As ocorrências destas notas serão excluídas junto e ficarão descritas no histórico da carga: NF {notas.filter(n => removeIds.includes(n.id) && hasOccurrence(n.id)).map(n => `${n.numero} (${allOccurrences.get(n.id)?.length ?? 0})`).join(", ")}</p>}<p className="text-sm break-words">NF: {notas.filter(n => removeIds.includes(n.id)).map(n => n.numero).join(", ")}</p>{inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && <div><Label htmlFor="motivo-exclusao-nota" className="text-[11px]">Motivo da exclusão (obrigatório para nota já recebida ou com ocorrência)</Label><Textarea id="motivo-exclusao-nota" rows={2} value={removeMotivo} onChange={e => setRemoveMotivo(e.target.value)} /></div>}<DialogFooter><Button variant="outline" disabled={removendo} onClick={() => { setRemoveIds([]); setRemoveMotivo(""); }}>Voltar</Button><Button variant="destructive" disabled={removendo || (inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && !removeMotivo.trim())} onClick={remover}>{removendo ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter></DialogContent></Dialog>}
+        {removeIds.length > 0 && <Dialog open onOpenChange={o => { if (!o && !removendo) { setRemoveIds([]); setRemoveMotivo(""); } }}><DialogContent><DialogHeader><DialogTitle>Excluir {removeIds.length === 1 ? "nota" : `${removeIds.length} notas`} da carga de entrada?</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. Nota já recebida ou com ocorrência também pode ser excluída, desde que ainda não esteja em planejamento, romaneio ou carga de saída e não tenha entrega ou cobrança. A exclusão fica registrada no histórico da carga e não pode ser desfeita.</p>{removeIds.some(hasOccurrence) && <p role="alert" className="text-sm text-destructive-ink">As ocorrências destas notas serão excluídas junto e ficarão descritas no histórico da carga: NF {notas.filter(n => removeIds.includes(n.id) && hasOccurrence(n.id)).map(n => `${n.numero} (${allOccurrences.get(n.id)?.length ?? 0})`).join(", ")}</p>}<p className="text-sm break-words">NF: {notas.filter(n => removeIds.includes(n.id)).map(n => n.numero).join(", ")}</p>{inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && <div><Label htmlFor="motivo-exclusao-nota" className="text-[11px]">Motivo da exclusão (obrigatório para nota já recebida ou com ocorrência)</Label><Textarea id="motivo-exclusao-nota" rows={2} value={removeMotivo} onChange={e => setRemoveMotivo(e.target.value)} /></div>}<DialogFooter><Button variant="outline" disabled={removendo} onClick={() => { setRemoveIds([]); setRemoveMotivo(""); }}>Voltar</Button><Button variant="destructive" disabled={removendo || (inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && !removeMotivo.trim())} onClick={remover}>{removendo ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter></DialogContent></Dialog>}
       </DialogContent>
     </Dialog>
   );
@@ -570,7 +570,7 @@ function ConfirmarChegada({ carga, onClose, onDone }: { carga: any; onClose: () 
           <F label="Responsável"><Input value={user?.email ?? ""} disabled /></F>
           <F label="Observações"><Textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} /></F>
           {checklist.isPending && <p className="text-xs">Verificando checklist...</p>}
-          {checklist.error && <p role="alert" className="text-destructive text-sm">Não foi possível verificar o checklist. Tente novamente.</p>}
+          {checklist.error && <p role="alert" className="text-destructive-ink text-sm">Não foi possível verificar o checklist. Tente novamente.</p>}
           {divergencia && <label className="flex items-start gap-2 border border-warning/40 bg-warning/10 p-3 text-sm"><Checkbox aria-label="Confirmar recebimento com divergências" checked={ciente} onCheckedChange={v => setCiente(v === true)} /><span>Conferi as divergências e ocorrências registradas e autorizo o recebimento das notas selecionadas.</span></label>}
           <div>
             <Label className="text-[11px]">Notas recebidas ({sel.size} de {pendentes.length}) — desmarque as que não chegaram</Label>

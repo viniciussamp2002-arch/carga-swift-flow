@@ -61,7 +61,7 @@ export function OcorrenciaBadge({ nota, showNumber = false, allowCreate = false,
   const pending = list.some(o => !o.excluida_em && o.status !== "resolvida");
   return <>
     <Button type="button" variant="outline" size="sm" onClick={e => { e.stopPropagation(); list.length ? setOpen(true) : setCreate(true); }}
-      title={occurrenceState(list)} className={`h-auto min-h-6 py-0.5 px-1 text-[10px] ml-1 ${pending ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border bg-muted text-muted-foreground"}`}>
+      title={occurrenceState(list)} className={`h-auto min-h-6 py-0.5 px-1 text-[10px] ml-1 ${pending ? "border-destructive/40 bg-destructive/10 text-destructive-ink" : "border-border bg-muted text-muted-foreground"}`}>
       {list.length ? <AlertTriangle className="h-3 w-3" /> : <Plus className="h-3 w-3" />}{showNumber ? `NF ${nota.numero} · ` : ""}{list.length ? `Ocorrência${list.length > 1 ? ` (${list.length})` : ""}` : "Registrar ocorrência"}
     </Button>
     {open && <OcorrenciasDetalhe nota={nota} list={list} etapa={etapa} onClose={() => setOpen(false)} />}
@@ -104,7 +104,7 @@ function OccurrenceItem({ o }: { o: Occurrence }) {
     {[...new Set([o.anexo_path, ...(o.anexos_paths || [])].filter((p): p is string => !!p))].map((path, index) => <Button key={path} variant="link" size="sm" onClick={() => attachment(path)}><Paperclip className="h-3 w-3" />Anexo {index + 1}</Button>)}
     {o.resolvida_em && <p className="text-xs">Resolvida em {fmtDateTime(o.resolvida_em)}</p>}
     <div className="space-y-1"><h3 className="text-sm font-semibold">Histórico</h3>
-      {isPending && <p className="text-xs">Carregando histórico...</p>}{error && <p className="text-destructive text-xs">Não foi possível carregar o histórico.</p>}
+      {isPending && <p className="text-xs">Carregando histórico...</p>}{error && <p className="text-destructive-ink text-xs">Não foi possível carregar o histórico.</p>}
       {events.map(event => { const state = event.atual as Record<string, unknown>; return <div key={event.id} className="text-xs border-l-2 pl-2 py-1">
         <p className="text-muted-foreground">{fmtDateTime(event.created_at)} · {event.usuario_nome || event.usuario_id || "Registro anterior"} · {event.acao}</p>
         <p>{OC_STATUS_LABEL[String(state.status)]} {state.resolucao ? `· Solução: ${state.resolucao}` : ""}</p>

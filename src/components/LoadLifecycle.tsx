@@ -40,7 +40,7 @@ export function LoadLifecycleItems({ kind, state, status, onPick }: { kind: Load
   return <>
     {state === "ativa" && <DropdownMenuItem onSelect={() => onPick("cancelar")}><Ban className="h-4 w-4" />Cancelar carga</DropdownMenuItem>}
     {state !== "arquivada" && <DropdownMenuItem onSelect={() => onPick("arquivar")}><Archive className="h-4 w-4" />Arquivar carga</DropdownMenuItem>}
-    <DropdownMenuItem className="text-destructive" disabled={undoBlocked} title={undoBlocked ? "Cargas em rota ou finalizadas não podem ser desfeitas" : undefined} onSelect={() => onPick("excluir")}><Trash2 className="h-4 w-4" />{kind === "saida" && !undoBlocked ? "Excluir carga e liberar notas" : "Excluir carga"}</DropdownMenuItem>
+    <DropdownMenuItem className="text-destructive-ink" disabled={undoBlocked} title={undoBlocked ? "Cargas em rota ou finalizadas não podem ser desfeitas" : undefined} onSelect={() => onPick("excluir")}><Trash2 className="h-4 w-4" />{kind === "saida" && !undoBlocked ? "Excluir carga e liberar notas" : "Excluir carga"}</DropdownMenuItem>
   </>;
 }
 export function LoadActionDialog({ id, kind, action, onClose, onDone }: { id: string; kind: LoadKind; action: LoadAction; onClose: () => void; onDone?: () => void }) {
@@ -62,7 +62,7 @@ export function LoadActionDialog({ id, kind, action, onClose, onDone }: { id: st
   const blocked = action === "excluir" && inspect.data && !inspect.data.pode_excluir;
   return <Dialog open onOpenChange={open => { if (!open && !mutation.isPending) onClose(); }}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{releasesNotes ? "Excluir carga e liberar notas" : actions[action]}</DialogTitle></DialogHeader>
     {inspect.isPending && <p>Verificando vínculos...</p>}
-    {inspect.error && <p role="alert" className="text-destructive">Não foi possível verificar os vínculos. <Button variant="outline" size="sm" onClick={() => inspect.refetch()}>Tentar novamente</Button></p>}
+    {inspect.error && <p role="alert" className="text-destructive-ink">Não foi possível verificar os vínculos. <Button variant="outline" size="sm" onClick={() => inspect.refetch()}>Tentar novamente</Button></p>}
     {inspect.data && <div className="space-y-3 text-sm">
       <dl className="grid grid-cols-2 gap-2"><dt>Carga</dt><dd className="font-semibold">{inspect.data.numero || "Sem número"}</dd><dt>Notas vinculadas</dt><dd>{inspect.data.notas}</dd><dt>Status operacional</dt><dd>{(kind === "entrada" ? ENTRADA_STATUS_LABEL : CARGA_STATUS_LABEL)[inspect.data.status] || inspect.data.status}</dd><dt>Situação</dt><dd>{LOAD_STATE_LABEL[inspect.data.situacao]}</dd></dl>
       {blocked ? <div role="alert" className="border border-destructive/40 bg-destructive/10 p-3"><p className="font-semibold">Exclusão bloqueada</p><ul className="list-disc pl-5">{inspect.data.bloqueios.map(b => <li key={b}>{b}</li>)}</ul><p className="mt-2">Cargas em rota ou com movimentações reais não podem ser desfeitas. Utilize as ações operacionais permitidas.</p></div> : <>

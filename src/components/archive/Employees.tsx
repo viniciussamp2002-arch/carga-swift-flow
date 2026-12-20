@@ -101,7 +101,7 @@ export function Employees({ filters, onFilters }: { filters: ListFilters; onFilt
                 <td>{r.cnh_validade ? <ExpiryBadge validade={r.cnh_validade} /> : "—"}</td>
                 <td>{r.aso_validade ? <ExpiryBadge validade={r.aso_validade} /> : "—"}</td>
                 <td>{r.ferias_limite ? <ExpiryBadge validade={r.ferias_limite} /> : "—"}</td>
-                <td><StatusBadge className={r.ativo ? "bg-success/15 text-success border-success/30" : "bg-muted text-muted-foreground border-border"}>{r.ativo ? "Ativo" : "Desligado"}</StatusBadge></td>
+                <td><StatusBadge className={r.ativo ? "bg-success/15 text-success-ink border-success/30" : "bg-muted text-muted-foreground border-border"}>{r.ativo ? "Ativo" : "Desligado"}</StatusBadge></td>
                 <td className="text-right">
                   <Button size="sm" variant="ghost" className="h-8" onClick={() => { setDocFilters({ q: "", sit: "", dono: "" }); setDocsOf(r); }}><FolderOpen className="mr-1 h-3.5 w-3.5" />Documentos</Button>
                   <Button size="icon" variant="ghost" className="h-8 w-9" onClick={() => setForm(edit(r))} aria-label={`Editar ${r.nome}`}><Pencil className="h-3.5 w-3.5" /></Button>

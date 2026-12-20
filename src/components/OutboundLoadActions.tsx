@@ -158,7 +158,7 @@ export function RemoverNotaCargaButton({ carga, nota }: { carga: any; nota: any 
   });
   if (!canWrite || !canRemoveOutboundNotes(carga) || !["separacao", "carregamento"].includes(nota.status)) return null;
   return <>
-    <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => setOpen(true)}><Trash2 className="h-3.5 w-3.5 mr-1" />Remover</Button>
+    <Button size="sm" variant="outline" className="h-7 text-xs text-destructive-ink" onClick={() => setOpen(true)}><Trash2 className="h-3.5 w-3.5 mr-1" />Remover</Button>
     <AlertDialog open={open} onOpenChange={(value) => { if (!mutation.isPending) setOpen(value); }}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>Remover NF {nota.numero} da carga #{carga.numero}?</AlertDialogTitle><AlertDialogDescription>A nota voltará ao Depósito como disponível. Recebimento, agendamento, observações e histórico serão preservados.</AlertDialogDescription></AlertDialogHeader>

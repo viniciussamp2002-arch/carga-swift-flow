@@ -123,7 +123,7 @@ export function LoadAssistant() {
             <Checkbox aria-label={`Usar o carro ${v.placa}`} checked={on} onCheckedChange={() => setPicked((s) => { const n = new Set(s); if (n.has(v.placa)) n.delete(v.placa); else n.add(v.placa); return n; })} />
             <span className="font-mono font-semibold text-sm">{v.placa}</span>
             <span className="min-w-0 truncate text-xs text-muted-foreground">{[v.tipo, v.modelo].filter(Boolean).join(" ")}</span>
-            {v.situacao !== "disponivel" && <StatusBadge className="ml-auto shrink-0 bg-warning/15 text-warning-foreground border-warning/40">{SITUACAO[v.situacao] ?? v.situacao}</StatusBadge>}
+            {v.situacao !== "disponivel" && <StatusBadge className="ml-auto shrink-0 bg-warning/15 text-warning-tint-foreground border-warning/40">{SITUACAO[v.situacao] ?? v.situacao}</StatusBadge>}
           </label>
           {on && <div className="mt-2 flex items-center gap-2">
             <Label htmlFor={`cap-${v.id}`} className="text-[11px] shrink-0">Leva até (kg)</Label>
@@ -179,9 +179,9 @@ export function LoadAssistant() {
               <Button size="sm" variant="outline" className="h-8 text-xs" disabled={busy || !c.notas.length} onClick={() => criar([c.placa])}><ClipboardPen className="h-3.5 w-3.5 mr-1" />Criar planejamento</Button>
             </div>
             <div>
-              <div className="flex justify-between text-xs"><span className={over ? "font-semibold text-destructive" : ""}>{fmtKg(c.peso)} de {fmtKg(c.capacidade)}</span><span className={over ? "font-semibold text-destructive" : "text-muted-foreground"}>{c.ocupacao}%</span></div>
+              <div className="flex justify-between text-xs"><span className={over ? "font-semibold text-destructive-ink" : ""}>{fmtKg(c.peso)} de {fmtKg(c.capacidade)}</span><span className={over ? "font-semibold text-destructive-ink" : "text-muted-foreground"}>{c.ocupacao}%</span></div>
               <div className="mt-1 h-2 rounded-full bg-muted overflow-hidden" role="img" aria-label={`Ocupação de ${c.ocupacao}%`}><div className={`h-full ${over ? "bg-destructive" : "bg-primary"}`} style={{ width: `${Math.min(100, c.ocupacao)}%` }} /></div>
-              {over && <p className="mt-1 text-xs text-destructive">Passou {fmtKg(c.excesso)} do que o carro leva. Mova uma cidade para outro carro.</p>}
+              {over && <p className="mt-1 text-xs text-destructive-ink">Passou {fmtKg(c.excesso)} do que o carro leva. Mova uma cidade para outro carro.</p>}
             </div>
             {motivo && <p className="text-xs text-muted-foreground">{motivo}</p>}
             {!c.notas.length && <p className="text-xs text-muted-foreground">Nenhuma cidade neste carro.</p>}

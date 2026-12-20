@@ -130,7 +130,7 @@ export function BaixaAgrupadaDialog({ romaneio, notaIds, userId, alias, onClose 
           <tbody>{notas.map((n) => { const b = bloqueio(n); const lida = byNote[n.id] !== undefined; const f = fotoDaNota(n); return <tr key={n.id} className={b ? "text-muted-foreground" : ""}>
             <td><Checkbox aria-label={`Dar baixa na NF ${n.numero}`} disabled={!!b || !!busy} checked={marcada(n)} onCheckedChange={(v) => setMarca((m) => ({ ...m, [n.id]: v === true }))} /></td>
             <td className="font-mono">{n.numero}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario ?? null)}</td><td>{n.cidade}</td>
-            <td>{b ?? (lida ? <span className="text-success font-medium">Canhoto reconhecido</span> : fotos.length ? "Não reconhecida" : "—")}</td>
+            <td>{b ?? (lida ? <span className="text-success-ink font-medium">Canhoto reconhecido</span> : fotos.length ? "Não reconhecida" : "—")}</td>
             <td>{b || !marcada(n) ? "—" : !fotos.length ? "Sem canhoto" : fotos.length === 1 ? "Foto 1" :
               <select aria-label={`Foto da NF ${n.numero}`} className="h-7 rounded border bg-background px-1 text-xs" disabled={!!busy} value={f?.id ?? ""} onChange={(e) => setFotoDe((m) => ({ ...m, [n.id]: e.target.value }))}>{fotos.map((x, i) => <option key={x.id} value={x.id}>Foto {i + 1}</option>)}</select>}</td>
           </tr>; })}{!notas.length && <tr><td colSpan={6} className="text-muted-foreground">{isPending ? "Carregando…" : "Romaneio sem notas."}</td></tr>}</tbody>

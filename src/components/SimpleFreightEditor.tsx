@@ -117,9 +117,9 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
         <Button type="button" size="sm" variant="outline" onClick={() => setGroupsOpen(true)}><MapPin className="h-4 w-4 mr-1" />Configurar grupos de cidades</Button>
         <span className="text-xs text-muted-foreground">{grupos.itens.length ? `${grupos.itens.length} grupo(s) · ${groupCities} cidade(s). O valor é somado ao frete do método de cálculo. Vale depois de salvar a regra.` : "Nenhum grupo configurado"}</span>
       </div>}
-      {grupos.ativo && legacyGroups && <p role="alert" className="text-xs text-warning-foreground">A versão salva ainda troca o frete pelo valor fixo do grupo. Clique em Salvar regra para o valor fixo passar a ser somado ao frete.</p>}</div>
+      {grupos.ativo && legacyGroups && <p role="alert" className="text-xs text-warning-tint-foreground">A versão salva ainda troca o frete pelo valor fixo do grupo. Clique em Salvar regra para o valor fixo passar a ser somado ao frete.</p>}</div>
     {groupsOpen && <CityGroupsDialog initial={grupos.itens} cities={cities} onClose={() => setGroupsOpen(false)} onConfirm={(itens) => { setRule({ ...rule, grupos: { ativo: true, itens } }); setGroupsOpen(false); }} />}
-    {others.length > 0 && <p className="text-xs text-warning-foreground">Existe(m) {others.length} tabela(s) antiga(s) ativa(s); ao salvar, elas ficam preservadas como inativas.</p>}
+    {others.length > 0 && <p className="text-xs text-warning-tint-foreground">Existe(m) {others.length} tabela(s) antiga(s) ativa(s); ao salvar, elas ficam preservadas como inativas.</p>}
     <div className="flex flex-wrap items-center gap-2">
       <Button disabled={busy} onClick={save}>{busy ? "Salvando…" : "Salvar regra"}</Button>
       <Button variant="outline" disabled={busy || !current} onClick={recalculatePending}><RefreshCw className="h-4 w-4 mr-1" />Recalcular notas pendentes</Button>

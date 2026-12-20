@@ -171,7 +171,7 @@ export function SignedReceivingDocuments({
           : "Aguardando assinatura"}
       </p>
       {attachments.error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-destructive-ink">
           Não foi possível consultar anexos.
         </p>
       )}

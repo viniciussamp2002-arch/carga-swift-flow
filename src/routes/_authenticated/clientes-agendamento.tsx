@@ -87,7 +87,7 @@ function ClientesAgPage() {
               <td><label className="flex items-center gap-2"><Switch aria-label={`Agendamento de ${r.nome}`} checked={r.necessita_agendamento} disabled={!isAdmin} onCheckedChange={(v) => toggle(r, v)} />{r.necessita_agendamento ? "Sim" : "Não"}</label></td>
               <td><ColorPicker value={r.necessita_agendamento ? r.cor ?? null : null} onChange={(v) => setColor(r, v)} disabled={!isAdmin || !r.necessita_agendamento} name={r.nome} /></td>
               <td><Input aria-label={`Orientações de ${r.nome}`} disabled={!isAdmin || !r.necessita_agendamento} defaultValue={r.observacoes ?? ""} key={r.observacoes ?? ""} onBlur={e => setField(r, "observacoes", e.target.value)} /></td>
-              <td>{isAdmin && <button onClick={() => del(r)} className="text-destructive"><Trash2 className="h-4 w-4" /></button>}</td></tr>)}
+              <td>{isAdmin && <button onClick={() => del(r)} className="text-destructive-ink"><Trash2 className="h-4 w-4" /></button>}</td></tr>)}
             {rows.length === 0 && <tr><td colSpan={7} className="text-center text-muted-foreground py-8">Nenhum cliente cadastrado</td></tr>}
           </tbody>
         </table>

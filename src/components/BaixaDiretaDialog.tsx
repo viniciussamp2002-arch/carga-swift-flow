@@ -106,7 +106,7 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
           <label className="flex items-center gap-2 rounded-md border bg-card p-2"><input type="checkbox" className="h-4 w-4" checked={recibo} onChange={(e) => setRecibo(e.target.checked)} />Esta entrega possui recibo de descarga no cliente</label>
         </div>
         <DialogFooter>
-          {cargaId && nota?.status === "em_rota" && <Button variant="outline" className="sm:mr-auto text-destructive" disabled={busy} onClick={() => setRecusa(true)}>Cliente recusou</Button>}
+          {cargaId && nota?.status === "em_rota" && <Button variant="outline" className="sm:mr-auto text-destructive-ink" disabled={busy} onClick={() => setRecusa(true)}>Cliente recusou</Button>}
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button>
           <Button disabled={!ok} onClick={confirmar}>{busy ? "Registrando…" : recibo ? "Confirmar baixa e lançar recibo" : "Confirmar baixa de entrega"}</Button>
         </DialogFooter>

@@ -66,10 +66,10 @@ export function EspelhoImportButton({ notes }: { notes: EspelhoNote[] }) {
           <div className="rounded-md border p-2"><div className="text-2xl font-bold">{result.dff}</div><div className="text-xs text-muted-foreground">nota(s) com DFF adicionado</div></div>
         </div>
         {result.frete.length > 0 && <div><div className="font-semibold">Fretes alterados</div><ul className="text-xs font-mono">{result.frete.map((c) => <li key={c.numero}>NF {c.numero}: {fmtBRL(c.de)} → {fmtBRL(c.para)}</li>)}</ul></div>}
-        {result.semCalculo.length > 0 && <div className="text-warning-foreground"><b>{result.semCalculo.length} nota(s) ainda sem frete calculado</b> — o valor não foi alterado ({[...new Set(result.semCalculo.map((e) => e.destino))].join(", ")}). Depois que o frete dessas notas for calculado, importe o espelho de novo.<div className="text-xs font-mono">NF {nfs(result.semCalculo)}</div></div>}
-        {result.bloqueadas.length > 0 && <div className="text-warning-foreground"><b>{result.bloqueadas.length} nota(s) com valor diferente já enviadas para cobrança ou conferidas</b> — o valor não foi alterado.<div className="text-xs font-mono">NF {nfs(result.bloqueadas)}</div></div>}
+        {result.semCalculo.length > 0 && <div className="text-warning-tint-foreground"><b>{result.semCalculo.length} nota(s) ainda sem frete calculado</b> — o valor não foi alterado ({[...new Set(result.semCalculo.map((e) => e.destino))].join(", ")}). Depois que o frete dessas notas for calculado, importe o espelho de novo.<div className="text-xs font-mono">NF {nfs(result.semCalculo)}</div></div>}
+        {result.bloqueadas.length > 0 && <div className="text-warning-tint-foreground"><b>{result.bloqueadas.length} nota(s) com valor diferente já enviadas para cobrança ou conferidas</b> — o valor não foi alterado.<div className="text-xs font-mono">NF {nfs(result.bloqueadas)}</div></div>}
         {result.naoEncontradas.length > 0 && <div className="text-muted-foreground"><b>{result.naoEncontradas.length} nota(s) do espelho não encontradas neste fornecedor.</b><div className="text-xs font-mono">NF {nfs(result.naoEncontradas)}</div></div>}
-        {result.erros.length > 0 && <div className="text-destructive"><b>Não aplicado:</b><ul className="text-xs">{result.erros.map((e) => <li key={e}>{e}</li>)}</ul></div>}
+        {result.erros.length > 0 && <div className="text-destructive-ink"><b>Não aplicado:</b><ul className="text-xs">{result.erros.map((e) => <li key={e}>{e}</li>)}</ul></div>}
       </div>}
       <DialogFooter><Button onClick={() => setResult(null)}>Fechar</Button></DialogFooter>
     </DialogContent></Dialog>

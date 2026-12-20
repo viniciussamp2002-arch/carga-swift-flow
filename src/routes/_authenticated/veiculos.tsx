@@ -19,9 +19,9 @@ export const Route = createFileRoute("/_authenticated/veiculos")({
   head: () => pageHead("Veículos", "Cadastro e disponibilidade da frota."), component: VeicPage });
 
 const SIT_COLOR: Record<string, string> = {
-  disponivel: "bg-success/15 text-success border-success/30",
+  disponivel: "bg-success/15 text-success-ink border-success/30",
   em_rota: "bg-primary/15 text-primary border-primary/30",
-  manutencao: "bg-warning/20 text-warning-foreground border-warning/40",
+  manutencao: "bg-warning/20 text-warning-tint-foreground border-warning/40",
   inativo: "bg-muted text-muted-foreground border-border",
 };
 

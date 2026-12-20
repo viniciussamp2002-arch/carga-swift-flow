@@ -147,18 +147,18 @@ export function AssistantChat() {
       {open && (
         <section role="dialog" aria-label={ASSISTANT_NAME} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
           className="fixed inset-x-2 bottom-20 top-14 z-40 flex flex-col overflow-hidden rounded-lg border bg-background shadow-2xl sm:inset-x-auto sm:right-4 sm:top-auto sm:h-[min(40rem,calc(100vh-7rem))] sm:w-[26rem]">
-          <header className="flex items-center gap-2 bg-primary px-3 py-2 text-primary-foreground">
+          <header className="flex items-center gap-2 bg-header px-3 py-2 text-header-foreground">
             <MessageCircle className="h-4 w-4 shrink-0" />
             <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{ASSISTANT_NAME}</h2>
-            <Button size="icon" variant="ghost" className="h-7 w-7 hover:bg-primary-foreground/10 hover:text-primary-foreground" disabled={!msgs.length || clear.isPending || busy} onClick={() => { if (window.confirm("Apagar toda a sua conversa com a assistente? Lembretes e aprendizados continuam guardados.")) clear.mutate(); }} aria-label="Limpar conversa" title="Limpar conversa"><Trash2 className="h-4 w-4" /></Button>
-            <Button size="icon" variant="ghost" className="h-7 w-7 hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={() => setOpen(false)} aria-label="Fechar assistente"><X className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" className="h-7 w-7 hover:bg-header-foreground/10 hover:text-header-foreground" disabled={!msgs.length || clear.isPending || busy} onClick={() => { if (window.confirm("Apagar toda a sua conversa com a assistente? Lembretes e aprendizados continuam guardados.")) clear.mutate(); }} aria-label="Limpar conversa" title="Limpar conversa"><Trash2 className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" className="h-7 w-7 hover:bg-header-foreground/10 hover:text-header-foreground" onClick={() => setOpen(false)} aria-label="Fechar assistente"><X className="h-4 w-4" /></Button>
           </header>
 
           {alertas.length > 0 && (
             <div className="border-b bg-muted/40 text-xs">
               <button type="button" className="flex w-full items-center gap-1.5 px-3 py-1.5 font-semibold" onClick={() => setShowAlerts((v) => !v)} aria-expanded={showAlerts}>
                 {showAlerts ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                <AlertTriangle className={`h-3.5 w-3.5 ${urgentes ? "text-destructive" : "text-expiry-moderate"}`} />
+                <AlertTriangle className={`h-3.5 w-3.5 ${urgentes ? "text-destructive-ink" : "text-expiry-moderate"}`} />
                 Avisos de agora ({alertas.length})
               </button>
               {showAlerts && (
@@ -199,7 +199,7 @@ export function AssistantChat() {
         className="fixed bottom-4 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-brand-accent transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-4 motion-reduce:transition-none">
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
         {!open && alertas.length > 0 && (
-          <span className={`absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${urgentes ? "bg-destructive text-destructive-foreground" : "bg-expiry-moderate text-white"}`} data-testid="assistente-contador">{alertas.length}</span>
+          <span className={`absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold ${urgentes ? "bg-destructive text-destructive-foreground" : "bg-expiry-moderate text-expiry-moderate-contrast"}`} data-testid="assistente-contador">{alertas.length}</span>
         )}
       </button>
     </>

@@ -129,7 +129,7 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, cnpj, sel, setSel
     <div className="flex flex-wrap gap-2 items-center mb-2">
       <Input aria-label="Buscar nas pendentes" className="h-9 w-64" placeholder="Buscar NF, cliente, carga, CT-e, DFF..." value={q} onChange={(e) => setQ(e.target.value)} />
       {(hasActiveFilters(cf) || sortChanged) && <Button size="sm" variant="ghost" onClick={() => { setCf({}); setSort(DEFAULT_SORT); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}
-      <div className="ml-auto text-sm">{chosen.length} linha(s) · <b>{fmtBRL(total)}</b>{pendingCalc && <span className="text-warning-foreground"> · há cálculo pendente</span>}</div>
+      <div className="ml-auto text-sm">{chosen.length} linha(s) · <b>{fmtBRL(total)}</b>{pendingCalc && <span className="text-warning-tint-foreground"> · há cálculo pendente</span>}</div>
       <EspelhoImportButton notes={espelhoNotes} />
       <Button variant="outline" disabled={!chosen.length} onClick={copy} title="Copia as linhas marcadas. Teresina é copiada à parte, no modelo da planilha de capitais"><ClipboardCopy className="mr-1 h-4 w-4" />Copiar para a planilha</Button>
       <Button disabled={!chosen.length || pendingCalc || busy} onClick={onSend}>Marcar como enviada</Button>
@@ -147,13 +147,13 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, cnpj, sel, setSel
         <td><Checkbox aria-label={`Selecionar NF ${nfsOf(l)}`} disabled={!ok} checked={ok && isSel(l)} onCheckedChange={(v) => toggle(l, v === true)} /></td>
         <td>{cargaOf(l) || "—"}</td>
         <td className="font-mono"><NotaLinks notas={l.notas.map((r) => ({ id: nota(r).id, numero: String(nota(r).numero ?? "?") }))} />{l.notas.length > 1 && <div className="font-sans text-[10px] text-muted-foreground">{l.notas.length} notas agrupadas</div>}</td>
-        <td className="text-right">{!calc ? <span className="text-warning-foreground font-semibold">Cálculo pendente</span> : one ? <button className="underline decoration-dotted" onClick={() => onMemory(one.raw.calculos_frete?.memoria)}>{fmtBRL(one.valor_frete)}</button> : fmtBRL(numeric.frete(l))}</td>
+        <td className="text-right">{!calc ? <span className="text-warning-tint-foreground font-semibold">Cálculo pendente</span> : one ? <button className="underline decoration-dotted" onClick={() => onMemory(one.raw.calculos_frete?.memoria)}>{fmtBRL(one.valor_frete)}</button> : fmtBRL(numeric.frete(l))}</td>
         <td><LineInput label={`DFF NF ${nfsOf(l)}`} value={shared(l, (id) => dff.get(id)?.dff ?? "")} save={(v) => saveDff(l, v)} /></td>
         <td><LineInput label={`CT-e / NFS-e NF ${nfsOf(l)}`} value={shared(l, (id) => docs.get(id)?.numero ?? "")} save={(v) => saveCte(l, v)} /></td>
         <td><LineInput className="w-44 font-mono text-[11px]" label={`Chave do CT-e NF ${nfsOf(l)}`} value={shared(l, (id) => dff.get(id)?.chave_cte ?? "")} save={(v) => saveChave(l, v)} /></td>
         <td title={first.cliente}>{get["cliente"]!(l)}</td><td>{get["cidade"]!(l)}</td><td>{day(entregaOf(l))}</td>
         <td className="text-right">{fmtNum(numeric.peso(l), 2)}</td>
-        <td>{ok ? <span className="text-success font-medium">Pronta para enviar</span> : <span className="text-destructive font-medium" title="Todas as notas do agrupamento precisam estar entregues">Falta entregar NF {l.faltam.map((r) => nota(r).numero).join(", ")}</span>}</td>
+        <td>{ok ? <span className="text-success-ink font-medium">Pronta para enviar</span> : <span className="text-destructive-ink font-medium" title="Todas as notas do agrupamento precisam estar entregues">Falta entregar NF {l.faltam.map((r) => nota(r).numero).join(", ")}</span>}</td>
       </tr>; })]; })}
         {!list.length && <tr><td colSpan={12} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
     </table></div>

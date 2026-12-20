@@ -12,8 +12,8 @@ export function refusalStage(n: RefusedNote): "recusada" | "aguardando" | "refat
 }
 export const REFUSAL_LABEL = { recusada: "Recusada", aguardando: "Aguardando refatura", refaturada: "Refaturada" } as const;
 const REFUSAL_COLOR = {
-  recusada: "bg-destructive/15 text-destructive border-destructive/40",
-  aguardando: "bg-warning/25 text-warning-foreground border-warning/60",
+  recusada: "bg-destructive/15 text-destructive-ink border-destructive/40",
+  aguardando: "bg-warning/25 text-warning-tint-foreground border-warning/60",
   refaturada: "bg-muted text-muted-foreground border-border",
 } as const;
 

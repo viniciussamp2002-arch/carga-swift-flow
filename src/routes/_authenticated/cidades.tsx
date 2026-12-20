@@ -91,7 +91,7 @@ function CidadesPage() {
         {plan && <div className="text-sm space-y-2">
           <p><b>{plan.inserir.length}</b> nova(s) · <b>{plan.atualizar.length}</b> atualização(ões) de distância · {plan.iguais} sem alteração · <b>{plan.invalidas.length}</b> linha(s) inválida(s)</p>
           {plan.atualizar.length > 0 && <ul className="max-h-32 overflow-auto text-xs">{plan.atualizar.map((u) => <li key={u.id}>{u.cidade}/{u.uf}: {u.anterior} → {u.km} km</li>)}</ul>}
-          {plan.invalidas.length > 0 && <ul className="max-h-32 overflow-auto text-xs text-destructive">{plan.invalidas.map((i) => <li key={i.linha}>Linha {i.linha}: {i.motivo}</li>)}</ul>}
+          {plan.invalidas.length > 0 && <ul className="max-h-32 overflow-auto text-xs text-destructive-ink">{plan.invalidas.map((i) => <li key={i.linha}>Linha {i.linha}: {i.motivo}</li>)}</ul>}
         </div>}
         <DialogFooter><Button variant="outline" onClick={() => setPlan(null)} disabled={busy}>Cancelar</Button><Button disabled={busy || !plan || (!plan.inserir.length && !plan.atualizar.length)} onClick={apply}>Confirmar importação</Button></DialogFooter>
       </DialogContent>

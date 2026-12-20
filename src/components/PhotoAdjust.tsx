@@ -90,7 +90,7 @@ export function PhotoAdjust({ file, onUse, onRetake, onCancel }: { file: File; o
         </>}
       </div>
     </div>
-    {!valid && <p className="text-sm text-destructive">Os cantos estão cruzados. Arraste-os para formar a área do documento.</p>}
+    {!valid && <p className="text-sm text-destructive-ink">Os cantos estão cruzados. Arraste-os para formar a área do documento.</p>}
     {!failed && <div className="grid grid-cols-2 gap-3">
       <Button variant="outline" className="h-12 text-base" disabled={!size || busy} onClick={rotate}><RotateCw className="h-5 w-5" />Girar</Button>
       <Button variant="outline" className="h-12 text-base" disabled={!size || busy} onClick={() => setQuad(FULL_QUAD)}><Maximize className="h-5 w-5" />Foto inteira</Button>

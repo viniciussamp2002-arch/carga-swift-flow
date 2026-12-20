@@ -52,7 +52,7 @@ export function ReturnWeightButton({ devolucao, className = "" }: { devolucao: W
       <Button variant="outline" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4 mr-1" />Ler peso do XML da NF de devolução</Button>
       <div><Label className="text-[11px]">Peso devolvido (kg)</Label><Input inputMode="decimal" value={peso} onChange={(e) => { setPeso(e.target.value); setOrigem("manual"); }} placeholder="0,000" />
         <p className="mt-1 text-xs text-muted-foreground">Origem do peso: <b>{origem === "xml" ? "XML da nota de devolução" : "preenchimento manual"}</b></p></div>
-      <DialogFooter>{has && <Button variant="ghost" className="text-destructive mr-auto" disabled={busy} onClick={() => salvar(null)}>Remover peso</Button>}
+      <DialogFooter>{has && <Button variant="ghost" className="text-destructive-ink mr-auto" disabled={busy} onClick={() => salvar(null)}>Remover peso</Button>}
         <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancelar</Button>
         <Button disabled={busy || !peso.trim() || !Number.isFinite(valor) || valor < 0} onClick={() => salvar(valor)}>Salvar peso</Button></DialogFooter>
     </DialogContent></Dialog>}

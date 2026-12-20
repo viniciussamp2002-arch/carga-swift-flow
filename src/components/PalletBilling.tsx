@@ -112,7 +112,7 @@ export function PalletPending({ rows, stageOf, pallets, services, supplier, sel,
       <span>{chosen.length} nota(s) · {fmtNum(totals.pallets, Number.isInteger(totals.pallets) ? 0 : 2)} pallet(s)</span>
       <span>Frete: <b>{fmtBRL(totals.frete)}</b></span><span>Descarga: <b>{fmtBRL(totals.descarga)}</b></span><span>Indústria → depósito: <b>{fmtBRL(totals.carrada)}</b></span>
       <span>Total da folha: <b>{fmtBRL(totals.total)}</b></span>
-      {pendingCalc && <span className="text-warning-foreground">Informe os pallets de todas as notas marcadas</span>}
+      {pendingCalc && <span className="text-warning-tint-foreground">Informe os pallets de todas as notas marcadas</span>}
     </div>
     <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
       <thead><tr>
@@ -126,7 +126,7 @@ export function PalletPending({ rows, stageOf, pallets, services, supplier, sel,
         <td className="text-right">{fmtNum(n.volumes)}</td>
         <td className="text-right"><AmountInput label={`Pallets NF ${n.numero}`} value={i.pallets} placeholder={hint ? `≈ ${hint}` : ""} save={(v) => save(r, { pallets: v })} className="w-16" /></td>
         <td className="text-right"><AmountInput label={`Valor do pallet NF ${n.numero}`} value={priceOf(r)} save={(v) => save(r, { valor_pallet: v ?? supplier.valor_pallet })} className="w-24" /></td>
-        <td className="text-right">{!r.calculado ? <span className="text-warning-foreground font-semibold">Informe os pallets</span> : r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <b>{fmtBRL(r.valor_frete)}</b>}</td>
+        <td className="text-right">{!r.calculado ? <span className="text-warning-tint-foreground font-semibold">Informe os pallets</span> : r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <b>{fmtBRL(r.valor_frete)}</b>}</td>
         <td className="text-right"><AmountInput label={`Descarga no cliente NF ${n.numero}`} value={i.descarga || null} placeholder={plain(unloadingOf([n.id], new Map(), services.recibos).valor)} save={(v) => save(r, { descarga: v ?? 0 })} className="w-24" /></td>
         <ServiceCells only="diaria" notas={[{ id: n.id, numero: String(n.numero ?? "") }]} services={services} />
       </tr>; })}

@@ -259,3 +259,10 @@
 - [x] Conferido com usuário de teste do escritório, dados reais e respostas reais da IA: saudação, resumo do dia, carros livres, consulta de nota, áudio transcrito, conversa guardada após recarregar, celular, aviso que abre a tela e limpeza da conversa. 13 testes de regras.
 - [x] Nome escolhido pelo dono: Assistente.
 - [ ] Lembrete e aprendizado criados pela conversa e consulta de salários como administrador — não exercitados no navegador para não deixar registros de teste.
+
+## Alteração 31 — Nova identidade visual (20/12/2026)
+- [x] Três temas (Clássico, Executive padrão, Executive Dark) com seletor no cabeçalho, troca imediata e preferência salva por pessoa.
+- [x] Cores, tabelas, botões, campos, janelas, notificações, status dos Agendamentos e gráficos centralizados nos temas; impressões continuam em papel branco.
+  - Conferido com conta de teste do escritório: troca sem recarregar mantendo o texto digitado, preferência seguindo a conta em navegador limpo, cores oficiais, impressão branca a partir do tema noturno, cabeçalho no celular; 478 testes passaram.
+- [ ] Menus "Ações" tela a tela: feitos só os botões de canhoto e de imprimir planejamento (viraram ícones); demais telas mantêm os botões atuais.
+- [ ] Cores de linha por cliente em Agendamentos nos temas novos — aguardando resposta do dono (mantidas em tom suave por enquanto).

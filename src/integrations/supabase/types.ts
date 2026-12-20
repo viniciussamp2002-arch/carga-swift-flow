@@ -3358,6 +3358,7 @@ export type Database = {
           nome: string
           status_acesso: string
           telefone: string | null
+          tema: string | null
           tipo_acesso: string
           updated_at: string
         }
@@ -3369,6 +3370,7 @@ export type Database = {
           nome?: string
           status_acesso?: string
           telefone?: string | null
+          tema?: string | null
           tipo_acesso?: string
           updated_at?: string
         }
@@ -3379,6 +3381,7 @@ export type Database = {
           nome?: string
           status_acesso?: string
           telefone?: string | null
+          tema?: string | null
           tipo_acesso?: string
           updated_at?: string
         }

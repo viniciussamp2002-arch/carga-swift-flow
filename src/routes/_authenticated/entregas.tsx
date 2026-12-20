@@ -93,7 +93,7 @@ function EntregasPage() {
                                   <DropdownMenuItem onSelect={() => setOcorrencia(n)}><AlertTriangle className="h-4 w-4" />Registrar ocorrência</DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem onSelect={() => setDlg({ tipo: "retorno", nota: n })}><Undo2 className="h-4 w-4" />Retorno (voltou sem entregar)</DropdownMenuItem>
-                                  <DropdownMenuItem className="text-destructive" onSelect={() => setDlg({ tipo: "recusa", nota: n })}><Ban className="h-4 w-4" />Cliente recusou</DropdownMenuItem>
+                                  <DropdownMenuItem className="text-destructive-ink" onSelect={() => setDlg({ tipo: "recusa", nota: n })}><Ban className="h-4 w-4" />Cliente recusou</DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>}
                             </td>

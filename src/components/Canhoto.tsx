@@ -30,12 +30,12 @@ export function CanhotoButtons({ canhoto, numero }: { canhoto?: any; numero: str
   const ext = canhoto.storage_path.split(".").pop() || "jpg";
   return (
     <div className="flex gap-1">
-      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => setUrl(await signed(canhoto.storage_path))}>
-        <Eye className="h-3 w-3 mr-1" />Ver
+      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Ver canhoto da NF ${numero}`} title="Ver canhoto" onClick={async () => setUrl(await signed(canhoto.storage_path))}>
+        <Eye className="h-4 w-4" />
       </Button>
-      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => {
+      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Baixar canhoto da NF ${numero}`} title="Baixar canhoto" onClick={async () => {
         const u = await signed(canhoto.storage_path, `canhoto-NF-${numero}.${ext}`); if (u) window.location.href = u;
-      }}><Download className="h-3 w-3 mr-1" />Baixar</Button>
+      }}><Download className="h-4 w-4" /></Button>
       <Dialog open={!!url} onOpenChange={(o) => !o && setUrl(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle>Canhoto — NF {numero}</DialogTitle></DialogHeader>

@@ -113,7 +113,7 @@ export function useCteImport() {
     {state && <Dialog open onOpenChange={(o) => !o && !busy && setState(null)}><DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-auto">
       <DialogHeader><DialogTitle>Importar CT-e</DialogTitle>
         <DialogDescription>Cada CT-e é ligado às notas fiscais pela chave de acesso que consta nele. Só o número do CT-e é preenchido; a nota e o frete não mudam.</DialogDescription></DialogHeader>
-      {state.erros.length > 0 && <ul className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">{state.erros.map((e) => <li key={e}>{e}</li>)}</ul>}
+      {state.erros.length > 0 && <ul className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive-ink">{state.erros.map((e) => <li key={e}>{e}</li>)}</ul>}
       {plans.length > 0 && <div className="min-w-0 overflow-auto rounded-md border"><table className="table-erp w-full [&_th]:!whitespace-normal">
         <thead><tr><th>CT-e</th><th>Emissão</th><th className="text-right">Valor</th><th>Notas que serão preenchidas</th><th>Já tinham este CT-e</th><th>Com outro documento</th><th>Não cadastradas</th></tr></thead>
         <tbody>{plans.map((p) => <tr key={p.cte.chave}>
@@ -122,7 +122,7 @@ export function useCteImport() {
           <td className="text-right">{p.cte.valor == null ? "—" : fmtBRL(p.cte.valor)}</td>
           <td className="!whitespace-normal font-mono">{p.cte.chaves_nfe.length ? nfs(targets(p)) : <span className="font-sans text-muted-foreground">CT-e sem chave de NF-e</span>}</td>
           <td className="!whitespace-normal font-mono text-muted-foreground">{nfs(p.ja)}</td>
-          <td className={`!whitespace-normal font-mono ${p.conflitos.length && !substituir ? "text-warning-foreground" : "text-muted-foreground"}`}>{substituir ? "—" : nfs(p.conflitos, true)}</td>
+          <td className={`!whitespace-normal font-mono ${p.conflitos.length && !substituir ? "text-warning-tint-foreground" : "text-muted-foreground"}`}>{substituir ? "—" : nfs(p.conflitos, true)}</td>
           <td className="!whitespace-normal font-mono text-muted-foreground">{p.ausentes.map(numeroDaChave).join(", ") || "—"}</td>
         </tr>)}</tbody>
       </table></div>}

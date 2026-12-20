@@ -2,8 +2,8 @@ export type Prazo = "no_prazo" | "proximo" | "vencido" | "sem_previsao";
 export const PRAZO_LABEL: Record<Prazo, string> = { no_prazo: "No prazo", proximo: "Próximas do vencimento", vencido: "Prazo vencido", sem_previsao: "Sem previsão" };
 export const PRAZO_CLASS: Record<Prazo, string> = {
   no_prazo: "text-info font-semibold",
-  proximo: "text-warning-foreground bg-warning/25 rounded px-1 font-semibold",
-  vencido: "text-destructive font-semibold",
+  proximo: "text-warning-tint-foreground bg-warning/25 rounded px-1 font-semibold",
+  vencido: "text-destructive-ink font-semibold",
   sem_previsao: "text-muted-foreground italic",
 };
 export const ALERTA_DIAS = 2;

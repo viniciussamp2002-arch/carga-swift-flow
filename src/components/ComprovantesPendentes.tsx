@@ -109,7 +109,7 @@ function Review({ c, onClose }: { c: any; onClose: () => void }) {
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Conferir documento — {c.motoristas?.nome}</DialogTitle></DialogHeader>
         <div className="grid md:grid-cols-2 gap-4">
-          <div>{url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Foto enviada pelo motorista" onError={() => setPhotoError(true)} className="w-full max-h-[60vh] object-contain border rounded" /></a> : !photoError && <div className="text-sm text-muted-foreground">Carregando foto...</div>}{photoError && <p className="text-sm text-destructive">Não foi possível carregar a foto. Feche e abra a conferência para tentar novamente.</p>}</div>
+          <div>{url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Foto enviada pelo motorista" onError={() => setPhotoError(true)} className="w-full max-h-[60vh] object-contain border rounded" /></a> : !photoError && <div className="text-sm text-muted-foreground">Carregando foto...</div>}{photoError && <p className="text-sm text-destructive-ink">Não foi possível carregar a foto. Feche e abra a conferência para tentar novamente.</p>}</div>
           <div className="space-y-3 text-sm">
             <div className="text-xs text-muted-foreground">Leitura automática: chave {c.reconhecimento?.chave ?? "—"} • NF {c.reconhecimento?.numero ?? "—"} • série {c.reconhecimento?.serie ?? "—"}</div>
             <div className="space-y-1"><Label>Classificação do documento</Label>
@@ -125,7 +125,7 @@ function Review({ c, onClose }: { c: any; onClose: () => void }) {
                 </SelectContent>
               </Select>
             </div>
-            {notasError && <p className="text-sm text-destructive">Não foi possível carregar as notas deste motorista.</p>}
+            {notasError && <p className="text-sm text-destructive-ink">Não foi possível carregar as notas deste motorista.</p>}
             <div className="space-y-1"><Label className="text-xs">Data da entrega</Label><Input type="datetime-local" value={quando} onChange={(e) => setQuando(e.target.value)} /></div>
             {rejecting && <div className="space-y-1"><Label className="text-xs">Motivo da rejeição (obrigatório)</Label><Textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} /></div>}
             <Button variant="link" size="sm" className="px-0" onClick={() => reler.mutate()} disabled={reler.isPending}>Refazer leitura automática</Button>

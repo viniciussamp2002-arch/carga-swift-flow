@@ -77,6 +77,6 @@ export function AccessKeyInput({ value, onChange, onRead, onEnter, id = "access-
       <input type="file" ref={fileRef} accept="image/*" capture="environment" className="hidden" aria-label="Foto do código de barras" onChange={e => void readPhoto(e.target.files?.[0])} />
     </div>
     {busy && <p role="status" className="text-sm text-muted-foreground">Lendo código de barras…</p>}
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error && <p role="alert" className="text-sm text-destructive-ink">{error}</p>}
   </div>;
 }

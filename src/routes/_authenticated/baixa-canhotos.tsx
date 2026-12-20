@@ -150,14 +150,14 @@ function BaixaCanhotosPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button ref={confirmRef} className="h-12 flex-1 min-w-[220px] text-base" disabled={busy || !data || data > hoje()} onClick={confirmar}><CheckCircle2 className="h-5 w-5 mr-1" />{busy ? "Registrando…" : "Confirmar entrega (Enter)"}</Button>
-              <Button variant="outline" className="h-12 text-destructive" disabled={busy || !emCarga} title={emCarga ? undefined : "Disponível para nota de carga em rota"} onClick={() => setDialog("recusa")}><Ban className="h-4 w-4 mr-1" />Cliente recusou</Button>
+              <Button variant="outline" className="h-12 text-destructive-ink" disabled={busy || !emCarga} title={emCarga ? undefined : "Disponível para nota de carga em rota"} onClick={() => setDialog("recusa")}><Ban className="h-4 w-4 mr-1" />Cliente recusou</Button>
               <Button variant="outline" className="h-12" disabled={busy || !emCarga} title={emCarga ? "Voltou sem ser entregue; fica disponível para nova entrega" : "Disponível para nota de carga em rota"} onClick={() => setDialog("retorno")}><Undo2 className="h-4 w-4 mr-1" />Retorno</Button>
             </div>
           </div> : <div className="rounded-md border border-dashed bg-card p-6 text-center text-sm text-muted-foreground">Digite o número da nota acima ou clique em uma nota da lista ao lado. Depois de confirmar, o campo já fica pronto para a próxima.</div>}
 
           {done.length > 0 && <div className="rounded-md border bg-card">
             <div className="border-b px-3 py-2 text-sm font-semibold">Feitas agora ({done.length})</div>
-            <ul className="divide-y text-sm max-h-64 overflow-auto">{done.map((d, i) => <li key={`${d.id}-${i}`} className="flex items-center gap-2 px-3 py-1.5"><CheckCircle2 className="h-4 w-4 shrink-0 text-success" /><b className="font-mono">NF {d.numero}</b><span className="min-w-0 flex-1 truncate">{d.cliente}</span><span className="text-xs text-muted-foreground">{d.resultado}</span></li>)}</ul>
+            <ul className="divide-y text-sm max-h-64 overflow-auto">{done.map((d, i) => <li key={`${d.id}-${i}`} className="flex items-center gap-2 px-3 py-1.5"><CheckCircle2 className="h-4 w-4 shrink-0 text-success-ink" /><b className="font-mono">NF {d.numero}</b><span className="min-w-0 flex-1 truncate">{d.cliente}</span><span className="text-xs text-muted-foreground">{d.resultado}</span></li>)}</ul>
           </div>}
         </div>
 

@@ -25,12 +25,12 @@ export const NOTA_STATUS_LABEL: Record<string, string> = {
 };
 export const NOTA_STATUS_COLOR: Record<string, string> = {
   disponivel: "bg-info/15 text-info border-info/30",
-  separacao: "bg-warning/15 text-warning-foreground border-warning/40",
-  carregamento: "bg-warning/20 text-warning-foreground border-warning/40",
+  separacao: "bg-warning/15 text-warning-tint-foreground border-warning/40",
+  carregamento: "bg-warning/20 text-warning-tint-foreground border-warning/40",
   em_rota: "bg-primary/15 text-primary border-primary/30",
-  entregue: "bg-success/15 text-success border-success/30",
-  nao_entregue: "bg-destructive/15 text-destructive border-destructive/30",
-  devolvida: "bg-destructive/20 text-destructive border-destructive/40",
+  entregue: "bg-success/15 text-success-ink border-success/30",
+  nao_entregue: "bg-destructive/15 text-destructive-ink border-destructive/30",
+  devolvida: "bg-destructive/20 text-destructive-ink border-destructive/40",
 };
 
 export const CARGA_STATUS_LABEL: Record<string, string> = {

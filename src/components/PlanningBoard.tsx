@@ -60,7 +60,7 @@ export function PlanningBoard({ focus }: { focus?: string | undefined }) {
               <td className="text-right">{t.clientes}</td><td className="text-right">{t.notas}</td><td className="text-right">{fmtKg(t.peso)}</td><td className="text-right">{fmtNum(t.volumes)}</td>
               <td title={p.created_by_nome ?? ""}>{fmtDate(p.created_at)}</td>
               <td className="max-w-[220px] truncate" title={p.observacoes}>{p.observacoes || "—"}</td>
-              <td className="whitespace-nowrap"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => print([p])}><Printer className="h-3.5 w-3.5 mr-1" />Imprimir Planejamento</Button></td>
+              <td className="whitespace-nowrap"><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Imprimir planejamento ${p.numero ?? ""}`.trim()} title="Imprimir planejamento" onClick={() => print([p])}><Printer className="h-4 w-4" /></Button></td>
             </tr>
             {isOpen && <tr><td colSpan={12} className="!p-0"><PlanDetail plano={p} outros={planos.filter((o) => o.id !== p.id)} name={name} canWrite={canWrite} /></td></tr>}
           </Fragment>; })}
@@ -127,7 +127,7 @@ function PlanDetail({ plano, outros, name, canWrite }: { plano: Planejamento; ou
       <select aria-label="Juntar com outro planejamento" className="h-8 rounded-md border bg-background px-2 text-xs" value={juntar} onChange={(e) => setJuntar(e.target.value)}>
         <option value="">Juntar com…</option>{outros.map((o) => <option key={o.id} value={o.id}>Planejamento {o.numero}{o.identificacao ? ` — ${o.identificacao}` : ""}</option>)}</select>
       <Button size="sm" variant="outline" className="h-8" disabled={busy || !juntar} onClick={() => { const d = outros.find((o) => o.id === juntar); if (d && window.confirm(`Juntar o planejamento ${plano.numero} ao planejamento ${d.numero}? As notas passam para o ${d.numero}.`)) run(async () => { const r = await supabase.rpc("planejamento_juntar", { _origem: plano.id, _destino: d.id }); if (r.error) throw new Error(r.error.message); return r.data; }, `Planejamentos juntados no ${d.numero}`); }}><Merge className="h-3.5 w-3.5 mr-1" />Juntar</Button>
-      <Button size="sm" variant="ghost" className="h-8 text-destructive" disabled={busy} onClick={() => { if (window.confirm(`Excluir o planejamento ${plano.numero}? As ${plano.notas.length} nota(s) voltam a ficar livres; nenhuma nota fiscal é apagada.`)) run(async () => { const r = await supabase.rpc("planejamento_excluir", { _id: plano.id }); if (r.error) throw new Error(r.error.message); return r.data; }, `Planejamento ${plano.numero} excluído`); }}><Trash2 className="h-3.5 w-3.5 mr-1" />Excluir planejamento</Button>
+      <Button size="sm" variant="ghost" className="h-8 text-destructive-ink" disabled={busy} onClick={() => { if (window.confirm(`Excluir o planejamento ${plano.numero}? As ${plano.notas.length} nota(s) voltam a ficar livres; nenhuma nota fiscal é apagada.`)) run(async () => { const r = await supabase.rpc("planejamento_excluir", { _id: plano.id }); if (r.error) throw new Error(r.error.message); return r.data; }, `Planejamento ${plano.numero} excluído`); }}><Trash2 className="h-3.5 w-3.5 mr-1" />Excluir planejamento</Button>
     </div>}
     {canWrite && sel.size > 0 && <div className="flex flex-wrap items-center gap-2 rounded-md border bg-accent/40 px-2 py-1.5 text-sm">
       <b>{sel.size} nota(s) selecionada(s)</b>

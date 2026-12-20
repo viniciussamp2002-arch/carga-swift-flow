@@ -33,10 +33,10 @@ export const Route = createFileRoute("/_authenticated/cargas")({
   }) });
 
 const STATUS_COLOR: Record<string, string> = {
-  separacao: "bg-warning/15 text-warning-foreground border-warning/40",
-  carregamento: "bg-warning/25 text-warning-foreground border-warning/50",
+  separacao: "bg-warning/15 text-warning-tint-foreground border-warning/40",
+  carregamento: "bg-warning/25 text-warning-tint-foreground border-warning/50",
   em_rota: "bg-primary/15 text-primary border-primary/30",
-  finalizada: "bg-success/15 text-success border-success/30",
+  finalizada: "bg-success/15 text-success-ink border-success/30",
 };
 
 function CargasPage() {

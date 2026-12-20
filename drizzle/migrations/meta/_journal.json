@@ -687,6 +687,13 @@
       "when": 1797797781644,
       "tag": "0097_assistente_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797801438882,
+      "tag": "0098_preferencia_tema_usuario",
+      "breakpoints": true
     }
   ]
 }

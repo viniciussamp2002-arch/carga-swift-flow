@@ -1,4 +1,4 @@
-import { Rows3, Rows4, Sun, Moon } from "lucide-react";
+import { Rows3, Rows4, Sun, Moon, Palette, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck, MapPinned, Receipt, Smartphone, Images, Wrench, Briefcase, ClipboardCheck } from "lucide-react";
@@ -10,15 +10,19 @@ import { MODULES } from "@/lib/modules";
 import { ConsultaHost } from "./Consulta";
 import { ExpiryBell } from "./archive/Expiry";
 import { AssistantChat } from "./AssistantChat";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useTheme } from "@/hooks/useTheme";
+import { THEMES, type Theme } from "@/lib/theme";
+
+const THEME_ICON: Record<Theme, typeof Sun> = { classico: Palette, executive: Sun, executive_dark: Moon };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, isDriver, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [dense, setDense] = useState(false);
   useEffect(() => { const v = localStorage.getItem("tm-dense-tables") === "1"; setDense(v); document.documentElement.classList.toggle("dense-tables", v); }, []);
-  const [dark, setDark] = useState(false);
-  useEffect(() => { const v = localStorage.getItem("tm-theme") === "dark"; setDark(v); document.documentElement.classList.toggle("dark", v); }, []);
-  const toggleDark = () => { const v = !dark; setDark(v); localStorage.setItem("tm-theme", v ? "dark" : "light"); document.documentElement.classList.toggle("dark", v); };
+  const { theme, setTheme } = useTheme(user?.id);
+  const ThemeIcon = THEME_ICON[theme];
   const toggleDense = () => { const v = !dense; setDense(v); localStorage.setItem("tm-dense-tables", v ? "1" : "0"); document.documentElement.classList.toggle("dense-tables", v); };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   type NavItem = { to: string; label: string; icon: any; group: string };
@@ -48,16 +52,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
-      <header className="bg-primary text-primary-foreground border-b-[3px] border-brand-accent">
-        <div className="h-12 flex items-center gap-3 px-3">
-          <Button size="icon" variant="ghost" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={() => setOpen(true)} aria-label="Abrir menu">
+      <header className="bg-header text-header-foreground border-b-[3px] border-header-line">
+        <div className="h-12 flex items-center gap-1.5 px-2 sm:gap-3 sm:px-3">
+          <Button size="icon" variant="ghost" className="hover:bg-header-foreground/10 hover:text-header-foreground" onClick={() => setOpen(true)} aria-label="Abrir menu">
             <Menu className="h-5 w-5" />
           </Button>
-          <Link to={isDriver ? "/motorista" : "/dashboard"} className="font-bold tracking-wide">TRANSMERIDA</Link>
-          <div className="flex-1 flex justify-center text-foreground">{!isDriver && <GlobalSearch />}</div>
+          <Link to={isDriver ? "/motorista" : "/dashboard"} className="shrink-0 font-bold tracking-wide">TRANSMERIDA</Link>
+          <div className="flex-1 min-w-0 flex justify-center text-foreground">{!isDriver && <GlobalSearch />}</div>
            {!isDriver && <ExpiryBell />}
-           {!isDriver && <Button size="icon" variant="ghost" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={toggleDense} aria-label={dense ? "Visualização confortável" : "Visualização planilha (compacta)"} title={dense ? "Visualização confortável" : "Visualização planilha (compacta)"}>{dense ? <Rows3 className="h-5 w-5" /> : <Rows4 className="h-5 w-5" />}</Button>}
-           <Button size="icon" variant="ghost" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={toggleDark} aria-label={dark ? "Modo claro" : "Modo noturno"} title={dark ? "Modo claro" : "Modo noturno"}>{dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</Button>
+           {!isDriver && <Button size="icon" variant="ghost" className="hover:bg-header-foreground/10 hover:text-header-foreground" onClick={toggleDense} aria-label={dense ? "Visualização confortável" : "Visualização planilha (compacta)"} title={dense ? "Visualização confortável" : "Visualização planilha (compacta)"}>{dense ? <Rows3 className="h-5 w-5" /> : <Rows4 className="h-5 w-5" />}</Button>}
+           <DropdownMenu>
+             <DropdownMenuTrigger asChild>
+               <Button size="icon" variant="ghost" className="hover:bg-header-foreground/10 hover:text-header-foreground" aria-label="Tema do sistema" title="Tema do sistema"><ThemeIcon className="h-5 w-5" /></Button>
+             </DropdownMenuTrigger>
+             <DropdownMenuContent align="end" className="w-56">
+               <DropdownMenuLabel className="text-xs text-muted-foreground">Tema</DropdownMenuLabel>
+               {THEMES.map((t) => { const Icon = THEME_ICON[t.value]; return (
+                 <DropdownMenuItem key={t.value} onSelect={() => setTheme(t.value)} aria-current={theme === t.value ? "true" : undefined} className="gap-2">
+                   <Icon className="h-4 w-4" />
+                   <span className="flex-1"><span className="block font-medium">{t.label}</span><span className="block text-[11px] text-muted-foreground">{t.hint}</span></span>
+                   {theme === t.value && <Check className="h-4 w-4" />}
+                 </DropdownMenuItem>
+               ); })}
+             </DropdownMenuContent>
+           </DropdownMenu>
            <div className="hidden sm:flex items-center gap-1.5 text-xs opacity-90">
             <UserCircle className="h-4 w-4" />{isDriver ? "Motorista" : user?.email}
           </div>

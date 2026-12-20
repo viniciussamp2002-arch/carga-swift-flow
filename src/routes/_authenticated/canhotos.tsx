@@ -111,7 +111,7 @@ function CanhotosPage() {
         </div>}
       </div>
 
-      {error ? <p className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">Não foi possível carregar os canhotos.</p>
+      {error ? <p className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive-ink">Não foi possível carregar os canhotos.</p>
         : isLoading ? <p className="p-6 text-sm text-muted-foreground">Carregando canhotos…</p>
         : !found.length ? <div className="rounded-md border bg-card p-10 text-center text-sm text-muted-foreground"><ImageOff className="h-8 w-8 mx-auto mb-2 opacity-50" />{files.length ? "Nenhum canhoto encontrado para esta pesquisa." : "Nenhum canhoto aprovado ainda."}</div>
         : <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,38%)] items-start">

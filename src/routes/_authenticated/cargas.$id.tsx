@@ -119,7 +119,7 @@ function CargaDetail() {
                 <td>{r.nota.cidade}/{r.nota.uf}</td>
                 <td className="text-right">{fmtKg(r.nota.peso)}</td>
                 <td className="text-right">{r.nota.volumes}</td>
-                <td>{r.tipo === "recusa" ? <StatusBadge className="bg-destructive/15 text-destructive border-destructive/40">Recusada</StatusBadge> : <StatusBadge className="bg-warning/15 text-warning-foreground border-warning/40">Retorno</StatusBadge>}</td>
+                <td>{r.tipo === "recusa" ? <StatusBadge className="bg-destructive/15 text-destructive-ink border-destructive/40">Recusada</StatusBadge> : <StatusBadge className="bg-warning/15 text-warning-tint-foreground border-warning/40">Retorno</StatusBadge>}</td>
                 <td className="!whitespace-normal text-xs">Voltou em {fmtDateTime(r.created_at)}{r.registrado_por_nome ? ` • ${r.registrado_por_nome}` : ""}{r.motivo ? ` • ${r.motivo}` : ""}</td>
               </tr>
             ))}

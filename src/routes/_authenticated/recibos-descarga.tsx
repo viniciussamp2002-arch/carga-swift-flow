@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/recibos-descarga")({
 });
 
 const d = (v: string | null | undefined) => (v ? fmtDate(v.slice(0, 10) + "T12:00") : "—");
-const TONE: Record<string, string> = { nao_cobrado: "bg-warning/20 text-warning-foreground", cobrado: "bg-info/15 text-info", recebido: "bg-success/15 text-success" };
+const TONE: Record<string, string> = { nao_cobrado: "bg-warning/20 text-warning-tint-foreground", cobrado: "bg-info/15 text-info", recebido: "bg-success/15 text-success-ink" };
 
 function Receipts() {
   const { canFinance, canWrite, user } = useAuth();
@@ -71,7 +71,7 @@ function Receipts() {
       actions={<><Input aria-label="Buscar recibo" className="h-8 w-52" placeholder="Buscar nº, cliente ou NF" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select aria-label="Situação da cobrança" className="h-8 border rounded-md px-2 bg-background text-sm" value={situacao} onChange={(e) => setSituacao(e.target.value)}><option value="">Todas as situações</option>{Object.entries(RECEIPT_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="cancelado">Cancelados</option></select>
         {canWrite && <Button size="sm" className="h-8" onClick={() => setNovo(true)}><Plus className="h-4 w-4" />Novo recibo</Button>}</>} />
-    {error && <p className="text-sm text-destructive mb-2">Não foi possível carregar os recibos.</p>}
+    {error && <p className="text-sm text-destructive-ink mb-2">Não foi possível carregar os recibos.</p>}
     {fotos.length > 0 && <section aria-label="Fotos pendentes de atribuição" className="mb-3 rounded-md border border-warning/50 bg-warning/10 p-3">
       <h2 className="text-sm font-semibold">Fotos pendentes de atribuição ({fotos.length})</h2>
       <p className="text-xs text-muted-foreground mb-2">Recibos fotografados pelo celular, ainda sem nota e sem valor. Nada entra no Financeiro até a atribuição.</p>
@@ -79,7 +79,7 @@ function Receipts() {
         <button type="button" className="block w-full" onClick={() => f.url && setImage({ url: f.url, pdf: false })} aria-label="Ampliar foto do recibo">{f.url ? <img src={f.url} alt="Recibo de descarga fotografado" loading="lazy" className="h-36 w-full rounded object-cover bg-muted" /> : <div className="h-36 grid place-items-center bg-muted rounded text-muted-foreground">Foto indisponível</div>}</button>
         <div className="mt-1 font-medium truncate">{f.created_by_nome || "—"}</div><div className="text-muted-foreground">{fmtDateTime(f.created_at)}</div>
         {f.observacao && <div className="truncate" title={f.observacao}>{f.observacao}</div>}
-        {canWrite && <div className="mt-2 flex gap-1"><Button size="sm" className="h-7 flex-1 text-xs" onClick={() => setAtribuir(f)}>Atribuir à nota</Button><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => descartar(f)}>Descartar</Button></div>}
+        {canWrite && <div className="mt-2 flex gap-1"><Button size="sm" className="h-7 flex-1 text-xs" onClick={() => setAtribuir(f)}>Atribuir à nota</Button><Button size="sm" variant="ghost" className="h-7 text-xs text-destructive-ink" onClick={() => descartar(f)}>Descartar</Button></div>}
       </li>)}</ul>
     </section>}
     <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
@@ -93,7 +93,7 @@ function Receipts() {
         <td><DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Ações do recibo ${r.numero}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
           {r.comprovante_path && <DropdownMenuItem onSelect={() => view(r)}>Ver comprovante</DropdownMenuItem>}
           {!r.cancelado && <><DropdownMenuSeparator />{Object.entries(RECEIPT_STATUS).filter(([k]) => k !== r.situacao).map(([k, v]) => <DropdownMenuItem key={k} onSelect={() => change(r, k)}>Marcar como {v.toLowerCase()}</DropdownMenuItem>)}
-            {canWrite && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => change(r, "cancelado")}>Cancelar recibo</DropdownMenuItem></>}</>}
+            {canWrite && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive-ink" onSelect={() => change(r, "cancelado")}>Cancelar recibo</DropdownMenuItem></>}</>}
         </DropdownMenuContent></DropdownMenu></td></tr>)}
         {!rows.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">{isPending ? "Carregando…" : "Nenhum recibo de descarga registrado."}</td></tr>}</tbody>
       <tfoot><tr className="font-bold border-t-2"><td colSpan={9}>{rows.length} recibos</td><td className="text-right">{fmtBRL(total)}</td><td /></tr></tfoot>

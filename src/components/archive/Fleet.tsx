@@ -361,7 +361,7 @@ export function FleetMaintenance({ vehicles, filters, onFilters }: { vehicles: F
                 <td className="text-right font-mono">{fmtBRL(Number(r.valor))}</td>
                 <td className="text-right">
                   <Button size="icon" variant="ghost" className="h-8 w-9" onClick={() => { setFile(null); setForm(edit(r)); }} aria-label={`Editar ${r.descricao}`}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-9 text-destructive" onClick={() => setDel(r)} aria-label={`Excluir ${r.descricao}`}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-9 text-destructive-ink" onClick={() => setDel(r)} aria-label={`Excluir ${r.descricao}`}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </td>
               </tr>
             ))}</tbody>

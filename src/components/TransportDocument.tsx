@@ -87,7 +87,7 @@ export function TransportDocument({ nota, editable }: { nota: Nota; editable: bo
     {atual && <div className="mt-2 text-sm">
       <div className="text-muted-foreground">Notas vinculadas a este documento ({linked.length}):</div>
       <ul className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">{linked.map((l) => <li key={l.id} className="inline-flex items-center gap-0.5">{l.id === nota.id ? <b className="font-mono">NF {l.numero}</b> : nfBtn(l.id, l.numero)}
-        {editable && <button type="button" aria-label={`Remover vínculo da NF ${l.numero}`} title="Remover vínculo incorreto" className="text-muted-foreground hover:text-destructive" onClick={() => remover(l.id, l.numero)}><X className="h-3 w-3" /></button>}</li>)}</ul>
+        {editable && <button type="button" aria-label={`Remover vínculo da NF ${l.numero}`} title="Remover vínculo incorreto" className="text-muted-foreground hover:text-destructive-ink" onClick={() => remover(l.id, l.numero)}><X className="h-3 w-3" /></button>}</li>)}</ul>
       {editable && <Button size="sm" variant="outline" className="mt-2 h-8" onClick={() => setVincular(true)}><Link2 className="h-3.5 w-3.5 mr-1" />Vincular Outras Notas ao Mesmo Documento</Button>}
     </div>}
     {vincular && atual && <VincularDialog nota={nota} tipo={atual.tipo} numero={atual.numero} linkedIds={linked.map((l) => l.id)} onClose={(ok) => { setVincular(false); if (ok) refresh(); }} />}
@@ -123,7 +123,7 @@ function VincularDialog({ nota, tipo, numero, linkedIds, onClose }: { nota: Nota
       {cand.map((c) => <tr key={c.id}><td><Checkbox aria-label={`Selecionar NF ${c.numero}`} checked={sel.has(c.id)} onCheckedChange={(v) => { const s = new Set(sel); if (v === true) s.add(c.id); else s.delete(c.id); setSel(s); }} /></td>
         <td className="font-mono">{c.numero}</td><td>{c.data_emissao ? fmtDate(c.data_emissao + "T12:00") : "—"}</td><td>{c.cidade}{c.uf ? `/${c.uf}` : ""}</td>
         <td>{c.recebida ? NOTA_STATUS_LABEL[c.status] ?? c.status : "Aguardando recebimento"}</td>
-        <td className={c.doc ? "text-warning-foreground font-medium" : "text-muted-foreground"}>{c.doc ? `${BILLING_DOC_LABEL[c.doc.tipo] ?? c.doc.tipo} nº ${c.doc.numero}` : "Sem documento"}</td></tr>)}
+        <td className={c.doc ? "text-warning-tint-foreground font-medium" : "text-muted-foreground"}>{c.doc ? `${BILLING_DOC_LABEL[c.doc.tipo] ?? c.doc.tipo} nº ${c.doc.numero}` : "Sem documento"}</td></tr>)}
       {!cand.length && <tr><td colSpan={6} className="text-center text-muted-foreground py-6">{isPending ? "Carregando…" : "Nenhuma outra nota deste fornecedor para o mesmo CNPJ de destinatário."}</td></tr>}
     </tbody></table>
     <DialogFooter><Button variant="outline" onClick={() => onClose(false)}>Cancelar</Button><Button disabled={busy || !sel.size} onClick={confirmar}>Vincular {sel.size || ""} nota(s)</Button></DialogFooter>

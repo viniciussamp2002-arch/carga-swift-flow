@@ -65,7 +65,7 @@ function RancheiroPage() {
   </div>;
 }
 const d = (v: string | null) => (v ? fmtDate(v + "T12:00") : "");
-const STATUS_CLASS: Record<string, string> = { disponivel: "text-info", parcial: "text-warning-foreground", faturado: "text-success", cancelado: "text-destructive" };
+const STATUS_CLASS: Record<string, string> = { disponivel: "text-info", parcial: "text-warning-tint-foreground", faturado: "text-success-ink", cancelado: "text-destructive-ink" };
 
 function PedidosPage() {
   const { canWrite } = useAuth();
@@ -164,7 +164,7 @@ function PedidosPage() {
                 <td><Checkbox aria-label={`Selecionar pedido ${p.numero_pedido}`} checked={sel.has(p.id)} onCheckedChange={(c) => { const s = new Set(sel); if (c === true) s.add(p.id); else s.delete(p.id); setSel(s); }} /></td>
                 <td className="font-mono font-semibold">{p.numero_pedido}</td><td>{p.cliente || "—"}</td><td className="font-mono">{p.cnpj || "—"}</td><td>{p.rota || "—"}</td><td>{p.cidade || "—"}</td>
                 <td>{d(p.data_tela) || "—"}</td>
-                <td className={l.futura ? "text-destructive" : ""}>{l.futura ? <span title="Data na tela posterior a hoje"><AlertTriangle className="inline h-3 w-3 mr-1" />Data futura</span> : l.dias === null ? "Não definido" : `${l.dias} dia(s)`}</td>
+                <td className={l.futura ? "text-destructive-ink" : ""}>{l.futura ? <span title="Data na tela posterior a hoje"><AlertTriangle className="inline h-3 w-3 mr-1" />Data futura</span> : l.dias === null ? "Não definido" : `${l.dias} dia(s)`}</td>
                 <td>{d(p.data_faturamento) || "—"}</td>
                 <td className="text-right">{fmtNum(p.peso, 2)}</td><td className="text-right">{fmtBRL(p.valor)}</td><td className="text-right">{fmtNum(p.m3, 3)}</td>
                 <td className={STATUS_CLASS[p.status]}>{PEDIDO_STATUS_LABEL[p.status]}{p.status_fornecedor ? <span className="text-muted-foreground"> • {p.status_fornecedor}</span> : null}</td>
@@ -258,10 +258,10 @@ function ImportDialog({ existentes, onClose }: { existentes: any[]; onClose: () 
       <div className="grid sm:grid-cols-3 gap-2">{PEDIDO_FIELDS.map((f) => <label key={f.key} className="text-xs">{f.label}
         <select className="mt-0.5 h-8 w-full rounded border bg-background px-1" value={map[f.key] ?? ""} onChange={(e) => setMap({ ...map, [f.key]: e.target.value === "" ? undefined : Number(e.target.value) })}>
           <option value="">— não importar —</option>{headers.map((h, i) => <option key={i} value={i}>{h || `Coluna ${i + 1}`}</option>)}</select></label>)}</div>
-      <div className="flex flex-wrap gap-3"><b className="text-success">{novos.length} novo(s)</b><b className="text-info">{atualiza.length} a atualizar</b><b className="text-destructive">{invalidos.length} com problema</b></div>
-      {invalidos.length > 0 && <ul className="text-destructive text-xs max-h-28 overflow-auto list-disc pl-5">{invalidos.map((p) => <li key={p.linha}>Linha {p.linha}: {[...p.erros, dupInFile.has(p.row.numero_pedido) ? "pedido repetido na planilha" : ""].filter(Boolean).join("; ")}</li>)}</ul>}
+      <div className="flex flex-wrap gap-3"><b className="text-success-ink">{novos.length} novo(s)</b><b className="text-info">{atualiza.length} a atualizar</b><b className="text-destructive-ink">{invalidos.length} com problema</b></div>
+      {invalidos.length > 0 && <ul className="text-destructive-ink text-xs max-h-28 overflow-auto list-disc pl-5">{invalidos.map((p) => <li key={p.linha}>Linha {p.linha}: {[...p.erros, dupInFile.has(p.row.numero_pedido) ? "pedido repetido na planilha" : ""].filter(Boolean).join("; ")}</li>)}</ul>}
       <div className="overflow-auto max-h-72 border rounded"><table className="table-erp"><thead><tr><th>Linha</th><th>Ação</th>{PEDIDO_FIELDS.map((f) => <th key={f.key}>{f.label}</th>)}</tr></thead>
-        <tbody>{parsed.slice(0, 200).map((p) => <tr key={p.linha} className={p.erros.length ? "text-destructive" : ""}><td>{p.linha}</td><td>{p.erros.length || dupInFile.has(p.row.numero_pedido) ? "Corrigir" : byNum.has(p.row.numero_pedido) ? "Atualizar" : "Adicionar"}</td>
+        <tbody>{parsed.slice(0, 200).map((p) => <tr key={p.linha} className={p.erros.length ? "text-destructive-ink" : ""}><td>{p.linha}</td><td>{p.erros.length || dupInFile.has(p.row.numero_pedido) ? "Corrigir" : byNum.has(p.row.numero_pedido) ? "Atualizar" : "Adicionar"}</td>
           {PEDIDO_FIELDS.map((f) => <td key={f.key}>{String((p.row as any)[f.key] ?? "")}</td>)}</tr>)}</tbody></table></div>
       <p className="text-xs text-muted-foreground">Pedidos que não estão na planilha continuam cadastrados. Pedidos já faturados mantêm o faturamento e as notas vinculadas.</p>
       <DialogFooter><Button variant="outline" onClick={() => setMatrix(null)}>Voltar</Button><Button disabled={busy || map.numero_pedido === undefined || !validos.length} onClick={confirmar}>Confirmar importação ({validos.length})</Button></DialogFooter>
@@ -295,7 +295,7 @@ function PedidoForm({ pedido, onClose }: { pedido: any; onClose: () => void }) {
         {billed ? <option value={f.status}>{PEDIDO_STATUS_LABEL[f.status]}</option> : <><option value="disponivel">Disponível</option><option value="cancelado">Cancelado</option></>}</select></div>
     </div>
     {inp("observacoes", "Observações")}
-    {f.status === "cancelado" && pedido.status !== "cancelado" && <p className="text-xs text-destructive">Cancele somente quando o fornecedor confirmar.</p>}
+    {f.status === "cancelado" && pedido.status !== "cancelado" && <p className="text-xs text-destructive-ink">Cancele somente quando o fornecedor confirmar.</p>}
     <DialogFooter><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={!f.numero_pedido?.trim() || mut.isPending} onClick={() => mut.mutate()}>Salvar</Button></DialogFooter>
   </DialogContent></Dialog>;
 }

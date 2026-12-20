@@ -14,10 +14,10 @@ export const EXPIRY_LABEL: Record<ExpiryStage, string> = {
 
 export const EXPIRY_CLASS: Record<ExpiryStage, string> = {
   vencido: "bg-destructive text-destructive-foreground border-destructive",
-  critico: "bg-destructive/15 text-destructive border-destructive/40",
+  critico: "bg-destructive/15 text-destructive-ink border-destructive/40",
   moderado: "bg-expiry-moderate/20 text-expiry-moderate-foreground border-expiry-moderate/50",
   atencao: "bg-expiry-attention/25 text-expiry-attention-foreground border-expiry-attention/60",
-  em_dia: "bg-success/15 text-success border-success/30",
+  em_dia: "bg-success/15 text-success-ink border-success/30",
   sem_validade: "bg-muted text-muted-foreground border-border",
 };
 

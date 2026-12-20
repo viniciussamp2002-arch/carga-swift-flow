@@ -97,7 +97,7 @@ export function WriteOffButton({ data, picked, done }: { data: WorkspaceData; pi
       {mod === "refaturamento" && <p className="text-xs text-muted-foreground">Registre a baixa somente quando a mercadoria sair fisicamente.</p>}
       <table className="table-erp w-full"><thead><tr><th>NF dev. / origem</th><th>Produto</th><th>Lote</th><th>Classif.</th><th className="text-right">Disponível</th><th>Quantidade da baixa</th></tr></thead><tbody>
         {picked.map((id) => { const i = itemInfo(data, id); return <tr key={id}><td>{i.nfDev} / {i.nfOrig}</td><td>{i.codigo} · {i.produto}</td><td>{i.lote || "—"}</td><td>{i.classif}</td><td className="text-right">{fmtNum(avail(id), 3)} {i.unidade}</td>
-          <td><Input aria-label={`Quantidade da baixa ${i.produto}`} type="number" min="0" step="0.001" className="h-8 w-28" value={qty[id] ?? ""} onChange={(e) => setQty({ ...qty, [id]: e.target.value })} />{Number(qty[id]) > avail(id) && <span className="text-xs text-destructive block">Acima do saldo</span>}</td></tr>; })}
+          <td><Input aria-label={`Quantidade da baixa ${i.produto}`} type="number" min="0" step="0.001" className="h-8 w-28" value={qty[id] ?? ""} onChange={(e) => setQty({ ...qty, [id]: e.target.value })} />{Number(qty[id]) > avail(id) && <span className="text-xs text-destructive-ink block">Acima do saldo</span>}</td></tr>; })}
       </tbody></table>
       <DialogFooter><Button disabled={busy} onClick={confirm}>{busy ? "Registrando…" : "Confirmar baixa"}</Button></DialogFooter>
     </DialogContent></Dialog>

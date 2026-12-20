@@ -158,8 +158,8 @@ export function RomaneiosArea({ finalizados }: { finalizados: boolean }) {
                 <td className="font-mono font-semibold">{l.numero}</td><td>{d(l.data) || "—"}</td>
                 <td className="text-right">{l.pedidos.length || "—"}</td><td className="text-right">{l.notas.length}</td><td className="text-right">{new Set(l.notas.map(cityKey)).size}</td>
                 <td className="text-right">{fmtKg(sum(l.notas, "peso"))}</td><td className="text-right">{fmtNum(sum(l.notas, "volumes"))}</td>
-                <td className={l.status === "preparacao" ? "text-warning-foreground font-medium" : l.status === "finalizado" ? "text-success" : ""}>{l.status === "preparacao" ? "Em preparação — não faturado" : l.situacao}</td>
-                <td>{l.status === "preparacao" ? "—" : `${prog.entregues}/${prog.total}`}{prog.comOcorrencia > 0 && <AlertTriangle className="inline h-3.5 w-3.5 ml-1 text-warning-foreground" aria-label="Há ocorrência em aberto" />}</td>
+                <td className={l.status === "preparacao" ? "text-warning-tint-foreground font-medium" : l.status === "finalizado" ? "text-success-ink" : ""}>{l.status === "preparacao" ? "Em preparação — não faturado" : l.situacao}</td>
+                <td>{l.status === "preparacao" ? "—" : `${prog.entregues}/${prog.total}`}{prog.comOcorrencia > 0 && <AlertTriangle className="inline h-3.5 w-3.5 ml-1 text-warning-tint-foreground" aria-label="Há ocorrência em aberto" />}</td>
                 <td onClick={(e) => e.stopPropagation()}>{planos.length ? planos.map(([id, num]) => <Link key={id} to="/cargas" search={{ aba: "planejamentos", p: id }} className="mr-1 underline decoration-dotted">Plan. {num}</Link>) : "—"}</td>
                 <td onClick={(e) => e.stopPropagation()}>{cargas.length ? <span className="inline-flex flex-wrap gap-1">{cargas.map(([id, num]) => <CargaLink key={id} id={id} numero={num} />)}</span> : "—"}</td>
                 <td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>{l.status === "preparacao" && canWrite && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPrep(l)}>Continuar preparação</Button>}</td>
@@ -215,13 +215,13 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
   const kv = (k: string, v: React.ReactNode, cls = "") => <div className={`rounded-md border bg-card px-2 py-1 ${cls}`}><div className="text-[10px] uppercase text-muted-foreground">{k}</div><div className="font-semibold">{v}</div></div>;
   return <div className="p-3 bg-muted/40 space-y-3 text-sm">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span>Notas: <b>{prog.total}</b></span><span className="text-success">Entregues: <b>{prog.entregues}</b></span><span>Pendentes: <b>{prog.pendentes}</b></span>
+      <span>Notas: <b>{prog.total}</b></span><span className="text-success-ink">Entregues: <b>{prog.entregues}</b></span><span>Pendentes: <b>{prog.pendentes}</b></span>
       <span>Aguardando aprovação: <b>{prog.aguardandoAprovacao}</b></span><span>Com ocorrências: <b>{prog.comOcorrencia}</b></span><span>Com devoluções: <b>{prog.comDevolucao}</b></span>
       <div className="ml-auto flex flex-wrap gap-2">
         <Button size="sm" variant="outline" className="h-8" onClick={onPrint}><Printer className="h-3.5 w-3.5 mr-1" />Imprimir relação</Button>
         {editavel && <Button size="sm" variant="outline" className="h-8" onClick={() => setEditar(true)}><Pencil className="h-3.5 w-3.5 mr-1" />Editar romaneio</Button>}
         {canWrite && (editavel || romaneio.id === LEGACY) && <Link to="/pedidos-rancheiro" search={{ area: "faturamento", rom: romaneio.id }}><Button size="sm" variant="outline" className="h-8"><ListChecks className="h-3.5 w-3.5 mr-1" />{romaneio.id === LEGACY ? "Dividir em romaneios" : "Organizar notas"}</Button></Link>}
-        {editavel && notas.length === 0 && <Button size="sm" variant="outline" className="h-8 text-destructive" disabled={excluir.isPending} onClick={() => { if (window.confirm(`Excluir o romaneio ${romaneio.numero}? Ele está sem notas.`)) excluir.mutate(); }}><Trash2 className="h-3.5 w-3.5 mr-1" />Excluir romaneio</Button>}
+        {editavel && notas.length === 0 && <Button size="sm" variant="outline" className="h-8 text-destructive-ink" disabled={excluir.isPending} onClick={() => { if (window.confirm(`Excluir o romaneio ${romaneio.numero}? Ele está sem notas.`)) excluir.mutate(); }}><Trash2 className="h-3.5 w-3.5 mr-1" />Excluir romaneio</Button>}
         {canWrite && user && romaneio.id !== LEGACY && romaneio.status !== "finalizado" && <Button size="sm" variant="outline" className="h-8" disabled={!notas.some((n) => n.status !== "entregue")} title={notas.some((n) => n.status !== "entregue") ? "Anexar fotos com vários canhotos e dar baixa em várias notas de uma vez" : "Todas as notas já estão entregues"} onClick={() => setBaixaOpen(true)}><Camera className="h-3.5 w-3.5 mr-1" />Dar baixa agrupada</Button>}
         {canWrite && romaneio.id !== LEGACY && <Button size="sm" variant="outline" className="h-8" onClick={() => setDevOpen(true)}><RotateCcw className="h-3.5 w-3.5 mr-1" />Registrar Devolução</Button>}
         {canWrite && romaneio.status === "faturado" && romaneio.id !== LEGACY && <Button size="sm" className="h-8" disabled={finalizar.isPending || issues.bloqueios.length > 0 || notas.length === 0} title={issues.bloqueios.join(" • ") || (notas.length ? undefined : "Romaneio sem notas")}
@@ -251,7 +251,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
       </div>
       {verFin && <table className="table-erp mt-2"><thead><tr><th>NF</th><th className="text-right">Peso original</th><th className="text-right">Peso devolvido</th><th className="text-right">Peso líquido</th><th className="text-right">Frete original</th><th className="text-right">Ajuste</th><th className="text-right">Frete final</th></tr></thead>
         <tbody>{fin.linhas.map((x) => <tr key={x.id}><td className="font-mono"><NotaLink id={x.id} numero={x.numero} /></td><td className="text-right">{fmtKg(x.pesoOriginal)}</td><td className="text-right">{fmtKg(x.pesoDevolvido)}</td><td className="text-right">{fmtKg(x.pesoLiquido)}</td>
-          <td className="text-right">{x.freteOriginal === null ? "Pendente" : fmtBRL(x.freteOriginal)}</td><td className="text-right">{x.ajuste === null ? "—" : fmtBRL(x.ajuste)}</td><td className="text-right">{x.freteFinal === null ? "Pendente" : fmtBRL(x.freteFinal)}{x.desatualizado && <span title="O cálculo guardado não reflete o peso devolvido atual" className="ml-1 text-warning-foreground">*</span>}</td></tr>)}</tbody></table>}
+          <td className="text-right">{x.freteOriginal === null ? "Pendente" : fmtBRL(x.freteOriginal)}</td><td className="text-right">{x.ajuste === null ? "—" : fmtBRL(x.ajuste)}</td><td className="text-right">{x.freteFinal === null ? "Pendente" : fmtBRL(x.freteFinal)}{x.desatualizado && <span title="O cálculo guardado não reflete o peso devolvido atual" className="ml-1 text-warning-tint-foreground">*</span>}</td></tr>)}</tbody></table>}
       <p className="mt-1 text-[11px] text-muted-foreground">Soma dos fretes calculados nota a nota pela regra do fornecedor. Não é uma cobrança adicional: a cobrança continua sendo a das notas no Financeiro.</p>
     </div>}
     {devOpen && <DevolucaoRomaneioDialog romaneio={romaneio} devs={devs} alias={alias} onClose={() => setDevOpen(false)} />}
@@ -405,24 +405,24 @@ export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { r
         <Button variant="outline" onClick={() => grupRef.current?.click()}><Upload className="h-4 w-4 mr-1" />Importar XMLs agrupados por cliente</Button>
         <span className="text-xs text-muted-foreground">{notas.length} XML(s) neste romaneio • vários arquivos de uma vez</span>
       </div>
-      {erros.length > 0 && <ul className="text-destructive text-xs list-disc pl-5">{erros.map((e, i) => <li key={i}>{e}</li>)}</ul>}
+      {erros.length > 0 && <ul className="text-destructive-ink text-xs list-disc pl-5">{erros.map((e, i) => <li key={i}>{e}</li>)}</ul>}
       {notas.map((n) => { const a = alertas(n); return <div key={n.chave_nfe} className="border rounded-md p-2">
         <div className="flex flex-wrap justify-between gap-2"><b>NF {n.numero} • {n.cliente} • {n.cidade}/{n.uf}{n.grupo_importacao ? " • agrupada por cliente" : ""}</b>
           <Button size="sm" variant="ghost" className="h-6" aria-label={`Remover XML da NF ${n.numero}`} onClick={() => setNotas(notas.filter((x) => x.chave_nfe !== n.chave_nfe))}><X className="h-3 w-3" /></Button></div>
         <div className="text-xs text-muted-foreground">Chave {n.chave_nfe} • Emitente {supplierName(n.fornecedor, n.cnpj_emissor)} • CNPJ dest. {n.cnpj_destinatario} • Emissão {d(n.data_emissao)} • {fmtNum(n.peso, 2)} kg • {n.volumes} vol • {fmtBRL(n.valor)} • {n.itens_xml.length} produto(s){n.pedidosRef.length ? ` • Pedido no XML: ${n.pedidosRef.join(", ")}` : " • sem número de pedido no XML"}</div>
         <div className="mt-1 flex flex-wrap gap-3 text-xs"><span className="font-semibold">Vincular aos pedidos:</span>{abertos.map((p) => <label key={p.id} className="flex items-center gap-1"><Checkbox checked={links[n.chave_nfe]?.has(p.id) ?? false} onCheckedChange={(c) => toggle(n.chave_nfe, p.id, c === true)} />{p.numero_pedido}{digits(p.cnpj) && digits(p.cnpj) === digits(n.cnpj_destinatario) ? " (mesmo CNPJ)" : ""}</label>)}</div>
-        {a.length > 0 && <ul className="mt-1 text-xs text-warning-foreground bg-warning/15 rounded p-1 list-disc pl-5">{a.map((x) => <li key={x}>{x}</li>)}</ul>}
+        {a.length > 0 && <ul className="mt-1 text-xs text-warning-tint-foreground bg-warning/15 rounded p-1 list-disc pl-5">{a.map((x) => <li key={x}>{x}</li>)}</ul>}
       </div>; })}
       <div className="border rounded-md p-2 space-y-2">
         <label className="flex items-center gap-2"><Checkbox checked={fisico} onCheckedChange={(c) => setFisico(c === true)} />As mercadorias estão disponíveis fisicamente na Transmerida</label>
         {fisico ? <div className="flex items-center gap-2"><Label>Data efetiva</Label><Input type="date" className="w-44" value={dataFisica} max={hojeTeresina()} onChange={(e) => setDataFisica(e.target.value)} /></div>
           : <p className="text-xs text-muted-foreground">O faturamento fica registrado e as notas aguardam a confirmação física antes de serem planejadas ou montadas.</p>}
       </div>
-      {semVinculo.length > 0 && <p className="text-destructive text-xs">{semVinculo.length} NF sem pedido vinculado — vincule manualmente ou remova o XML antes de confirmar.</p>}
+      {semVinculo.length > 0 && <p className="text-destructive-ink text-xs">{semVinculo.length} NF sem pedido vinculado — vincule manualmente ou remova o XML antes de confirmar.</p>}
       {semNota.length > 0 && <p className="text-xs text-muted-foreground">{semNota.length} pedido(s) ainda sem XML: ao confirmar, eles não são considerados faturados e voltam para a área Pedidos.</p>}
     </div>
     <DialogFooter><Button variant="outline" disabled={busy} onClick={() => onClose(false)}>Fechar</Button>
-      {id && <Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => { if (window.confirm(`Cancelar o romaneio ${numero}? Os pedidos voltam para a área Pedidos.`)) run(async () => { const r = await supabase.rpc("romaneio_cancelar", { _id: id }); if (r.error) throw new Error(r.error.message); toast.success("Romaneio cancelado"); qc.invalidateQueries(); onClose(true); }); }}>Cancelar romaneio</Button>}
+      {id && <Button variant="ghost" className="text-destructive-ink" disabled={busy} onClick={() => { if (window.confirm(`Cancelar o romaneio ${numero}? Os pedidos voltam para a área Pedidos.`)) run(async () => { const r = await supabase.rpc("romaneio_cancelar", { _id: id }); if (r.error) throw new Error(r.error.message); toast.success("Romaneio cancelado"); qc.invalidateQueries(); onClose(true); }); }}>Cancelar romaneio</Button>}
       <Button variant="outline" disabled={busy || !numero.trim()} onClick={salvarPreparacao}>Salvar preparação</Button>
       <Button disabled={busy || !numero.trim() || !podeConfirmar} onClick={confirmar}>{busy ? "Registrando…" : "Confirmar Faturamento"}</Button></DialogFooter>
   </DialogContent></Dialog>;

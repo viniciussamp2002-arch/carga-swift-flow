@@ -243,7 +243,7 @@ function OfficePortal() {
             <div className="mx-auto mt-1 h-[3px] w-16 bg-brand-accent" />
             <p className="mt-2 text-xs text-muted-foreground">Portal Mobile do Escritório</p>
             <p className="text-base font-semibold">{me?.nome || user?.email}</p>
-            {!online && <p className="mt-1 text-xs flex items-center justify-center gap-1 text-destructive"><WifiOff className="h-3 w-3" />Sem internet — as fotografias ficam guardadas no celular</p>}
+            {!online && <p className="mt-1 text-xs flex items-center justify-center gap-1 text-destructive-ink"><WifiOff className="h-3 w-3" />Sem internet — as fotografias ficam guardadas no celular</p>}
           </header>
           <div className="grid gap-3">
             <Button className="h-20 text-lg justify-start px-5" onClick={() => start("canhoto")}><Camera className="!size-7 mr-2" />Canhoto de Entrega</Button>
@@ -264,7 +264,7 @@ function OfficePortal() {
           <div>
             <h2 className="text-sm font-semibold mb-2">Histórico de documentos enviados</h2>
             <ul className="divide-y rounded-md border bg-card">
-              {sent.map((h) => <li key={h.id} className="p-3 text-sm"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-medium truncate">{h.tipo}</div><div className="text-xs text-muted-foreground">{h.nf ? `NF ${h.nf} · ` : "Sem nota vinculada · "}{fmtDateTime(h.quando)}</div></div><span className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${h.ok ? "bg-success/15 text-success" : "bg-warning/20 text-warning-foreground"}`}>{h.situacao}</span></div></li>)}
+              {sent.map((h) => <li key={h.id} className="p-3 text-sm"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-medium truncate">{h.tipo}</div><div className="text-xs text-muted-foreground">{h.nf ? `NF ${h.nf} · ` : "Sem nota vinculada · "}{fmtDateTime(h.quando)}</div></div><span className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-medium ${h.ok ? "bg-success/15 text-success-ink" : "bg-warning/20 text-warning-tint-foreground"}`}>{h.situacao}</span></div></li>)}
               {!sent.length && <li className="p-4 text-sm text-muted-foreground text-center">Nenhum documento enviado por você ainda.</li>}
             </ul>
           </div>
@@ -354,7 +354,7 @@ function DeliveryForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string
   }
   return <div className="space-y-3">
     <Photo page={flow.pages[0]} onZoom={onZoom} label="canhoto fotografado" />
-    {!path && !flow.enviando && <p className="text-sm text-destructive">A fotografia ainda não foi enviada. Saia e conclua pelo início quando houver conexão.</p>}
+    {!path && !flow.enviando && <p className="text-sm text-destructive-ink">A fotografia ainda não foi enviada. Saia e conclua pelo início quando houver conexão.</p>}
     {note ? <>
       <p className="text-xs text-muted-foreground">{note.id === autoId ? "Nota identificada automaticamente — confira antes de confirmar." : "Nota escolhida por você."}</p>
       <NoteCard n={note} onClear={() => pick(null)} />
@@ -365,7 +365,7 @@ function DeliveryForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string
         : <div className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm flex gap-2"><FileWarning className="h-4 w-4 shrink-0 mt-0.5" /><span>{flow.readError ?? auto.motivo ?? "Não foi possível identificar a nota com segurança."} Pesquise a nota abaixo.</span></div>}
       <NoteSearch onPick={pick} onTyping={() => { touched.current = true; }} />
     </>}
-    {block && <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{block}</p>}
+    {block && <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive-ink">{block}</p>}
     <div><Label htmlFor="office-delivery-date">Data efetiva da entrega *</Label><Input id="office-delivery-date" type="date" className="h-12 text-base" max={hoje()} value={data} onChange={(e) => setData(e.target.value)} /></div>
     <div><Label htmlFor="office-delivery-obs">Observação (opcional)</Label><Textarea id="office-delivery-obs" rows={2} className="text-base" value={obs} onChange={(e) => setObs(e.target.value)} /></div>
     <label className="flex items-center gap-3 rounded-md border bg-card p-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={recibo} onChange={(e) => setRecibo(e.target.checked)} />Esta entrega possui recibo de descarga</label>
@@ -377,7 +377,7 @@ function DeliveryForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string
       <Button variant="outline" className="w-full h-11" disabled={busy} onClick={() => setRecusando(false)}>Voltar para a baixa de entrega</Button>
     </div> : <>
       <Button className="w-full h-14 text-lg" disabled={!note || !!block || !path || !data || data > hoje() || busy} onClick={confirmar}>{busy || flow.enviando ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}{flow.enviando ? "Enviando a foto…" : "Confirmar baixa"}</Button>
-      {podeRecusar && <Button variant="outline" className="w-full h-12 text-destructive border-2" disabled={busy} onClick={() => setRecusando(true)}><Ban className="h-5 w-5" />Cliente recusou — mercadoria voltou</Button>}
+      {podeRecusar && <Button variant="outline" className="w-full h-12 text-destructive-ink border-2" disabled={busy} onClick={() => setRecusando(true)}><Ban className="h-5 w-5" />Cliente recusou — mercadoria voltou</Button>}
     </>}
   </div>;
 }
@@ -458,7 +458,7 @@ function ReceiptForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string)
 
 function Done({ flow, onHome, onReceipt }: { flow: Flow; onHome: () => void; onReceipt: (n: Note) => void }) {
   return <div className="rounded-md border border-success/40 bg-success/10 p-5 text-center space-y-3">
-    <CheckCircle2 className="h-10 w-10 text-success mx-auto" />
+    <CheckCircle2 className="h-10 w-10 text-success-ink mx-auto" />
     <p className="text-sm font-medium">{flow.doneText}</p>
     {flow.offerReceipt && <Button className="w-full h-14 text-base" onClick={() => onReceipt(flow.offerReceipt as Note)}><Receipt className="h-5 w-5" />Fotografar o recibo de descarga</Button>}
     <Button variant={flow.offerReceipt ? "outline" : "default"} className="w-full h-14 text-base" onClick={onHome}>Voltar ao início</Button>

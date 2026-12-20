@@ -87,8 +87,8 @@ export const TIRE_POSITIONS = [
 export const TIRE_SIT_LABEL: Record<string, string> = { estoque: "Em estoque", em_uso: "Em uso", recapagem: "Na recapagem", descartado: "Descartado" };
 export const TIRE_SIT_CLASS: Record<string, string> = {
   estoque: "bg-info/15 text-info border-info/30",
-  em_uso: "bg-success/15 text-success border-success/30",
-  recapagem: "bg-warning/20 text-warning-foreground border-warning/40",
+  em_uso: "bg-success/15 text-success-ink border-success/30",
+  recapagem: "bg-warning/20 text-warning-tint-foreground border-warning/40",
   descartado: "bg-muted text-muted-foreground border-border",
 };
 export const TIRE_MOVE_LABEL: Record<string, string> = {

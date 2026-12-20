@@ -23,13 +23,10 @@ export const STAGE_FLAGS: Record<ManualStage, { solicitado: boolean; agendado: b
   agendado: { solicitado: true, agendado: true, entrada_realizada: false },
   entrada: { solicitado: true, agendado: true, entrada_realizada: true },
 };
+/** Per-theme stage colours live in src/styles.css (.stage-*), so each theme paints them its own way. */
 export const STAGE_CLASS: Record<ScheduleStage, string> = {
-  nao_solicitado: "bg-yellow-200 text-yellow-950 border-yellow-400",
-  solicitado: "bg-blue-600 text-white border-blue-700",
-  agendado: "bg-sky-200 text-sky-950 border-sky-400",
-  entrada: "bg-violet-200 text-violet-950 border-violet-400",
-  em_entrega: "bg-orange-200 text-orange-950 border-orange-400",
-  entregue: "bg-zinc-200 text-zinc-800 border-zinc-400",
+  nao_solicitado: "stage-nao_solicitado", solicitado: "stage-solicitado", agendado: "stage-agendado",
+  entrada: "stage-entrada", em_entrega: "stage-em_entrega", entregue: "stage-entregue",
 };
 export function scheduleStage(ag: { solicitado?: boolean | null; agendado?: boolean | null; entrada_realizada?: boolean | null }, notaStatus: string | null | undefined): ScheduleStage {
   if (notaStatus === "entregue") return "entregue";

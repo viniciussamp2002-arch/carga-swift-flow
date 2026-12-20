@@ -66,7 +66,7 @@ export function MoverNotasDialog({ notas, romaneios, onClose }: { notas: Nota[];
       <select id="rom-destino" className="h-9 w-full rounded-md border bg-background px-2" value={destino} onChange={(e) => setDestino(e.target.value)}>
         <option value="">{destinos.length ? "Selecione…" : "Nenhum romaneio aberto — crie um romaneio primeiro"}</option>
         {destinos.map((r) => <option key={r.id} value={r.id}>Romaneio {r.numero}</option>)}</select>
-      {bloqueios.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-destructive">{bloqueios.map((b) => <li key={b}>{b}</li>)}</ul>}
+      {bloqueios.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-destructive-ink">{bloqueios.map((b) => <li key={b}>{b}</li>)}</ul>}
     </div>
     <DialogFooter><Button variant="outline" disabled={busy} onClick={() => onClose(false)}>Cancelar</Button>
       <Button disabled={busy || !destino || bloqueios.length > 0} onClick={mover}>{busy ? "Movendo…" : "Mover notas"}</Button></DialogFooter>

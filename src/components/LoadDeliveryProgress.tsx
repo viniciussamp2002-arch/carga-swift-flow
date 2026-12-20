@@ -18,7 +18,7 @@ export function LoadDeliveryProgress({ notes, returned = 0 }: { notes: DeliveryP
         <span className="w-9 text-right font-bold tabular-nums">{progress.percent}%</span>
         <span className="font-semibold tabular-nums">{progress.delivered}/{progress.total}</span>
         <span className="text-muted-foreground">entregas</span>
-        {retornos && <span className="text-warning-foreground">· {retornos}</span>}
+        {retornos && <span className="text-warning-tint-foreground">· {retornos}</span>}
       </div>
     </div>
   );
