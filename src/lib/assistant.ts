@@ -2,7 +2,7 @@ import { expiryText, type ExpiryAlert } from "./expiry";
 import type { RouteMemory } from "./load-assistant";
 
 /** Name shown on the chat button and used by the assistant to introduce herself. */
-export const ASSISTANT_NAME = "Assistente Transmerida";
+export const ASSISTANT_NAME = "Assistente";
 export const OFFICE_ROLES = ["administrador", "operacional", "financeiro", "conferente", "consulta"] as const;
 export const isOfficeRole = (roles: readonly string[]) => roles.some((r) => (OFFICE_ROLES as readonly string[]).includes(r));
 

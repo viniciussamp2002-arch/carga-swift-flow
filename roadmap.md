@@ -257,5 +257,5 @@
 ## Assistente de conversa — 20/12
 - [x] Botão redondo no canto das telas do escritório, conversa por texto e áudio, avisos calculados pelo sistema, saudação e resumo do dia, lembretes e aprendizados.
 - [x] Conferido com usuário de teste do escritório, dados reais e respostas reais da IA: saudação, resumo do dia, carros livres, consulta de nota, áudio transcrito, conversa guardada após recarregar, celular, aviso que abre a tela e limpeza da conversa. 13 testes de regras.
-- [ ] Nome da assistente — aguardando o dono (em uso: Assistente Transmerida).
+- [x] Nome escolhido pelo dono: Assistente.
 - [ ] Lembrete e aprendizado criados pela conversa e consulta de salários como administrador — não exercitados no navegador para não deixar registros de teste.
