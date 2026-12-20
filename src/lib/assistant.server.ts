@@ -52,7 +52,7 @@ export async function readSnapshot(db: Db, userId: string, papeis: string[], ful
     db.from("notas_fiscais").select("id", { count: "exact", head: true }).eq("status", "disponivel").eq("recebida", true).is("carga_id", null).is("planejamento_id", null).not("romaneio_id", "is", null),
     db.from("agendamentos").select("data_agendada,notas_fiscais!inner(numero,cliente,cidade,uf,status,recebida,cargas(numero,status))").eq("agendado", true).lte("data_agendada", amanha).gte("data_agendada", addDays(hoje, -60))
       .eq("notas_fiscais.recebida", true).in("notas_fiscais.status", ["disponivel", "separacao", "carregamento", "em_rota"]).order("data_agendada").limit(200),
-    db.from("notas_fiscais").select("numero,cliente,cidade,uf,refatura").eq("status", "devolvida").or("refatura.is.null,refatura.eq.aguardando").order("updated_at", { ascending: false }).limit(100),
+    db.from("notas_fiscais").select("numero,cliente,cidade,uf,refatura").eq("status", "devolvida").eq("refatura", "aguardando").order("updated_at", { ascending: false }).limit(100),
     db.from("ocorrencias").select("tipo,descricao,data_ocorrencia,notas_fiscais(numero)").in("status", ["aberta", "em_analise"]).is("excluida_em", null).order("data_ocorrencia", { ascending: false }).limit(15),
     db.from("ocorrencias").select("id", { count: "exact", head: true }).in("status", ["aberta", "em_analise"]).is("excluida_em", null),
     db.from("cargas_entrada").select("numero_transporte,fornecedor,transportadora,previsao_chegada").eq("situacao", "ativa").in("status", ["prevista", "em_transito"]).order("previsao_chegada").limit(40),
@@ -112,7 +112,7 @@ export async function readSnapshot(db: Db, userId: string, papeis: string[], ful
       const carga = one(nf["cargas"]);
       return [{ numero: String(nf["numero"] ?? ""), cliente: String(nf["cliente"] ?? ""), cidade: cityKey({ cidade: str(nf["cidade"]), uf: str(nf["uf"]) }), data, carga: carga ? num(carga["numero"]) : null, emRota: nf["status"] === "em_rota" }];
     }),
-    recusas: rows(recusas, "recusas").map((r) => ({ numero: String(r["numero"] ?? ""), cliente: String(r["cliente"] ?? ""), cidade: cityKey({ cidade: str(r["cidade"]), uf: str(r["uf"]) }), aguardando: r["refatura"] === "aguardando" })),
+    recusas: rows(recusas, "recusas").map((r) => ({ numero: String(r["numero"] ?? ""), cliente: String(r["cliente"] ?? ""), cidade: cityKey({ cidade: str(r["cidade"]), uf: str(r["uf"]) }) })),
     ocorrencias: {
       total: ocorTotal.count ?? 0,
       itens: rows(ocor, "ocorrências").map((o) => ({ tipo: String(o["tipo"] ?? "").replace(/_/g, " "), nota: str(one(o["notas_fiscais"])?.["numero"]), descricao: String(o["descricao"] ?? "").slice(0, 160), dias: Math.max(0, Math.round((Date.parse(hoje) - Date.parse(String(o["data_ocorrencia"] ?? hoje).slice(0, 10))) / 86_400_000)) })),

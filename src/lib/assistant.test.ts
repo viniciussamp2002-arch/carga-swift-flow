@@ -63,7 +63,7 @@ describe("assistente — avisos calculados pelo sistema", () => {
     expect(a[1]?.texto).not.toContain("#11");
   });
   it("recusas, ocorrências e fotos pendentes viram avisos de atenção", () => {
-    const a = companyAlerts(base({ recusas: [{ numero: "9", cliente: "A", cidade: "PICOS/PI", aguardando: true }], ocorrencias: { total: 2, itens: [] }, pendencias: { canhotos: 3, fotosRecibo: 1 } }));
+    const a = companyAlerts(base({ recusas: [{ numero: "9", cliente: "A", cidade: "PICOS/PI" }], ocorrencias: { total: 2, itens: [] }, pendencias: { canhotos: 3, fotosRecibo: 1 } }));
     expect(a.map((x) => x.to)).toEqual(["/notas-devolucao", "/ocorrencias", "/entregas", "/recibos-descarga"]);
     expect(a.every((x) => x.nivel === "atencao")).toBe(true);
   });

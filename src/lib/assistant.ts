@@ -11,7 +11,8 @@ export type SnapLoad = { numero: number; status: string; placa: string | null; m
 export type SnapPlan = { numero: string; identificacao: string | null; notas: number; peso: number; cidades: string[] };
 export type SnapCity = { cidade: string; notas: number; peso: number; agendada: string | null };
 export type SnapSchedule = { numero: string; cliente: string; cidade: string; data: string; carga: number | null; emRota: boolean };
-export type SnapRefusal = { numero: string; cliente: string; cidade: string; aguardando: boolean };
+/** Only refusals the office marked "Aguardando refatura": a refusal with no such mark is closed. */
+export type SnapRefusal = { numero: string; cliente: string; cidade: string };
 export type SnapOccurrence = { tipo: string; nota: string | null; descricao: string; dias: number };
 export type SnapInbound = { transporte: string | null; fornecedor: string | null; previsao: string | null };
 export type SnapBoleto = { titulo: string | null; fornecedor: string | null; vencimento: string | null; valor: number };
@@ -94,7 +95,7 @@ export function companyAlerts(s: Snapshot): CompanyAlert[] {
   const docsCriticos = s.validade.filter((v) => v.stage === "critico");
   if (docsCriticos.length) out.push({ nivel: "atencao", texto: `${n(docsCriticos.length, "documento vence", "documentos vencem")} em até 15 dias`, to: docsCriticos[0]?.area === "rh" ? "/rh" : "/frota" });
   const aguardando = s.recusas.length;
-  if (aguardando) out.push({ nivel: "atencao", texto: `${n(aguardando, "nota recusada espera", "notas recusadas esperam")} refatura ou tratamento`, to: "/notas-devolucao" });
+  if (aguardando) out.push({ nivel: "atencao", texto: `${n(aguardando, "nota recusada espera", "notas recusadas esperam")} refatura`, to: "/notas-devolucao" });
   if (s.ocorrencias.total) out.push({ nivel: "atencao", texto: `${n(s.ocorrencias.total, "ocorrência aberta", "ocorrências abertas")}`, to: "/ocorrencias" });
   const longas = s.cargas.filter((l) => l.status === "em_rota" && l.saida && dayDiff(s.hoje, l.saida) > LONG_ROUTE_DAYS);
   if (longas.length) out.push({ nivel: "atencao", texto: `${n(longas.length, "carga está", "cargas estão")} em rota há mais de ${LONG_ROUTE_DAYS} dias: ${longas.slice(0, 4).map((l) => `#${l.numero}`).join(", ")}`, to: "/entregas" });
@@ -131,7 +132,7 @@ export function snapshotText(s: Snapshot): string {
     "Por cidade (cidade | notas | peso | agendamento mais próximo):", ...list(s.deposito.cidades.map((c) => `- ${c.cidade} | ${c.notas} | ${kg(c.peso)} | ${c.agendada ? br(c.agendada) : "sem agendamento"}`), "nenhuma nota livre"),
     "", "ENTREGAS AGENDADAS ATÉ AMANHÃ AINDA SEM BAIXA (data | NF | cliente | cidade | carga):",
     ...list(s.agenda.map((a) => `- ${br(a.data)} | NF ${a.numero} | ${a.cliente} | ${a.cidade} | ${a.carga === null ? "sem carga" : `carga #${a.carga}${a.emRota ? " em rota" : ""}`}`), "nenhuma"),
-    "", `NOTAS RECUSADAS À ESPERA (${s.recusas.length}):`, ...list(s.recusas.slice(0, 15).map((r) => `- NF ${r.numero} | ${r.cliente} | ${r.cidade} | ${r.aguardando ? "aguardando refatura" : "recusada, sem tratamento"}`), "nenhuma"),
+    "", `NOTAS RECUSADAS AGUARDANDO REFATURA (${s.recusas.length}):`, ...list(s.recusas.slice(0, 15).map((r) => `- NF ${r.numero} | ${r.cliente} | ${r.cidade}`), "nenhuma"),
     "", `OCORRÊNCIAS ABERTAS (${s.ocorrencias.total}):`, ...list(s.ocorrencias.itens.map((o) => `- ${o.tipo}${o.nota ? ` | NF ${o.nota}` : ""} | há ${o.dias} dia(s) | ${o.descricao}`), "nenhuma"),
     "", `CARGAS DE ENTRADA A CAMINHO (${s.entradas.length}):`, ...list(s.entradas.map((e) => `- transporte ${e.transporte ?? "s/n"} | ${e.fornecedor ?? "fornecedor não informado"} | previsão ${br(e.previsao)}`), "nenhuma"),
     "", `MOVIMENTO DE HOJE: ${s.hojeFeito.entregas} baixa(s) de entrega registradas, ${s.hojeFeito.recebidas} nota(s) recebidas no depósito, ${s.cargas.filter((l) => l.saida === s.hoje).length} carga(s) saíram.`,

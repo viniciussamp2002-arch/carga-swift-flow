@@ -8,8 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { conversarAssistente, resumoAssistente, transcreverAudio } from "@/lib/assistant.functions";
-import { ASSISTANT_NAME, isOfficeRole, type CompanyAlert } from "@/lib/assistant";
-import { todayISO } from "@/lib/expiry";
+import { ASSISTANT_NAME, isOfficeRole, teresinaNow, type CompanyAlert } from "@/lib/assistant";
 import { toast } from "sonner";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, MessageCircle, Mic, Send, Square, Trash2, X } from "lucide-react";
 
@@ -38,7 +37,7 @@ export function AssistantChat() {
   const [recording, setRecording] = useState(false);
   const [hearing, setHearing] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
-  const opened = useRef(false);
+  const opened = useRef("");
   const end = useRef<HTMLDivElement | null>(null);
   const box = useRef<HTMLTextAreaElement | null>(null);
 
@@ -65,7 +64,7 @@ export function AssistantChat() {
   });
   const clear = useMutation({
     mutationFn: async () => { const r = await supabase.from("assistente_mensagens").delete().eq("user_id", uid); if (r.error) throw new Error(r.error.message); },
-    onSuccess: () => { opened.current = true; return qc.invalidateQueries({ queryKey: ["assistente", "mensagens"] }); },
+    onSuccess: () => { opened.current = info?.hoje ?? opened.current; return qc.invalidateQueries({ queryKey: ["assistente", "mensagens"] }); },
     onError: () => toast.error("Não foi possível limpar a conversa."),
   });
 
@@ -80,11 +79,12 @@ export function AssistantChat() {
   const busy = talk.isPending;
   const startTalk = talk.mutate;
   useEffect(() => {
-    if (!open || !loaded || busy || opened.current) return;
-    opened.current = true;
-    const today = todayISO();
-    if (!msgs.some((m) => m.papel === "assistant" && todayISO(new Date(m.created_at)) === today)) startTalk({ mensagem: "", modo: "abertura" });
-  }, [open, loaded, busy, msgs, startTalk]);
+    const today = info?.hoje;
+    // The day is Teresina's, and it is remembered per day so a tab left open overnight gets the next day's briefing.
+    if (!open || !loaded || busy || !today || opened.current === today) return;
+    opened.current = today;
+    if (!msgs.some((m) => m.papel === "assistant" && teresinaNow(new Date(m.created_at)).hoje === today)) startTalk({ mensagem: "", modo: "abertura" });
+  }, [open, loaded, busy, msgs, startTalk, info?.hoje]);
   useEffect(() => { if (open) end.current?.scrollIntoView({ block: "end" }); }, [open, msgs.length, pending, busy]);
   useEffect(() => { if (open) box.current?.focus(); }, [open]);
   useEffect(() => () => { recorder.current?.stream.getTracks().forEach((t) => t.stop()); }, []);
