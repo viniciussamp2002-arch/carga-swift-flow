@@ -1565,6 +1565,55 @@ export type Database = {
         }
         Relationships: []
       }
+      empresa_documentos: {
+        Row: {
+          arquivo_nome: string | null
+          arquivo_path: string | null
+          created_at: string
+          created_by: string | null
+          emissao: string | null
+          id: string
+          numero: string
+          observacoes: string
+          orgao: string
+          tipo: string
+          titulo: string
+          updated_at: string
+          validade: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          emissao?: string | null
+          id?: string
+          numero?: string
+          observacoes?: string
+          orgao?: string
+          tipo: string
+          titulo?: string
+          updated_at?: string
+          validade?: string | null
+        }
+        Update: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          emissao?: string | null
+          id?: string
+          numero?: string
+          observacoes?: string
+          orgao?: string
+          tipo?: string
+          titulo?: string
+          updated_at?: string
+          validade?: string | null
+        }
+        Relationships: []
+      }
       entregas: {
         Row: {
           carga_id: string | null
@@ -1936,6 +1985,473 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      frota_documentos: {
+        Row: {
+          arquivo_nome: string | null
+          arquivo_path: string | null
+          created_at: string
+          created_by: string | null
+          emissao: string | null
+          id: string
+          numero: string
+          observacoes: string
+          orgao: string
+          tipo: string
+          titulo: string
+          updated_at: string
+          validade: string | null
+          veiculo_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          emissao?: string | null
+          id?: string
+          numero?: string
+          observacoes?: string
+          orgao?: string
+          tipo: string
+          titulo?: string
+          updated_at?: string
+          validade?: string | null
+          veiculo_id: string
+        }
+        Update: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          emissao?: string | null
+          id?: string
+          numero?: string
+          observacoes?: string
+          orgao?: string
+          tipo?: string
+          titulo?: string
+          updated_at?: string
+          validade?: string | null
+          veiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "frota_documentos_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      frota_manutencoes: {
+        Row: {
+          arquivo_nome: string | null
+          arquivo_path: string | null
+          created_at: string
+          created_by: string | null
+          data: string
+          descricao: string
+          fornecedor: string
+          id: string
+          km: number | null
+          nota_fiscal: string
+          observacoes: string
+          proxima_data: string | null
+          proxima_km: number | null
+          tipo: string
+          updated_at: string
+          valor: number
+          veiculo_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          descricao: string
+          fornecedor?: string
+          id?: string
+          km?: number | null
+          nota_fiscal?: string
+          observacoes?: string
+          proxima_data?: string | null
+          proxima_km?: number | null
+          tipo: string
+          updated_at?: string
+          valor?: number
+          veiculo_id: string
+        }
+        Update: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          descricao?: string
+          fornecedor?: string
+          id?: string
+          km?: number | null
+          nota_fiscal?: string
+          observacoes?: string
+          proxima_data?: string | null
+          proxima_km?: number | null
+          tipo?: string
+          updated_at?: string
+          valor?: number
+          veiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "frota_manutencoes_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      frota_pneu_movimentos: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data: string
+          id: string
+          km: number | null
+          observacoes: string
+          pneu_id: string
+          posicao: string | null
+          sulco_mm: number | null
+          tipo: string
+          valor: number | null
+          veiculo_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          id?: string
+          km?: number | null
+          observacoes?: string
+          pneu_id: string
+          posicao?: string | null
+          sulco_mm?: number | null
+          tipo: string
+          valor?: number | null
+          veiculo_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          id?: string
+          km?: number | null
+          observacoes?: string
+          pneu_id?: string
+          posicao?: string | null
+          sulco_mm?: number | null
+          tipo?: string
+          valor?: number | null
+          veiculo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "frota_pneu_movimentos_pneu_id_fkey"
+            columns: ["pneu_id"]
+            isOneToOne: false
+            referencedRelation: "frota_pneus"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "frota_pneu_movimentos_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      frota_pneus: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data_compra: string | null
+          dot: string
+          fornecedor: string
+          id: string
+          km_instalacao: number | null
+          marca: string
+          medida: string
+          modelo: string
+          nota_fiscal: string
+          numero_fogo: string
+          observacoes: string
+          posicao: string | null
+          recapagens: number
+          situacao: string
+          sulco_mm: number | null
+          updated_at: string
+          valor: number | null
+          veiculo_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data_compra?: string | null
+          dot?: string
+          fornecedor?: string
+          id?: string
+          km_instalacao?: number | null
+          marca?: string
+          medida?: string
+          modelo?: string
+          nota_fiscal?: string
+          numero_fogo: string
+          observacoes?: string
+          posicao?: string | null
+          recapagens?: number
+          situacao?: string
+          sulco_mm?: number | null
+          updated_at?: string
+          valor?: number | null
+          veiculo_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data_compra?: string | null
+          dot?: string
+          fornecedor?: string
+          id?: string
+          km_instalacao?: number | null
+          marca?: string
+          medida?: string
+          modelo?: string
+          nota_fiscal?: string
+          numero_fogo?: string
+          observacoes?: string
+          posicao?: string | null
+          recapagens?: number
+          situacao?: string
+          sulco_mm?: number | null
+          updated_at?: string
+          valor?: number | null
+          veiculo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "frota_pneus_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      funcionario_documentos: {
+        Row: {
+          arquivo_nome: string | null
+          arquivo_path: string | null
+          created_at: string
+          created_by: string | null
+          emissao: string | null
+          funcionario_id: string
+          id: string
+          numero: string
+          observacoes: string
+          orgao: string
+          tipo: string
+          titulo: string
+          updated_at: string
+          validade: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          emissao?: string | null
+          funcionario_id: string
+          id?: string
+          numero?: string
+          observacoes?: string
+          orgao?: string
+          tipo: string
+          titulo?: string
+          updated_at?: string
+          validade?: string | null
+        }
+        Update: {
+          arquivo_nome?: string | null
+          arquivo_path?: string | null
+          created_at?: string
+          created_by?: string | null
+          emissao?: string | null
+          funcionario_id?: string
+          id?: string
+          numero?: string
+          observacoes?: string
+          orgao?: string
+          tipo?: string
+          titulo?: string
+          updated_at?: string
+          validade?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "funcionario_documentos_funcionario_id_fkey"
+            columns: ["funcionario_id"]
+            isOneToOne: false
+            referencedRelation: "funcionarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      funcionario_salarios: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          funcionario_id: string
+          id: string
+          salario: number | null
+          salario_tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          funcionario_id: string
+          id?: string
+          salario?: number | null
+          salario_tipo?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          funcionario_id?: string
+          id?: string
+          salario?: number | null
+          salario_tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "funcionario_salarios_funcionario_id_fkey"
+            columns: ["funcionario_id"]
+            isOneToOne: false
+            referencedRelation: "funcionarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      funcionarios: {
+        Row: {
+          admissao: string | null
+          aso_data: string | null
+          aso_tipo: string
+          aso_validade: string | null
+          ativo: boolean
+          beneficios: string
+          cargo: string
+          cnh: string
+          cnh_categoria: string
+          cnh_validade: string | null
+          cpf: string
+          created_at: string
+          created_by: string | null
+          data_nascimento: string | null
+          demissao: string | null
+          dia_pagamento: number | null
+          email: string
+          endereco: string
+          ferias_limite: string | null
+          id: string
+          nome: string
+          observacoes: string
+          pix: string
+          rg: string
+          salario: number | null
+          salario_detalhes: string
+          salario_tipo: string
+          setor: string
+          telefone: string
+          updated_at: string
+          vinculo: string
+        }
+        ComputedFields: never
+        Insert: {
+          admissao?: string | null
+          aso_data?: string | null
+          aso_tipo?: string
+          aso_validade?: string | null
+          ativo?: boolean
+          beneficios?: string
+          cargo?: string
+          cnh?: string
+          cnh_categoria?: string
+          cnh_validade?: string | null
+          cpf?: string
+          created_at?: string
+          created_by?: string | null
+          data_nascimento?: string | null
+          demissao?: string | null
+          dia_pagamento?: number | null
+          email?: string
+          endereco?: string
+          ferias_limite?: string | null
+          id?: string
+          nome: string
+          observacoes?: string
+          pix?: string
+          rg?: string
+          salario?: number | null
+          salario_detalhes?: string
+          salario_tipo?: string
+          setor?: string
+          telefone?: string
+          updated_at?: string
+          vinculo?: string
+        }
+        Update: {
+          admissao?: string | null
+          aso_data?: string | null
+          aso_tipo?: string
+          aso_validade?: string | null
+          ativo?: boolean
+          beneficios?: string
+          cargo?: string
+          cnh?: string
+          cnh_categoria?: string
+          cnh_validade?: string | null
+          cpf?: string
+          created_at?: string
+          created_by?: string | null
+          data_nascimento?: string | null
+          demissao?: string | null
+          dia_pagamento?: number | null
+          email?: string
+          endereco?: string
+          ferias_limite?: string | null
+          id?: string
+          nome?: string
+          observacoes?: string
+          pix?: string
+          rg?: string
+          salario?: number | null
+          salario_detalhes?: string
+          salario_tipo?: string
+          setor?: string
+          telefone?: string
+          updated_at?: string
+          vinculo?: string
+        }
+        Relationships: []
       }
       historico: {
         Row: {

@@ -30,6 +30,10 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-expiry-attention: var(--expiry-attention);
+  --color-expiry-attention-foreground: var(--expiry-attention-foreground);
+  --color-expiry-moderate: var(--expiry-moderate);
+  --color-expiry-moderate-foreground: var(--expiry-moderate-foreground);
   --color-occurrence: var(--occurrence);
   --color-info: var(--info);
   --color-transit: var(--transit);
@@ -89,6 +93,10 @@
   --success-foreground: oklch(0.99 0 0);
   --warning: oklch(0.75 0.16 75);
   --warning-foreground: oklch(0.2 0.05 75);
+  --expiry-attention: oklch(0.88 0.17 98);
+  --expiry-attention-foreground: oklch(0.36 0.08 95);
+  --expiry-moderate: oklch(0.72 0.18 55);
+  --expiry-moderate-foreground: oklch(0.42 0.13 50);
   --info: oklch(0.62 0.15 230);
   --transit: #E0ECFA;
   --transit-border: #A9C6EC;
@@ -139,6 +147,10 @@
   --success-foreground: oklch(0.99 0 0);
   --warning: oklch(0.78 0.16 75);
   --warning-foreground: oklch(0.18 0.04 75);
+  --expiry-attention: oklch(0.86 0.16 98);
+  --expiry-attention-foreground: oklch(0.90 0.13 98);
+  --expiry-moderate: oklch(0.76 0.17 55);
+  --expiry-moderate-foreground: oklch(0.84 0.14 60);
   --info: oklch(0.68 0.15 230);
   --transit: oklch(0.30 0.06 250);
   --transit-border: oklch(0.45 0.09 250);

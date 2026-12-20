@@ -26,6 +26,7 @@ import { Route as AuthenticatedEstoqueRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedEstoqueDevolucoesRouteImport } from './routes/_authenticated/estoque-devolucoes'
 import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
 import { Route as AuthenticatedFornecedoresRouteImport } from './routes/_authenticated/fornecedores'
+import { Route as AuthenticatedFrotaRouteImport } from './routes/_authenticated/frota'
 import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
 import { Route as AuthenticatedMotoristaRouteImport } from './routes/_authenticated/motorista'
 import { Route as AuthenticatedMotoristasRouteImport } from './routes/_authenticated/motoristas'
@@ -38,6 +39,7 @@ import { Route as AuthenticatedPortalEscritorioRouteImport } from './routes/_aut
 import { Route as AuthenticatedRecibosDescargaRouteImport } from './routes/_authenticated/recibos-descarga'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as AuthenticatedRelatoriosRecebimentoRouteImport } from './routes/_authenticated/relatorios-recebimento'
+import { Route as AuthenticatedRhRouteImport } from './routes/_authenticated/rh'
 import { Route as AuthenticatedUsuariosRouteImport } from './routes/_authenticated/usuarios'
 import { Route as AuthenticatedVeiculosRouteImport } from './routes/_authenticated/veiculos'
 import { Route as AuthenticatedCargasIdRouteImport } from './routes/_authenticated/cargas.$id'
@@ -132,6 +134,11 @@ const AuthenticatedFornecedoresRoute =
     path: '/fornecedores',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedFrotaRoute = AuthenticatedFrotaRouteImport.update({
+  id: '/frota',
+  path: '/frota',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHistoricoRoute = AuthenticatedHistoricoRouteImport.update({
   id: '/historico',
   path: '/historico',
@@ -199,6 +206,11 @@ const AuthenticatedRelatoriosRecebimentoRoute =
     path: '/relatorios-recebimento',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRhRoute = AuthenticatedRhRouteImport.update({
+  id: '/rh',
+  path: '/rh',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUsuariosRoute = AuthenticatedUsuariosRouteImport.update({
   id: '/usuarios',
   path: '/usuarios',
@@ -232,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/estoque-devolucoes': typeof AuthenticatedEstoqueDevolucoesRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/fornecedores': typeof AuthenticatedFornecedoresRoute
+  '/frota': typeof AuthenticatedFrotaRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/motorista': typeof AuthenticatedMotoristaRoute
   '/motoristas': typeof AuthenticatedMotoristasRoute
@@ -244,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/recibos-descarga': typeof AuthenticatedRecibosDescargaRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/relatorios-recebimento': typeof AuthenticatedRelatoriosRecebimentoRoute
+  '/rh': typeof AuthenticatedRhRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/veiculos': typeof AuthenticatedVeiculosRoute
   '/cargas/$id': typeof AuthenticatedCargasIdRoute
@@ -265,6 +279,7 @@ export interface FileRoutesByTo {
   '/estoque-devolucoes': typeof AuthenticatedEstoqueDevolucoesRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/fornecedores': typeof AuthenticatedFornecedoresRoute
+  '/frota': typeof AuthenticatedFrotaRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/motorista': typeof AuthenticatedMotoristaRoute
   '/motoristas': typeof AuthenticatedMotoristasRoute
@@ -277,6 +292,7 @@ export interface FileRoutesByTo {
   '/recibos-descarga': typeof AuthenticatedRecibosDescargaRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/relatorios-recebimento': typeof AuthenticatedRelatoriosRecebimentoRoute
+  '/rh': typeof AuthenticatedRhRoute
   '/usuarios': typeof AuthenticatedUsuariosRoute
   '/veiculos': typeof AuthenticatedVeiculosRoute
   '/cargas/$id': typeof AuthenticatedCargasIdRoute
@@ -300,6 +316,7 @@ export interface FileRoutesById {
   '/_authenticated/estoque-devolucoes': typeof AuthenticatedEstoqueDevolucoesRoute
   '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
   '/_authenticated/fornecedores': typeof AuthenticatedFornecedoresRoute
+  '/_authenticated/frota': typeof AuthenticatedFrotaRoute
   '/_authenticated/historico': typeof AuthenticatedHistoricoRoute
   '/_authenticated/motorista': typeof AuthenticatedMotoristaRoute
   '/_authenticated/motoristas': typeof AuthenticatedMotoristasRoute
@@ -312,6 +329,7 @@ export interface FileRoutesById {
   '/_authenticated/recibos-descarga': typeof AuthenticatedRecibosDescargaRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/_authenticated/relatorios-recebimento': typeof AuthenticatedRelatoriosRecebimentoRoute
+  '/_authenticated/rh': typeof AuthenticatedRhRoute
   '/_authenticated/usuarios': typeof AuthenticatedUsuariosRoute
   '/_authenticated/veiculos': typeof AuthenticatedVeiculosRoute
   '/_authenticated/cargas/$id': typeof AuthenticatedCargasIdRoute
@@ -335,6 +353,7 @@ export interface FileRouteTypes {
     | '/estoque-devolucoes'
     | '/financeiro'
     | '/fornecedores'
+    | '/frota'
     | '/historico'
     | '/motorista'
     | '/motoristas'
@@ -347,6 +366,7 @@ export interface FileRouteTypes {
     | '/recibos-descarga'
     | '/relatorios'
     | '/relatorios-recebimento'
+    | '/rh'
     | '/usuarios'
     | '/veiculos'
     | '/cargas/$id'
@@ -368,6 +388,7 @@ export interface FileRouteTypes {
     | '/estoque-devolucoes'
     | '/financeiro'
     | '/fornecedores'
+    | '/frota'
     | '/historico'
     | '/motorista'
     | '/motoristas'
@@ -380,6 +401,7 @@ export interface FileRouteTypes {
     | '/recibos-descarga'
     | '/relatorios'
     | '/relatorios-recebimento'
+    | '/rh'
     | '/usuarios'
     | '/veiculos'
     | '/cargas/$id'
@@ -402,6 +424,7 @@ export interface FileRouteTypes {
     | '/_authenticated/estoque-devolucoes'
     | '/_authenticated/financeiro'
     | '/_authenticated/fornecedores'
+    | '/_authenticated/frota'
     | '/_authenticated/historico'
     | '/_authenticated/motorista'
     | '/_authenticated/motoristas'
@@ -414,6 +437,7 @@ export interface FileRouteTypes {
     | '/_authenticated/recibos-descarga'
     | '/_authenticated/relatorios'
     | '/_authenticated/relatorios-recebimento'
+    | '/_authenticated/rh'
     | '/_authenticated/usuarios'
     | '/_authenticated/veiculos'
     | '/_authenticated/cargas/$id'
@@ -547,6 +571,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFornecedoresRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/frota': {
+      id: '/_authenticated/frota'
+      path: '/frota'
+      fullPath: '/frota'
+      preLoaderRoute: typeof AuthenticatedFrotaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/historico': {
       id: '/_authenticated/historico'
       path: '/historico'
@@ -631,6 +662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRelatoriosRecebimentoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/rh': {
+      id: '/_authenticated/rh'
+      path: '/rh'
+      fullPath: '/rh'
+      preLoaderRoute: typeof AuthenticatedRhRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/usuarios': {
       id: '/_authenticated/usuarios'
       path: '/usuarios'
@@ -680,6 +718,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEstoqueDevolucoesRoute: typeof AuthenticatedEstoqueDevolucoesRoute
   AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
   AuthenticatedFornecedoresRoute: typeof AuthenticatedFornecedoresRoute
+  AuthenticatedFrotaRoute: typeof AuthenticatedFrotaRoute
   AuthenticatedHistoricoRoute: typeof AuthenticatedHistoricoRoute
   AuthenticatedMotoristaRoute: typeof AuthenticatedMotoristaRoute
   AuthenticatedMotoristasRoute: typeof AuthenticatedMotoristasRoute
@@ -692,6 +731,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRecibosDescargaRoute: typeof AuthenticatedRecibosDescargaRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedRelatoriosRecebimentoRoute: typeof AuthenticatedRelatoriosRecebimentoRoute
+  AuthenticatedRhRoute: typeof AuthenticatedRhRoute
   AuthenticatedUsuariosRoute: typeof AuthenticatedUsuariosRoute
   AuthenticatedVeiculosRoute: typeof AuthenticatedVeiculosRoute
 }
@@ -711,6 +751,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEstoqueDevolucoesRoute: AuthenticatedEstoqueDevolucoesRoute,
   AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
   AuthenticatedFornecedoresRoute: AuthenticatedFornecedoresRoute,
+  AuthenticatedFrotaRoute: AuthenticatedFrotaRoute,
   AuthenticatedHistoricoRoute: AuthenticatedHistoricoRoute,
   AuthenticatedMotoristaRoute: AuthenticatedMotoristaRoute,
   AuthenticatedMotoristasRoute: AuthenticatedMotoristasRoute,
@@ -724,6 +765,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedRelatoriosRecebimentoRoute:
     AuthenticatedRelatoriosRecebimentoRoute,
+  AuthenticatedRhRoute: AuthenticatedRhRoute,
   AuthenticatedUsuariosRoute: AuthenticatedUsuariosRoute,
   AuthenticatedVeiculosRoute: AuthenticatedVeiculosRoute,
 }

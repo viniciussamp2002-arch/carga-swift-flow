@@ -1,13 +1,14 @@
 import { Rows3, Rows4, Sun, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck, MapPinned, Receipt, Smartphone, Images } from "lucide-react";
+import { Menu, Home, Users, History, ShieldCheck, LogOut, UserCircle, Camera, FolderOpen, Truck, Building2, FileCheck, CalendarCheck, MapPinned, Receipt, Smartphone, Images, Wrench, Briefcase } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { GlobalSearch } from "./GlobalSearch";
 import { MODULES } from "@/lib/modules";
 import { ConsultaHost } from "./Consulta";
+import { ExpiryBell } from "./archive/Expiry";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, isDriver, signOut } = useAuth();
@@ -27,6 +28,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { to: "/recibos-descarga", label: "Recibos de Descarga", icon: Receipt, group: "Operacional" },
     { to: "/portal-escritorio", label: "Portal Mobile do Escritório", icon: Smartphone, group: "Operacional" },
     { to: "/motorista", label: "Portal do Motorista", icon: Camera, group: "Operacional" },
+    { to: "/frota", label: "Controle de Frota", icon: Wrench, group: "Frota e Administrativo" },
+    ...(isAdmin ? [{ to: "/rh", label: "RH/Administrativo", icon: Briefcase, group: "Frota e Administrativo" }] : []),
     { to: "/notas-entregues", label: "Notas Entregues", icon: FileCheck, group: "Devoluções & Histórico" },
     { to: "/canhotos", label: "Canhotos", icon: Images, group: "Devoluções & Histórico" },
     { to: "/notas-devolucao", label: "Notas de Devolução", icon: FileCheck, group: "Devoluções & Histórico" },
@@ -50,6 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Button>
           <Link to={isDriver ? "/motorista" : "/dashboard"} className="font-bold tracking-wide">TRANSMERIDA</Link>
           <div className="flex-1 flex justify-center text-foreground">{!isDriver && <GlobalSearch />}</div>
+           {!isDriver && <ExpiryBell />}
            {!isDriver && <Button size="icon" variant="ghost" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={toggleDense} aria-label={dense ? "Visualização confortável" : "Visualização planilha (compacta)"} title={dense ? "Visualização confortável" : "Visualização planilha (compacta)"}>{dense ? <Rows3 className="h-5 w-5" /> : <Rows4 className="h-5 w-5" />}</Button>}
            <Button size="icon" variant="ghost" className="hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={toggleDark} aria-label={dark ? "Modo claro" : "Modo noturno"} title={dark ? "Modo claro" : "Modo noturno"}>{dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</Button>
            <div className="hidden sm:flex items-center gap-1.5 text-xs opacity-90">
