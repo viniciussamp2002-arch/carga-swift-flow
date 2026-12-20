@@ -141,9 +141,10 @@
   --expiry-moderate: #EAB308;
   --expiry-moderate-foreground: #713F12;
   --expiry-moderate-contrast: #171717;
-  --client-row-cinza: oklch(0.93 0 0);
-  --client-row-laranja: oklch(0.95 0.04 75);
-  --client-row-azul: oklch(0.95 0.028 235);
+  /* Client identification in Agendamentos: neutral grey, official yellow and a restrained blue. */
+  --client-row-cinza: #E5E5E5;
+  --client-row-laranja: color-mix(in srgb, #FACC15 24%, #FFFFFF);
+  --client-row-azul: color-mix(in srgb, #3B82F6 16%, #FFFFFF);
   --chart-1: #171717;
   --chart-2: #22C55E;
   --chart-3: #FACC15;
@@ -314,9 +315,9 @@
   --expiry-moderate: #EAB308;
   --expiry-moderate-foreground: #EAB308;
   --expiry-moderate-contrast: #171717;
-  --client-row-cinza: oklch(0.32 0 0);
-  --client-row-laranja: oklch(0.31 0.04 70);
-  --client-row-azul: oklch(0.31 0.035 235);
+  --client-row-cinza: #333333;
+  --client-row-laranja: color-mix(in srgb, #FACC15 18%, #1C1C1C);
+  --client-row-azul: color-mix(in srgb, #3B82F6 22%, #1C1C1C);
   --chart-1: #F5F5F5;
   --chart-2: #22C55E;
   --chart-3: #FACC15;

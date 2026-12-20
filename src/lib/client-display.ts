@@ -2,8 +2,8 @@ export function schedulingClientName(original: string, cnpj: string | null, clie
   const digits = (s: string) => s.replace(/\D/g, "");
   return clients.find(c => digits(c.cnpj) === digits(cnpj ?? ""))?.apelido.trim() || original;
 }
-/** Pastel row colours a scheduling client can be registered with; presentation only. */
-export const CLIENT_ROW_COLORS = [{ key: "cinza", label: "Cinza" }, { key: "laranja", label: "Laranja" }, { key: "azul", label: "Azul claro" }] as const;
+/** Client identification colours; each theme chooses the surface tint. The stored "laranja" key is kept for existing records. */
+export const CLIENT_ROW_COLORS = [{ key: "cinza", label: "Cinza" }, { key: "laranja", label: "Amarelo" }, { key: "azul", label: "Azul" }] as const;
 export type ClientRowColor = (typeof CLIENT_ROW_COLORS)[number]["key"];
 /** Row colour of a recipient in Agendamentos: only clients marked as requiring scheduling carry one. */
 export function clientRowColor(cnpj: string | null | undefined, clients: { cnpj: string; cor?: string | null; necessita_agendamento?: boolean; ativo?: boolean }[]): ClientRowColor | null {
