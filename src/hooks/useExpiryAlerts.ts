@@ -52,15 +52,15 @@ async function hrItems(): Promise<ExpiryItem[]> {
 }
 
 /** Validity alerts of each area, only for who may open that area. Query keys start with "frota"/"rh" so any save there refreshes them. */
-export function useExpiryAlerts(): { frota: ExpiryAlert[]; rh: ExpiryAlert[]; loading: boolean; error: boolean } {
+export type AreaAlerts = { alerts: ExpiryAlert[]; loading: boolean; error: boolean };
+export function useExpiryAlerts(): { frota: AreaAlerts; rh: AreaAlerts } {
   const { canWrite, isAdmin } = useAuth();
   const today = todayISO();
   const frota = useQuery({ queryKey: ["frota", "alertas"], queryFn: fleetItems, enabled: canWrite, staleTime: 60_000 });
   const rh = useQuery({ queryKey: ["rh", "alertas"], queryFn: hrItems, enabled: isAdmin, staleTime: 60_000 });
+  // Each area reports its own state, so a failure in one never hides the other's alerts.
   return {
-    frota: buildAlerts(frota.data ?? [], today),
-    rh: buildAlerts(rh.data ?? [], today),
-    loading: (canWrite && frota.isLoading) || (isAdmin && rh.isLoading),
-    error: frota.isError || rh.isError,
+    frota: { alerts: buildAlerts(frota.data ?? [], today), loading: canWrite && frota.isLoading, error: frota.isError },
+    rh: { alerts: buildAlerts(rh.data ?? [], today), loading: isAdmin && rh.isLoading, error: rh.isError },
   };
 }

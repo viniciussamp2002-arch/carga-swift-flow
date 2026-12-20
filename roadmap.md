@@ -237,3 +237,8 @@
 
 ## Recibos de descarga — fotos pendentes 18/12
 - [x] Celular envia só a foto; computador atribui nota e valor ou descarta. Regras testadas no banco com tudo desfeito (foto não cria valor, exige nota, só vira um recibo); telas do celular e do computador conferidas com respostas simuladas. Descarte e câmera real do celular não exercitados.
+
+## Controle de Frota e RH/Administrativo — 20/12
+- [x] Controle de Frota: avisos, painel por veículo, documentos com arquivo, pneus com histórico de movimentações, manutenções e compras com totais.
+- [x] RH/Administrativo (só administradores, confirmado pelo dono): documentos da empresa, funcionários com salário, CNH, ASO, férias, documentos e histórico de salário.
+- [x] Avisos em 45, 30 e 15 dias e vencido, na primeira aba e no cabeçalho. 20 testes de regras; regras de pneus, salário e acesso testadas no banco com tudo desfeito; telas conferidas com dados simulados (computador e celular), sem gravar registros reais. Abertura de arquivo anexado, exclusão, renovação e edição não exercitadas no navegador.

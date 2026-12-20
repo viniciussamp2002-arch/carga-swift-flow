@@ -35,14 +35,14 @@ function RhPage() {
   if (!isAdmin) return <div className="rounded-md border bg-card p-6 text-sm text-muted-foreground">O RH/Administrativo é restrito aos administradores.</div>;
   return (
     <div>
-      <PageHeader title="RH/Administrativo" subtitle={`Documentos da empresa e funcionários · ${alerts.rh.length} ${alerts.rh.length === 1 ? "aviso de vencimento" : "avisos de vencimento"}`} />
+      <PageHeader title="RH/Administrativo" subtitle={`Documentos da empresa e funcionários · ${alerts.rh.alerts.length} ${alerts.rh.alerts.length === 1 ? "aviso de vencimento" : "avisos de vencimento"}`} />
       <Tabs value={tab} onValueChange={(t) => void navigate({ to: ".", search: { tab: t } })}>
         <TabsList className="mb-3 h-auto flex-wrap justify-start">
-          <TabsTrigger value="avisos">Avisos de vencimento{alerts.rh.length > 0 ? ` (${alerts.rh.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="avisos">Avisos de vencimento{alerts.rh.alerts.length > 0 ? ` (${alerts.rh.alerts.length})` : ""}</TabsTrigger>
           <TabsTrigger value="empresa">Documentos da empresa</TabsTrigger>
           <TabsTrigger value="funcionarios">Funcionários</TabsTrigger>
         </TabsList>
-        <TabsContent value="avisos"><ExpiryPanel alerts={alerts.rh} loading={alerts.loading} error={alerts.error} /></TabsContent>
+        <TabsContent value="avisos"><ExpiryPanel alerts={alerts.rh.alerts} loading={alerts.rh.loading} error={alerts.rh.error} /></TabsContent>
         <TabsContent value="empresa"><ArchiveDocs table="empresa_documentos" types={COMPANY_DOC_TYPES} filters={filters} onFilters={onFilters} /></TabsContent>
         <TabsContent value="funcionarios"><Employees filters={filters} onFilters={onFilters} /></TabsContent>
       </Tabs>

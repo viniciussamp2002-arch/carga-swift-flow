@@ -37,17 +37,17 @@ function FrotaPage() {
   if (!canWrite) return <div className="rounded-md border bg-card p-6 text-sm text-muted-foreground">Seu perfil não tem acesso ao Controle de Frota.</div>;
   return (
     <div>
-      <PageHeader title="Controle de Frota" subtitle={`${vehicles.length} ${vehicles.length === 1 ? "veículo" : "veículos"} · ${alerts.frota.length} ${alerts.frota.length === 1 ? "aviso de vencimento" : "avisos de vencimento"}`}
+      <PageHeader title="Controle de Frota" subtitle={`${vehicles.length} ${vehicles.length === 1 ? "veículo" : "veículos"} · ${alerts.frota.alerts.length} ${alerts.frota.alerts.length === 1 ? "aviso de vencimento" : "avisos de vencimento"}`}
         actions={<Button asChild size="sm" variant="outline"><Link to="/veiculos">Cadastro de veículos</Link></Button>} />
       <Tabs value={tab} onValueChange={(t) => void navigate({ to: ".", search: { tab: t } })}>
         <TabsList className="mb-3 h-auto flex-wrap justify-start">
-          <TabsTrigger value="avisos">Avisos de vencimento{alerts.frota.length > 0 ? ` (${alerts.frota.length})` : ""}</TabsTrigger>
+          <TabsTrigger value="avisos">Avisos de vencimento{alerts.frota.alerts.length > 0 ? ` (${alerts.frota.alerts.length})` : ""}</TabsTrigger>
           <TabsTrigger value="veiculos">Por veículo</TabsTrigger>
           <TabsTrigger value="documentos">Documentos</TabsTrigger>
           <TabsTrigger value="pneus">Pneus</TabsTrigger>
           <TabsTrigger value="manutencoes">Manutenções e compras</TabsTrigger>
         </TabsList>
-        <TabsContent value="avisos"><ExpiryPanel alerts={alerts.frota} loading={alerts.loading} error={alerts.error} /></TabsContent>
+        <TabsContent value="avisos"><ExpiryPanel alerts={alerts.frota.alerts} loading={alerts.frota.loading} error={alerts.frota.error} /></TabsContent>
         <TabsContent value="veiculos"><FleetOverview vehicles={vehicles} /></TabsContent>
         <TabsContent value="documentos"><ArchiveDocs table="frota_documentos" types={VEHICLE_DOC_TYPES} filters={filters} onFilters={onFilters} owner={{ column: "veiculo_id", label: "Veículo", options: vehicleOptions(vehicles) }} /></TabsContent>
         <TabsContent value="pneus"><FleetTires vehicles={vehicles} filters={filters} onFilters={onFilters} /></TabsContent>

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX frota_pneus_posicao_uq ON public.frota_pneus (veiculo_id, posicao) WHERE situacao = 'em_uso';

@@ -17,6 +17,8 @@ describe("documentos e valores", () => {
   it("lê valores digitados em reais", () => {
     expect(parseDecimal("1.234,56")).toBe(1234.56);
     expect(parseDecimal("R$ 850")).toBe(850);
+    expect(parseDecimal("152.300")).toBe(152300);
+    expect(parseDecimal("14.5")).toBe(14.5);
     expect(parseDecimal("")).toBeNull();
     expect(parseDecimal("abc")).toBeNull();
   });

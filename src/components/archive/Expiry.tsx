@@ -54,8 +54,8 @@ export function ExpiryBell() {
   const [open, setOpen] = useState(false);
   if (!canWrite) return null;
   const areas = [
-    { to: "/frota" as const, label: "Controle de Frota", alerts: frota },
-    ...(isAdmin ? [{ to: "/rh" as const, label: "RH/Administrativo", alerts: rh }] : []),
+    { to: "/frota" as const, label: "Controle de Frota", alerts: frota.alerts },
+    ...(isAdmin ? [{ to: "/rh" as const, label: "RH/Administrativo", alerts: rh.alerts }] : []),
   ];
   const total = areas.reduce((s, a) => s + a.alerts.length, 0);
   const overdue = areas.some((a) => a.alerts.some((x) => x.stage === "vencido" || x.stage === "critico"));

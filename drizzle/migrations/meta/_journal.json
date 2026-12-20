@@ -645,6 +645,13 @@
       "when": 1797726173264,
       "tag": "0091_frota_rh_arquivo",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797727321275,
+      "tag": "0092_frota_pneus_posicao_unica",
+      "breakpoints": true
     }
   ]
 }

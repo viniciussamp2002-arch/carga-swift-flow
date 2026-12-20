@@ -132,12 +132,13 @@ export async function removeArchiveFile(path: string | null | undefined) {
   if (path) await supabase.storage.from("arquivo").remove([path]);
 }
 
-/** "1.234,56" or "1234.56" typed by the office; null for an empty field. */
+/** "1.234,56", "152.300" or "1234.56" typed by the office; null for an empty field. */
 export function parseDecimal(text: string | number | null | undefined): number | null {
   if (text === null || text === undefined) return null;
   if (typeof text === "number") return Number.isFinite(text) ? text : null;
   const t = text.trim().replace(/[R$\s]/g, "");
   if (!t) return null;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
+  // Brazilian typing: the comma is the decimal mark and dots group thousands ("152.300" is 152300).
+  const n = Number(t.includes(",") || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t);
   return Number.isFinite(n) ? n : null;
 }
