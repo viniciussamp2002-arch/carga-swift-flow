@@ -9,6 +9,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { MODULES } from "@/lib/modules";
 import { ConsultaHost } from "./Consulta";
 import { ExpiryBell } from "./archive/Expiry";
+import { AssistantChat } from "./AssistantChat";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, isDriver, signOut } = useAuth();
@@ -88,6 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Sheet>
       <main className="flex-1 overflow-auto p-4">{children}</main>
       {!isDriver && <ConsultaHost />}
+      {!isDriver && <AssistantChat />}
     </div>
   );
 }

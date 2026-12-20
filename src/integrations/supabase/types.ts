@@ -169,6 +169,87 @@ export type Database = {
           },
         ]
       }
+      assistente_aprendizados: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          created_by: string | null
+          created_by_nome: string | null
+          id: string
+          texto: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          created_by?: string | null
+          created_by_nome?: string | null
+          id?: string
+          texto: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          created_by?: string | null
+          created_by_nome?: string | null
+          id?: string
+          texto?: string
+        }
+        Relationships: []
+      }
+      assistente_lembretes: {
+        Row: {
+          concluido_em: string | null
+          created_at: string
+          id: string
+          para_quando: string | null
+          texto: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          concluido_em?: string | null
+          created_at?: string
+          id?: string
+          para_quando?: string | null
+          texto: string
+          user_id?: string
+        }
+        Update: {
+          concluido_em?: string | null
+          created_at?: string
+          id?: string
+          para_quando?: string | null
+          texto?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      assistente_mensagens: {
+        Row: {
+          created_at: string
+          id: string
+          papel: string
+          texto: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          papel: string
+          texto: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          papel?: string
+          texto?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       assistente_montagem_orientacoes: {
         Row: {
           id: boolean

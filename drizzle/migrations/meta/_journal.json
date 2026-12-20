@@ -680,6 +680,13 @@
       "when": 1797732656742,
       "tag": "0096_assistente_montagem_orientacoes",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797797781644,
+      "tag": "0097_assistente_chat",
+      "breakpoints": true
     }
   ]
 }
