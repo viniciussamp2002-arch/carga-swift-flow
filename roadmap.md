@@ -247,4 +247,9 @@
 - [x] Luzinha nas cargas em rota (Cargas Montadas, Entregas em Rota e Baixa de Canhotos).
 - [x] Tela Baixa de Canhotos no computador: número, conferência, canhoto arrastado/colado opcional e próxima nota.
 - [x] Cliente recusou (computador e celular), Aguardando refatura e refatura em uma ou várias notas com histórico nas duas pontas; lista em Notas de Devolução.
-- [ ] Assistente de IA para montagem de cargas — plano futuro do dono, aguardando pedido.
+- [x] Assistente de IA para montagem de cargas — pedido em 19/12 e feito abaixo.
+
+## Assistente de montagem de cargas — 19/12
+- [x] Aba Assistente de montagem: carros do dia com capacidade, orientações fixas e do dia, sugestão por carro com peso, ocupação, ordem das cidades e notas; mover cidade; criar planejamentos.
+- [x] 9 testes de regras; sugestão real da IA com as 40 notas livres e 73 cargas do histórico (sem gravar nada); tela conferida com respostas simuladas no computador e no celular; motorista real recusado pelo servidor.
+- [ ] Sugestão pedida pela tela com conta do escritório e criação real de planejamento — a conta de conferência é de motorista; depende do uso pelo escritório.

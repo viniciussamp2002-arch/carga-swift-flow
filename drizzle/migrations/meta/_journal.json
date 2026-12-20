@@ -673,6 +673,13 @@
       "when": 1797729459004,
       "tag": "0095_refatura_sem_duplicar_nota",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797732656742,
+      "tag": "0096_assistente_montagem_orientacoes",
+      "breakpoints": true
     }
   ]
 }

@@ -169,6 +169,31 @@ export type Database = {
           },
         ]
       }
+      assistente_montagem_orientacoes: {
+        Row: {
+          id: boolean
+          texto: string
+          updated_at: string
+          updated_by: string | null
+          updated_by_nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          texto?: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_nome?: string | null
+        }
+        Update: {
+          id?: boolean
+          texto?: string
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_nome?: string | null
+        }
+        Relationships: []
+      }
       auth_tentativas: {
         Row: {
           chave: string

@@ -23,11 +23,12 @@ import { LoadDeliveryProgress } from "@/components/LoadDeliveryProgress";
 import { loadDeliveryProgress } from "@/lib/load-delivery-progress";
 import { loadCities } from "@/lib/planning";
 import { LiveDot } from "@/components/LiveDot";
+import { LoadAssistant } from "@/components/LoadAssistant";
 
 export const Route = createFileRoute("/_authenticated/cargas")({
   head: () => pageHead("Montagem de Cargas", "Organização de notas para expedição e entrega."), component: CargasPage,
-  validateSearch: (s: Record<string, unknown>): { aba?: "planejamentos" | "montadas"; p?: string } => ({
-    ...(s["aba"] === "planejamentos" || s["aba"] === "montadas" ? { aba: s["aba"] } : {}),
+  validateSearch: (s: Record<string, unknown>): { aba?: "planejamentos" | "montadas" | "assistente"; p?: string } => ({
+    ...(s["aba"] === "planejamentos" || s["aba"] === "montadas" || s["aba"] === "assistente" ? { aba: s["aba"] } : {}),
     ...(typeof s["p"] === "string" && s["p"] ? { p: s["p"] } : {}),
   }) });
 
@@ -101,16 +102,17 @@ function CargasPage() {
   const rows = sort ? sortRows(filteredRows, sort, get, numeric) : sortCargasFluxo(filteredRows);
   const th = (k: string, label: string, cls = "") => <FilterTh label={label} colKey={k} className={cls} options={() => cascadeOptions(base, cf, get, k)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
   const open = (id: string) => navigate({ to: "/cargas/$id", params: { id } });
-  const aba = search.aba ?? (planos.length ? "planejamentos" : "montadas");
-  const tab = (k: "planejamentos" | "montadas", label: string) => <button type="button" role="tab" aria-selected={aba === k}
+  const wanted = search.aba ?? (planos.length ? "planejamentos" : "montadas");
+  const aba = wanted === "assistente" && !canWrite ? "planejamentos" : wanted;
+  const tab = (k: "planejamentos" | "montadas" | "assistente", label: string) => <button type="button" role="tab" aria-selected={aba === k}
     className={`px-3 py-2 text-sm font-semibold whitespace-nowrap border-b-2 ${aba === k ? "border-brand-accent text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
     onClick={() => navigate({ to: ".", search: { aba: k } })}>{label}</button>;
   return (
     <div>
-      <PageHeader title="Montagem de Cargas" subtitle={aba === "planejamentos" ? `${planos.length} planejamento(s) ativo(s) • organização preliminar, sem carga oficial` : `${rows.length} carga(s)`}
+      <PageHeader title="Montagem de Cargas" subtitle={aba === "assistente" ? "A assistente aprende com as cargas que já saíram e sugere a montagem • você confere e confirma" : aba === "planejamentos" ? `${planos.length} planejamento(s) ativo(s) • organização preliminar, sem carga oficial` : `${rows.length} carga(s)`}
         actions={aba === "montadas" ? <div className="flex items-center gap-2">{(hasActiveFilters(cf) || sort) && <Button size="sm" variant="ghost" className="h-9" onClick={() => { setCf({}); setSort(null); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}<LoadStateFilter value={stateF} onChange={setStateF} /></div> : undefined} />
-      <div role="tablist" className="mb-3 flex gap-1 border-b">{tab("planejamentos", `Planejamentos (${planos.length})`)}{tab("montadas", "Cargas Montadas")}</div>
-      {aba === "planejamentos" ? <PlanningBoard focus={search.p} /> :
+      <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto border-b">{tab("planejamentos", `Planejamentos (${planos.length})`)}{tab("montadas", "Cargas Montadas")}{canWrite && tab("assistente", "Assistente de montagem")}</div>
+      {aba === "assistente" ? <LoadAssistant /> : aba === "planejamentos" ? <PlanningBoard focus={search.p} /> :
       <div className="bg-card border rounded-md overflow-hidden">
         <div className="max-h-[calc(100vh-180px)] overflow-auto">
           <table className="table-erp">
