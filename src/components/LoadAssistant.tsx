@@ -82,6 +82,15 @@ export function LoadAssistant() {
     let done = 0; let last: string | null = null; let next = asg; let notas = sug.notas;
     try {
       for (const [i, c] of targets.entries()) {
+        // The suggestion may be minutes old: only notes that are still free may enter the plan, so nobody else's plan loses a note.
+        const ids = c.notas.map((n) => n.id); const taken: string[] = [];
+        for (let k = 0; k < ids.length; k += 80) {
+          const chk = await supabase.from("notas_fiscais").select("id,numero,status,recebida,carga_id,planejamento_id,romaneio_id").in("id", ids.slice(k, k + 80));
+          if (chk.error) throw new Error("Não foi possível conferir as notas. Tente de novo.");
+          const free = new Map((chk.data ?? []).map((r) => [r.id, r.status === "disponivel" && r.recebida !== false && !r.carga_id && !r.planejamento_id && !r.romaneio_id]));
+          for (const n of c.notas.slice(k, k + 80)) if (!free.get(n.id)) taken.push(n.numero);
+        }
+        if (taken.length) throw new Error(`${c.placa}: a(s) NF ${taken.slice(0, 8).join(", ")}${taken.length > 8 ? "…" : ""} já não está(ão) livre(s). Clique em "Sugerir de novo".`);
         const id = await planejarNotas(null, { numero: numeros[i]!, identificacao: `Assistente · ${c.placa}`, observacoes: sug.plano.cargas.find((p) => p.placa === c.placa)?.motivo ?? "" }, c.notas.map((n) => n.id));
         if (!id) break;
         const seq = await supabase.from("planejamentos").update({ sequencia: c.cidades.map((x) => x.cidade) }).eq("id", id);

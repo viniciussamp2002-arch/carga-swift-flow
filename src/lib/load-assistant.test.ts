@@ -23,6 +23,16 @@ describe("assistente de montagem de cargas", () => {
     expect(Object.keys(a.carro).sort()).toEqual(["2", "3"]);
     expect(a.fora).toEqual({ "1": "sem_espaco" });
   });
+  it("a entrega agendada embarca mesmo quando outra cidade sem agendamento vem antes e enche o carro", () => {
+    const notes = [n("1", "Picos", 9000), n("2", "Inhuma", 3000, { agendada: "2026-12-21" }), n("3", "Inhuma", 500)];
+    const a = assemble(plan([{ placa: "AAA1A11", cidades: ["PICOS/PI", "INHUMA/PI"], motivo: "" }]), notes, cars);
+    expect(a.carro).toEqual({ "2": "AAA1A11", "3": "AAA1A11" });
+    expect(a.fora).toEqual({ "1": "sem_espaco" });
+    expect(a.ordem["AAA1A11"]).toEqual(["INHUMA/PI"]);
+    const b = assemble(plan([{ placa: "AAA1A11", cidades: ["PICOS/PI", "INHUMA/PI"], motivo: "" }]), [n("1", "Picos", 6000), ...notes.slice(1)], cars);
+    expect(Object.keys(b.carro).sort()).toEqual(["1", "2", "3"]);
+    expect(b.ordem["AAA1A11"]).toEqual(["PICOS/PI", "INHUMA/PI"]);
+  });
   it("mantém as notas do mesmo cliente juntas quando cabem", () => {
     const notes = [n("1", "Picos", 4000, { cnpj_destinatario: "77" }), n("2", "Picos", 5000, { cnpj_destinatario: "88" }), n("3", "Picos", 4000, { cnpj_destinatario: "77" })];
     const a = assemble(plan([{ placa: "AAA1A11", cidades: ["PICOS/PI"], motivo: "" }]), notes, cars);

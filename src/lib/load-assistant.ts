@@ -112,20 +112,23 @@ export function assemble(plan: AiPlan, notes: AssistNote[], vehicles: AssistVehi
   const rest = new Map(vehicles.map((v) => [v.placa, Math.max(0, v.capacidade)]));
   for (const v of vehicles) ordem[v.placa] = [];
   const first = (a: AssistNote, b: AssistNote) => (a.agendada ?? "9999").localeCompare(b.agendada ?? "9999") || b.peso - a.peso || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true });
+  const total = (g: AssistNote[]) => g.reduce((s, n) => s + n.peso, 0);
   for (const load of plan.cargas) {
     if (!rest.has(load.placa)) continue;
+    const room = () => rest.get(load.placa) ?? 0;
+    const board = (n: AssistNote) => { carro[n.id] = load.placa; rest.set(load.placa, room() - n.peso); };
+    // Scheduled deliveries board first across every city of the vehicle, earliest date first, so a heavy unscheduled city cannot push them out.
+    for (const n of notes.filter((x) => x.agendada && !carro[x.id] && load.cidades.includes(cityKey(x))).sort(first)) if (n.peso <= room()) board(n);
     for (const cidade of load.cidades) {
       const pending = notes.filter((n) => cityKey(n) === cidade && !carro[n.id]).sort(first);
-      const total = (g: AssistNote[]) => g.reduce((s, n) => s + n.peso, 0);
       const groups = uniq(pending.map(clientGroupKey)).map((k) => pending.filter((n) => clientGroupKey(n) === k))
-        .sort((a, b) => first({ ...a[0]!, peso: total(a) }, { ...b[0]!, peso: total(b) }));
-      let took = false;
-      const board = (n: AssistNote) => { carro[n.id] = load.placa; rest.set(load.placa, (rest.get(load.placa) ?? 0) - n.peso); took = true; };
+        .sort((x, y) => first({ ...x[0]!, peso: total(x) }, { ...y[0]!, peso: total(y) }));
       // Whole clients first, so one client is not split between trucks; then single notes fill what is left.
-      for (const g of groups) if (total(g) <= (rest.get(load.placa) ?? 0)) g.forEach(board);
-      for (const n of pending) if (!carro[n.id] && n.peso <= (rest.get(load.placa) ?? 0)) board(n);
-      if (took && !ordem[load.placa]!.includes(cidade)) ordem[load.placa]!.push(cidade);
+      for (const g of groups) if (total(g) <= room()) g.forEach(board);
+      for (const n of pending) if (!carro[n.id] && n.peso <= room()) board(n);
     }
+    // Delivery order stays the one suggested, listing only cities that really got a note.
+    for (const cidade of load.cidades) if (!ordem[load.placa]!.includes(cidade) && notes.some((n) => carro[n.id] === load.placa && cityKey(n) === cidade)) ordem[load.placa]!.push(cidade);
   }
   const biggest = Math.max(0, ...vehicles.map((v) => v.capacidade));
   const placed = new Set(plan.cargas.flatMap((c) => c.cidades));
