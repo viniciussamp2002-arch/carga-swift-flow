@@ -18,6 +18,8 @@ import { suggestBillingDocument, BILLING_DOC_LABEL } from "@/lib/billing-doc";
 import { AG_STATUS_LABEL } from "@/lib/agenda";
 import { CARGA_STATUS_LABEL, NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtDateTime, fmtKg, fmtNum } from "@/lib/format";
 import { toast } from "sonner";
+import { noteStatusLabel, refusalStage } from "@/lib/refusal";
+import { RefaturaDialog } from "@/components/Refusal";
 
 /** Discreet underlined NF number that opens the shared consultation panel; identified by the note id, never by number alone. */
 export function NotaLink({ id, numero, className = "" }: { id: string | null | undefined; numero: string | number | null | undefined; className?: string }) {
@@ -55,6 +57,29 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="text-sm"><span className="text-muted-foreground">{k}: </span><span className="font-medium break-words">{v ?? "—"}</span></div>;
 }
 
+/** Refatura links in both directions, so the old and the new invoice always point to each other. */
+function RefaturaInfo({ nota, canWrite }: { nota: any; canWrite: boolean }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useQuery({
+    queryKey: ["consulta-nota-refatura", nota.id],
+    queryFn: async () => {
+      const [novas, origem] = await Promise.all([
+        supabase.from("nota_refaturas").select("id,nova:nota_nova_id(id,numero,cliente,cidade)").eq("nota_origem_id", nota.id).order("created_at"),
+        supabase.from("nota_refaturas").select("id,origem:nota_origem_id(id,numero,cliente,cidade)").eq("nota_nova_id", nota.id).maybeSingle(),
+      ]);
+      return { novas: ((novas.data ?? []) as any[]).map((r) => r.nova).filter(Boolean), origem: (origem.data as any)?.origem ?? null };
+    },
+  });
+  const stage = refusalStage(nota);
+  if (!stage && !data?.origem) return null;
+  return <div className="mt-2 rounded-md border bg-muted/40 p-2 text-sm space-y-1">
+    {data?.origem && <div>Refatura da NF <NotaLink id={data.origem.id} numero={data.origem.numero} className="font-mono font-semibold" /> ({data.origem.cliente} · {data.origem.cidade})</div>}
+    {stage && (data?.novas.length ? <div>Refaturada em: {data.novas.map((x: any) => <span key={x.id} className="mr-2"><NotaLink id={x.id} numero={x.numero} className="font-mono font-semibold" /> ({x.cliente} · {x.cidade})</span>)}</div> : <div>{stage === "aguardando" ? "Aguardando a nova nota do fornecedor." : "Recusada na entrega; sem refatura registrada."}</div>)}
+    {stage && canWrite && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen(true)}>{data?.novas.length ? "Adicionar outra nota da refatura" : "Registrar refatura"}</Button>}
+    {open && <RefaturaDialog nota={nota} onClose={() => setOpen(false)} />}
+  </div>;
+}
+
 function NotaResumo({ id }: { id: string }) {
   const { canFinance, canWrite } = useAuth();
   const alias = useClientAliases();
@@ -83,7 +108,7 @@ function NotaResumo({ id }: { id: string }) {
   const nome = alias(n.cliente, n.cnpj_destinatario);
   const entrega = [...(n.entregas ?? [])].filter((e: any) => e.resultado === "entregue").sort((a: any, b: any) => b.data_evento.localeCompare(a.data_evento))[0];
   const ag = n.agendamentos?.[0] ?? (Array.isArray(n.agendamentos) ? null : n.agendamentos);
-  const local = n.status === "entregue" ? "Entregue" : n.carga_id ? `Montada na carga #${n.carga?.numero}` : n.recebida ? "No depósito" : "Em trânsito (carga de entrada)";
+  const local = n.status === "devolvida" ? "Voltou recusada na entrega" : n.status === "entregue" ? "Entregue" : n.carga_id ? `Montada na carga #${n.carga?.numero}` : n.recebida ? "No depósito" : "Em trânsito (carga de entrada)";
   return <div>
     <SheetHeader><SheetTitle>NF {n.numero}{n.serie ? ` · série ${n.serie}` : ""}</SheetTitle></SheetHeader>
     <Sec title="Informações gerais">
@@ -108,7 +133,7 @@ function NotaResumo({ id }: { id: string }) {
     </Sec>
     <Sec title="Situação operacional">
       <div className="grid sm:grid-cols-2 gap-1">
-        <KV k="Status" v={NOTA_STATUS_LABEL[n.status] ?? n.status} />
+        <KV k="Status" v={noteStatusLabel(n)} />
         <KV k="Localização" v={local} />
         <KV k="Previsão de entrega" v={fmtDate(n.previsao_entrega && n.previsao_entrega + "T12:00") || "—"} />
         <KV k="Agendamento" v={ag ? `${AG_STATUS_LABEL[ag.status] ?? ag.status}${ag.data_agendada ? ` · ${fmtDate(ag.data_agendada + "T12:00")}` : ""}` : "Não exige"} />
@@ -117,6 +142,7 @@ function NotaResumo({ id }: { id: string }) {
         <KV k="Veículo / placa" v={n.carga ? `${n.carga.placa || n.carga.veiculos?.placa || "—"}${n.carga.veiculos?.modelo ? ` · ${n.carga.veiculos.modelo}` : ""}` : "—"} />
         <KV k="Data da entrega" v={entrega ? fmtDateTime(entrega.data_evento) : "—"} />
       </div>
+      <RefaturaInfo nota={n} canWrite={canWrite} />
     </Sec>
     <Sec title={`Ocorrências (${n.ocorrencias?.length ?? 0})`}>
       {(n.ocorrencias ?? []).length ? <ul className="space-y-1 text-sm">{n.ocorrencias.map((o: any) => <li key={o.id} className="border rounded p-2">
@@ -150,7 +176,7 @@ function CargaResumo({ id }: { id: string }) {
         supabase.from("cargas").select("*, motoristas:motorista_id(nome), veiculos:veiculo_id(placa,modelo)").eq("id", id).maybeSingle(),
         supabase.from("notas_fiscais").select("id,numero,fornecedor,cnpj_emissor,cliente,cnpj_destinatario,cidade,uf,peso,volumes,valor,status,ocorrencias(id,status)").eq("carga_id", id).order("numero"),
         supabase.from("comprovantes").select("nota_id,status").eq("carga_id", id).eq("status", "pendente"),
-        supabase.from("carga_retornos").select("id,motivo,nota:nota_id(id,numero,cliente,cnpj_destinatario,cidade,uf,peso,volumes)").eq("carga_id", id).order("created_at"),
+        supabase.from("carga_retornos").select("id,tipo,motivo,nota:nota_id(id,numero,cliente,cnpj_destinatario,cidade,uf,peso,volumes)").eq("carga_id", id).order("created_at"),
       ]);
       if (c.error) throw c.error;
       return { carga: c.data as any, notas: (notas.data ?? []) as any[], pendentes: new Set((docs.data ?? []).map((d: any) => d.nota_id)), retornos: (rets.data ?? []) as any[] };
@@ -176,7 +202,7 @@ function CargaResumo({ id }: { id: string }) {
       <KV k="Volumes totais" v={fmtNum(vol)} />
       <KV k="Entregues" v={entregues} />
       <KV k="Pendentes" v={notas.length - entregues} />
-      {retornos.length > 0 && <KV k="Retornos" v={retornos.length} />}
+      {retornos.length > 0 && <KV k="Retornos / recusas" v={retornos.length} />}
       <KV k="Aguardando análise" v={pendentes.size} />
       <KV k="Ocorrências" v={ocorr} />
     </div>
@@ -186,7 +212,7 @@ function CargaResumo({ id }: { id: string }) {
     <Sec title="Notas fiscais">
       <table className="table-erp w-full"><thead><tr><th>NF</th><th>Cliente</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Vol</th><th>Status</th></tr></thead><tbody>
         {notas.map((n) => <tr key={n.id}><td><NotaLink id={n.id} numero={n.numero} /></td><td>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}/{n.uf}</td><td className="text-right">{fmtNum(n.peso, 2)}</td><td className="text-right">{n.volumes}</td><td>{NOTA_STATUS_LABEL[n.status]}{pendentes.has(n.id) ? " · aguardando análise" : ""}</td></tr>)}
-        {retornos.map((r) => <tr key={r.id} className="text-muted-foreground"><td><NotaLink id={r.nota.id} numero={r.nota.numero} /></td><td>{alias(r.nota.cliente, r.nota.cnpj_destinatario)}</td><td>{r.nota.cidade}/{r.nota.uf}</td><td className="text-right">{fmtNum(r.nota.peso, 2)}</td><td className="text-right">{r.nota.volumes}</td><td title={r.motivo || undefined}>Retorno</td></tr>)}
+        {retornos.map((r) => <tr key={r.id} className="text-muted-foreground"><td><NotaLink id={r.nota.id} numero={r.nota.numero} /></td><td>{alias(r.nota.cliente, r.nota.cnpj_destinatario)}</td><td>{r.nota.cidade}/{r.nota.uf}</td><td className="text-right">{fmtNum(r.nota.peso, 2)}</td><td className="text-right">{r.nota.volumes}</td><td title={r.motivo || undefined}>{r.tipo === "recusa" ? "Recusada" : "Retorno"}</td></tr>)}
       </tbody></table>
     </Sec>
   </div>;

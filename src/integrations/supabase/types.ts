@@ -242,6 +242,7 @@ export type Database = {
       }
       carga_retornos: {
         Row: {
+          anexo_path: string | null
           carga_id: string
           created_at: string
           id: string
@@ -249,9 +250,11 @@ export type Database = {
           nota_id: string
           registrado_por: string | null
           registrado_por_nome: string | null
+          tipo: string
         }
         ComputedFields: never
         Insert: {
+          anexo_path?: string | null
           carga_id: string
           created_at?: string
           id?: string
@@ -259,8 +262,10 @@ export type Database = {
           nota_id: string
           registrado_por?: string | null
           registrado_por_nome?: string | null
+          tipo?: string
         }
         Update: {
+          anexo_path?: string | null
           carga_id?: string
           created_at?: string
           id?: string
@@ -268,6 +273,7 @@ export type Database = {
           nota_id?: string
           registrado_por?: string | null
           registrado_por_nome?: string | null
+          tipo?: string
         }
         Relationships: [
           {
@@ -2560,6 +2566,52 @@ export type Database = {
         }
         Relationships: []
       }
+      nota_refaturas: {
+        Row: {
+          created_at: string
+          criada_agora: boolean
+          id: string
+          nota_nova_id: string
+          nota_origem_id: string
+          registrado_por: string | null
+          registrado_por_nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          criada_agora?: boolean
+          id?: string
+          nota_nova_id: string
+          nota_origem_id: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+        }
+        Update: {
+          created_at?: string
+          criada_agora?: boolean
+          id?: string
+          nota_nova_id?: string
+          nota_origem_id?: string
+          registrado_por?: string | null
+          registrado_por_nome?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nota_refaturas_nota_nova_id_fkey"
+            columns: ["nota_nova_id"]
+            isOneToOne: true
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nota_refaturas_nota_origem_id_fkey"
+            columns: ["nota_origem_id"]
+            isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nota_servicos: {
         Row: {
           atualizado_em: string
@@ -2663,6 +2715,7 @@ export type Database = {
           recebida_em: string | null
           recebida_por: string | null
           recebida_por_nome: string | null
+          refatura: string | null
           regiao: string | null
           romaneio_id: string | null
           serie: string | null
@@ -2710,6 +2763,7 @@ export type Database = {
           recebida_em?: string | null
           recebida_por?: string | null
           recebida_por_nome?: string | null
+          refatura?: string | null
           regiao?: string | null
           romaneio_id?: string | null
           serie?: string | null
@@ -2756,6 +2810,7 @@ export type Database = {
           recebida_em?: string | null
           recebida_por?: string | null
           recebida_por_nome?: string | null
+          refatura?: string | null
           regiao?: string | null
           romaneio_id?: string | null
           serie?: string | null
@@ -3786,6 +3841,10 @@ export type Database = {
         Args: { _data: string; _ids: string[]; _obs: string }
         Returns: number
       }
+      definir_refatura_nota: {
+        Args: { _aguardando: boolean; _nota: string }
+        Returns: undefined
+      }
       definir_servico_nota: {
         Args: { _campo: string; _nota: string; _valor: number }
         Returns: undefined
@@ -3796,6 +3855,10 @@ export type Database = {
       }
       descartar_foto_recibo_descarga: {
         Args: { _foto: string; _motivo: string }
+        Returns: undefined
+      }
+      desfazer_recusa_nota: {
+        Args: { _motivo: string; _nota: string }
         Returns: undefined
       }
       desvincular_documento_transporte: {
@@ -3996,6 +4059,17 @@ export type Database = {
         Args: { _chave: string; _itens: Json; _nota: string }
         Returns: undefined
       }
+      recusar_nota_carga: {
+        Args: {
+          _motivo: string
+          _nota: string
+          _obs?: string
+          _path?: string
+          _refatura?: boolean
+        }
+        Returns: Json
+      }
+      refaturar_nota: { Args: { _nota: string; _novas: Json }; Returns: Json }
       registrar_documento_escritorio: {
         Args: {
           _id: string

@@ -75,7 +75,8 @@ function AgendamentosPage() {
         .select("*, nota:nota_id(id, numero, numeros_agrupados, fornecedor, cnpj_emissor, cliente, cnpj_destinatario, chave_nfe, carga_entrada_id, carga_id, planejamento_id, romaneio_id, cidade, uf, peso, volumes, valor, data_chegada, status, recebida, entregas(resultado, data_evento), cargas:carga_id(numero, status, situacao), planejamento:planejamento_id(numero), romaneio:romaneio_id(numero))")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []).filter((r: any) => r.nota?.recebida);
+      // A refused note leaves the scheduling worklist; its refatura is followed in Notas de Devolução.
+      return (data ?? []).filter((r: any) => r.nota?.recebida && r.nota.status !== "devolvida");
     },
   });
 

@@ -40,6 +40,7 @@ import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
 import { GerarCargaDialog } from "@/components/GerarCargaDialog";
 import { PlanejarButton } from "@/components/Planning";
 import { noteArea, visibleInDeposito } from "@/lib/operational-area";
+import { noteStatusClass, noteStatusLabel } from "@/lib/refusal";
 import { useRancheiroCnpjs } from "@/hooks/useRancheiroCnpjs";
 import { Link } from "@tanstack/react-router";
 import { RotaEntregaDialog } from "@/components/RotaEntregaDialog";
@@ -97,7 +98,7 @@ const COLS: ColDef[] = [
       return <span className={PRAZO_CLASS[c.prazo]} title={c.texto}>
         {n.previsao_entrega ? `${fmtDate(n.previsao_entrega + "T12:00:00")} · ` : ""}{c.texto === "No prazo" ? `${c.dias}d` : c.texto}
         {diverge && <AlertTriangle aria-label="Previsão depois do agendamento confirmado" className="inline h-3 w-3 ml-1 text-destructive" />}</span>; } },
-  { key: "status", label: "Status", width: 110, get: (n) => isEmPlanejamento(n) ? EM_PLANEJAMENTO_LABEL : NOTA_STATUS_LABEL[n.status] ?? n.status, options: true, render: (n) => isEmPlanejamento(n) ? <StatusBadge className="bg-primary/10 text-primary border-primary/30">{EM_PLANEJAMENTO_LABEL}</StatusBadge> : <StatusBadge className={NOTA_STATUS_COLOR[n.status]}>{NOTA_STATUS_LABEL[n.status]}</StatusBadge> },
+  { key: "status", label: "Status", width: 110, get: (n) => isEmPlanejamento(n) ? EM_PLANEJAMENTO_LABEL : noteStatusLabel(n), options: true, render: (n) => isEmPlanejamento(n) ? <StatusBadge className="bg-primary/10 text-primary border-primary/30">{EM_PLANEJAMENTO_LABEL}</StatusBadge> : <StatusBadge className={noteStatusClass(n)}>{noteStatusLabel(n)}</StatusBadge> },
   { key: "carga", label: "Carga", width: 100, options: true, get: (n) => n.cargas?.numero ? `#${n.cargas.numero}` : "", render: (n) => n.cargas?.numero ? <CargaLink id={n.carga_id} numero={n.cargas.numero} /> : "—" },
   { key: "planejamento", label: "Planejamento", width: 120, options: true, get: (n) => n.planejamento?.numero ? `Plan. ${n.planejamento.numero}` : "",
     render: (n) => n.planejamento?.numero ? <Link to="/cargas" search={{ aba: "planejamentos", p: n.planejamento_id }} className="underline decoration-dotted underline-offset-2 hover:text-primary" title="Nota reservada neste planejamento">Plan. {n.planejamento.numero}</Link> : "—" },
@@ -198,7 +199,7 @@ function NotasPage() {
           .eq("recebida", true)
           .order("created_at", { ascending: false })
           .range(from, from + 999);
-        if (!pesquisando) query = query.neq("status", "entregue");
+        if (!pesquisando) query = query.neq("status", "entregue").or("status.neq.devolvida,refatura.eq.aguardando");
         const { data, error } = await query;
         if (error) throw error;
         all.push(...(data ?? []));

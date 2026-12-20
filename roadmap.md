@@ -242,3 +242,9 @@
 - [x] Controle de Frota: avisos, painel por veículo, documentos com arquivo, pneus com histórico de movimentações, manutenções e compras com totais.
 - [x] RH/Administrativo (só administradores, confirmado pelo dono): documentos da empresa, funcionários com salário, CNH, ASO, férias, documentos e histórico de salário.
 - [x] Avisos em 45, 30 e 15 dias e vencido, na primeira aba e no cabeçalho. 20 testes de regras; regras de pneus, salário e acesso testadas no banco com tudo desfeito; telas conferidas com dados simulados (computador e celular), sem gravar registros reais. Abertura de arquivo anexado, exclusão, renovação e edição não exercitadas no navegador.
+
+## Baixa rápida, recusa e refatura — 19/12
+- [x] Luzinha nas cargas em rota (Cargas Montadas, Entregas em Rota e Baixa de Canhotos).
+- [x] Tela Baixa de Canhotos no computador: número, conferência, canhoto arrastado/colado opcional e próxima nota.
+- [x] Cliente recusou (computador e celular), Aguardando refatura e refatura em uma ou várias notas com histórico nas duas pontas; lista em Notas de Devolução.
+- [ ] Assistente de IA para montagem de cargas — plano futuro do dono, aguardando pedido.

@@ -41,4 +41,11 @@ describe("áreas operacionais", () => {
     expect(visibleInDeposito(entregue, ranch, true, "544")).toBe(true);
     expect(visibleInDeposito({ ...entregue, cnpj_emissor: "02924249001786" }, ranch, true, "544")).toBe(false);
   });
+  it("mantém no depósito a nota recusada que aguarda refatura e esconde a recusa encerrada", () => {
+    const none = new Set<string>();
+    expect(visibleInDeposito({ status: "devolvida", refatura: "aguardando" }, none, false)).toBe(true);
+    expect(visibleInDeposito({ status: "devolvida", refatura: null }, none, false)).toBe(false);
+    expect(visibleInDeposito({ status: "devolvida", refatura: "refaturada" }, none, false)).toBe(false);
+    expect(visibleInDeposito({ status: "devolvida", refatura: "refaturada" }, none, false, "123")).toBe(true);
+  });
 });

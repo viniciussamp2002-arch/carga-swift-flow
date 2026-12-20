@@ -100,8 +100,17 @@ export function EditarCargaDialog({ carga, onClose }: { carga: any; onClose: () 
 /** Note that went out and came back undelivered: recorded on the load as "Retorno" and released for a new delivery. */
 export function RetornoNotaButton({ carga, nota }: { carga: any; nota: any }) {
   const { canWrite } = useAuth();
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  if (!canWrite || !canReturnNote(carga, nota)) return null;
+  return <>
+    <Button size="sm" variant="outline" className="h-7 text-xs" aria-label={`Registrar retorno da NF ${nota.numero}`} onClick={() => setOpen(true)}><Undo2 className="h-3.5 w-3.5 mr-1" />Retorno</Button>
+    {open && <RetornoNotaDialog carga={carga} nota={nota} onClose={() => setOpen(false)} />}
+  </>;
+}
+
+/** Return confirmation on its own, so menus and the quick delivery screen can open it without a row button. */
+export function RetornoNotaDialog({ carga, nota, onClose, onDone }: { carga: any; nota: any; onClose: () => void; onDone?: () => void }) {
+  const qc = useQueryClient();
   const [motivo, setMotivo] = useState("");
   const mutation = useMutation({
     mutationFn: async () => {
@@ -111,23 +120,21 @@ export function RetornoNotaButton({ carga, nota }: { carga: any; nota: any }) {
     },
     onSuccess: (data) => {
       toast.success(`NF ${nota.numero} marcada como retorno e disponível para nova entrega${data?.finalizada ? `; carga #${carga.numero} finalizada` : ""}`);
-      setOpen(false);
-      setMotivo("");
       qc.invalidateQueries();
+      onDone?.();
+      onClose();
     },
     onError: (error: Error) => toast.error(error.message),
   });
-  if (!canWrite || !canReturnNote(carga, nota)) return null;
-  return <>
-    <Button size="sm" variant="outline" className="h-7 text-xs" aria-label={`Registrar retorno da NF ${nota.numero}`} onClick={() => setOpen(true)}><Undo2 className="h-3.5 w-3.5 mr-1" />Retorno</Button>
-    <AlertDialog open={open} onOpenChange={(value) => { if (!mutation.isPending) setOpen(value); }}>
+  return (
+    <AlertDialog open onOpenChange={(value) => { if (!value && !mutation.isPending) onClose(); }}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>Registrar retorno da NF {nota.numero}?</AlertDialogTitle><AlertDialogDescription>A mercadoria voltou sem ser entregue. Na carga #{carga.numero} a nota fica como Retorno, e ela volta a ficar disponível para uma nova entrega (em Agendamentos, se o cliente exige agendamento, ou no Depósito). Se as outras notas já tiveram baixa, a carga é finalizada.</AlertDialogDescription></AlertDialogHeader>
         <div className="space-y-1"><Label htmlFor={`motivo-retorno-${nota.id}`}>Motivo (opcional)</Label><Textarea id={`motivo-retorno-${nota.id}`} value={motivo} onChange={(event) => setMotivo(event.target.value)} placeholder="Ex.: agendamento expirou" disabled={mutation.isPending} /></div>
         <AlertDialogFooter><AlertDialogCancel disabled={mutation.isPending}>Voltar</AlertDialogCancel><Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? "Registrando..." : "Confirmar retorno"}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  </>;
+  );
 }
 
 export function RemoverNotaCargaButton({ carga, nota }: { carga: any; nota: any }) {

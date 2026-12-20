@@ -8,18 +8,15 @@ import { groupNotasByCarga } from "@/lib/default-order";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
-import { NOTA_STATUS_LABEL, fmtKg } from "@/lib/format";
+import { fmtKg } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { X, RotateCcw, MoreHorizontal, ChevronDown, ChevronRight, CheckCircle2, AlertTriangle } from "lucide-react";
-import { toast } from "sonner";
+import { Ban, Undo2, MoreHorizontal, ChevronDown, ChevronRight, CheckCircle2, AlertTriangle } from "lucide-react";
+import { LiveDot } from "@/components/LiveDot";
+import { RecusaDialog } from "@/components/Refusal";
+import { RetornoNotaDialog } from "@/components/OutboundLoadActions";
 import { useAuth } from "@/hooks/useAuth";
 import { z } from "zod";
 import { ComprovantesPendentes } from "@/components/ComprovantesPendentes";
@@ -37,7 +34,7 @@ function EntregasPage() {
   const { canWrite, user } = useAuth();
   const search = Route.useSearch();
   const [abertas, setAbertas] = useState<Set<string>>(new Set(search?.carga ? [search.carga] : []));
-  const [dlg, setDlg] = useState<{ open: boolean; tipo: "entregue" | "nao_entregue" | "devolvida"; nota: any | null }>({ open: false, tipo: "entregue", nota: null });
+  const [dlg, setDlg] = useState<{ tipo: "recusa" | "retorno"; nota: any } | null>(null);
   const [baixa, setBaixa] = useState<any | null>(null);
   const [ocorrencia, setOcorrencia] = useState<any | null>(null);
 
@@ -53,7 +50,8 @@ function EntregasPage() {
   return (
     <div>
       <CargasEmMontagem />
-      <PageHeader title="Entregas em Rota" subtitle={`${grupos.length} carga(s) em rota • ${notas.length} nota(s) aguardando entrega`} />
+      <PageHeader title="Entregas em Rota" subtitle={`${grupos.length} carga(s) em rota • ${notas.length} nota(s) aguardando entrega`}
+        actions={canWrite ? <Link to="/baixa-canhotos"><Button size="sm" className="h-9"><CheckCircle2 className="h-4 w-4 mr-1" />Baixa rápida de canhotos</Button></Link> : undefined} />
       <div className="bg-card border rounded-md overflow-x-auto">
         <table className="table-erp">
           <thead>
@@ -69,7 +67,7 @@ function EntregasPage() {
               return <Fragment key={g.id}>
                 <tr className="cursor-pointer" aria-expanded={aberta} title={aberta ? "Clique para recolher" : "Clique para ver as notas da carga"} onClick={() => toggle(g.id)}>
                   <td>{aberta ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</td>
-                  <td className="font-mono font-semibold" onClick={(e) => e.stopPropagation()}><CargaLink id={g.id} numero={g.numero} /></td>
+                  <td className="font-mono font-semibold" onClick={(e) => e.stopPropagation()}><span className="inline-flex items-center gap-1.5"><LiveDot label="Carga em rota agora" /><CargaLink id={g.id} numero={g.numero} /></span></td>
                   <td>{c?.motoristas?.nome ?? "—"}</td>
                   <td className="font-mono">{c?.veiculos?.placa ?? "—"}</td>
                   <td className="max-w-[320px] truncate" title={g.cidades.join(", ")}>{g.cidades.join(", ")}</td>
@@ -94,8 +92,8 @@ function EntregasPage() {
                                   <DropdownMenuItem disabled={!canOfficeDeliverNote(n)} onSelect={() => setBaixa(n)}><CheckCircle2 className="h-4 w-4" />Dar baixa de entrega</DropdownMenuItem>
                                   <DropdownMenuItem onSelect={() => setOcorrencia(n)}><AlertTriangle className="h-4 w-4" />Registrar ocorrência</DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem onSelect={() => setDlg({ open: true, tipo: "nao_entregue", nota: n })}><X className="h-4 w-4" />Não entregue</DropdownMenuItem>
-                                  <DropdownMenuItem className="text-destructive" onSelect={() => setDlg({ open: true, tipo: "devolvida", nota: n })}><RotateCcw className="h-4 w-4" />Devolver</DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setDlg({ tipo: "retorno", nota: n })}><Undo2 className="h-4 w-4" />Retorno (voltou sem entregar)</DropdownMenuItem>
+                                  <DropdownMenuItem className="text-destructive" onSelect={() => setDlg({ tipo: "recusa", nota: n })}><Ban className="h-4 w-4" />Cliente recusou</DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>}
                             </td>
@@ -112,78 +110,11 @@ function EntregasPage() {
         </table>
       </div>
       {canWrite && <ComprovantesPendentes />}
-      <EntregaDialog state={dlg} onClose={() => setDlg({ ...dlg, open: false })} />
+      {dlg?.tipo === "recusa" && <RecusaDialog nota={dlg.nota} cargaNumero={dlg.nota.cargas?.numero} onClose={() => setDlg(null)} />}
+      {dlg?.tipo === "retorno" && <RetornoNotaDialog carga={{ id: dlg.nota.carga_id, ...dlg.nota.cargas }} nota={dlg.nota} onClose={() => setDlg(null)} />}
       {baixa && user && <BaixaDiretaDialog nota={baixa} open userId={user.id} onClose={() => setBaixa(null)} />}
       {ocorrencia && <RegistrarOcorrencia nota={ocorrencia} etapa="tentativa_entrega" onClose={() => setOcorrencia(null)} />}
     </div>
-  );
-}
-
-function EntregaDialog({ state, onClose }: any) {
-  const qc = useQueryClient();
-  const { open, tipo, nota } = state;
-  const [data, setData] = useState(new Date().toISOString().slice(0, 16));
-  const [motivo, setMotivo] = useState("");
-  const [obs, setObs] = useState("");
-
-  const mut = useMutation({
-    mutationFn: async () => {
-      if (!nota) return;
-      // novo status da nota
-      const novoStatus = tipo === "entregue" ? "entregue"
-        : tipo === "nao_entregue" ? "disponivel"
-        : "devolvida";
-      const novoCarga = tipo === "nao_entregue" ? null : nota.carga_id;
-      const { error } = await supabase.from("notas_fiscais").update({
-        status: novoStatus, carga_id: novoCarga,
-      }).eq("id", nota.id);
-      if (error) throw error;
-      await supabase.from("entregas").insert({
-        nota_id: nota.id, carga_id: nota.carga_id,
-        data_evento: new Date(data).toISOString(),
-        resultado: tipo, motivo: motivo || null, observacao: obs || null,
-      });
-      await supabase.from("historico").insert({
-        entidade: "nota", entidade_id: nota.id, acao: tipo,
-        descricao: `NF ${nota.numero} marcada como ${NOTA_STATUS_LABEL[novoStatus]}${motivo ? ` — ${motivo}` : ""}`,
-      });
-    },
-    onSuccess: () => { toast.success("Registrado"); qc.invalidateQueries(); onClose(); setMotivo(""); setObs(""); },
-    onError: (e: any) => toast.error(e.message),
-  });
-
-  const titles: Record<string, string> = { entregue: "Marcar como entregue", nao_entregue: "Marcar como não entregue", devolvida: "Marcar como devolvida" };
-  const motivos = ["Cliente ausente", "Endereço incorreto", "Recusa", "Sem agendamento", "Outros"];
-
-  return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>{titles[tipo]} {nota && `— NF ${nota.numero}`}</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <Label className="text-xs">Data / Hora</Label>
-            <Input type="datetime-local" value={data} onChange={(e) => setData(e.target.value)} />
-          </div>
-          {(tipo === "nao_entregue" || tipo === "devolvida") && (
-            <div className="space-y-1">
-              <Label className="text-xs">Motivo</Label>
-              <Select value={motivo} onValueChange={setMotivo}>
-                <SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger>
-                <SelectContent>{motivos.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          )}
-          <div className="space-y-1">
-            <Label className="text-xs">Observação</Label>
-            <Textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={2} />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button onClick={() => mut.mutate()} disabled={mut.isPending}>Confirmar</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

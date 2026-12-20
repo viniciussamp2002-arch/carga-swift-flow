@@ -48,7 +48,8 @@ export function notesRemovableFromOutboundLoad(notes: NotaComCarga[]) {
 }
 /** Baixa manual pelo escritório: nota sem carga, ou nota de carga ativa que já saiu (em rota ou finalizada). */
 export function canOfficeDeliverNote(n: NotaComCarga) {
-  if (n.status === "entregue") return false;
+  // A refused note (devolvida) is frozen until its refatura or until the refusal is undone.
+  if (n.status === "entregue" || n.status === "devolvida") return false;
   if (!n.carga_id) return true;
   return n.cargas?.situacao === "ativa" && ["em_rota", "finalizada"].includes(String(n.cargas?.status));
 }

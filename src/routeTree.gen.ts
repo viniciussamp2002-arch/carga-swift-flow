@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAgendamentosRouteImport } from './routes/_authenticated/agendamentos'
 import { Route as AuthenticatedArquivosComplementaresRouteImport } from './routes/_authenticated/arquivos-complementares'
+import { Route as AuthenticatedBaixaCanhotosRouteImport } from './routes/_authenticated/baixa-canhotos'
 import { Route as AuthenticatedCanhotosRouteImport } from './routes/_authenticated/canhotos'
 import { Route as AuthenticatedCargasRouteImport } from './routes/_authenticated/cargas'
 import { Route as AuthenticatedCargasPrevistasRouteImport } from './routes/_authenticated/cargas-previstas'
@@ -73,6 +74,12 @@ const AuthenticatedArquivosComplementaresRoute =
   AuthenticatedArquivosComplementaresRouteImport.update({
     id: '/arquivos-complementares',
     path: '/arquivos-complementares',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedBaixaCanhotosRoute =
+  AuthenticatedBaixaCanhotosRouteImport.update({
+    id: '/baixa-canhotos',
+    path: '/baixa-canhotos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedCanhotosRoute = AuthenticatedCanhotosRouteImport.update({
@@ -233,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/agendamentos': typeof AuthenticatedAgendamentosRoute
   '/arquivos-complementares': typeof AuthenticatedArquivosComplementaresRoute
+  '/baixa-canhotos': typeof AuthenticatedBaixaCanhotosRoute
   '/canhotos': typeof AuthenticatedCanhotosRoute
   '/cargas': typeof AuthenticatedCargasRouteWithChildren
   '/cargas-previstas': typeof AuthenticatedCargasPrevistasRoute
@@ -268,6 +276,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/agendamentos': typeof AuthenticatedAgendamentosRoute
   '/arquivos-complementares': typeof AuthenticatedArquivosComplementaresRoute
+  '/baixa-canhotos': typeof AuthenticatedBaixaCanhotosRoute
   '/canhotos': typeof AuthenticatedCanhotosRoute
   '/cargas': typeof AuthenticatedCargasRouteWithChildren
   '/cargas-previstas': typeof AuthenticatedCargasPrevistasRoute
@@ -305,6 +314,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/agendamentos': typeof AuthenticatedAgendamentosRoute
   '/_authenticated/arquivos-complementares': typeof AuthenticatedArquivosComplementaresRoute
+  '/_authenticated/baixa-canhotos': typeof AuthenticatedBaixaCanhotosRoute
   '/_authenticated/canhotos': typeof AuthenticatedCanhotosRoute
   '/_authenticated/cargas': typeof AuthenticatedCargasRouteWithChildren
   '/_authenticated/cargas-previstas': typeof AuthenticatedCargasPrevistasRoute
@@ -342,6 +352,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/agendamentos'
     | '/arquivos-complementares'
+    | '/baixa-canhotos'
     | '/canhotos'
     | '/cargas'
     | '/cargas-previstas'
@@ -377,6 +388,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/agendamentos'
     | '/arquivos-complementares'
+    | '/baixa-canhotos'
     | '/canhotos'
     | '/cargas'
     | '/cargas-previstas'
@@ -413,6 +425,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/agendamentos'
     | '/_authenticated/arquivos-complementares'
+    | '/_authenticated/baixa-canhotos'
     | '/_authenticated/canhotos'
     | '/_authenticated/cargas'
     | '/_authenticated/cargas-previstas'
@@ -492,6 +505,13 @@ declare module '@tanstack/react-router' {
       path: '/arquivos-complementares'
       fullPath: '/arquivos-complementares'
       preLoaderRoute: typeof AuthenticatedArquivosComplementaresRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/baixa-canhotos': {
+      id: '/_authenticated/baixa-canhotos'
+      path: '/baixa-canhotos'
+      fullPath: '/baixa-canhotos'
+      preLoaderRoute: typeof AuthenticatedBaixaCanhotosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/canhotos': {
@@ -707,6 +727,7 @@ const AuthenticatedCargasRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgendamentosRoute: typeof AuthenticatedAgendamentosRoute
   AuthenticatedArquivosComplementaresRoute: typeof AuthenticatedArquivosComplementaresRoute
+  AuthenticatedBaixaCanhotosRoute: typeof AuthenticatedBaixaCanhotosRoute
   AuthenticatedCanhotosRoute: typeof AuthenticatedCanhotosRoute
   AuthenticatedCargasRoute: typeof AuthenticatedCargasRouteWithChildren
   AuthenticatedCargasPrevistasRoute: typeof AuthenticatedCargasPrevistasRoute
@@ -740,6 +761,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgendamentosRoute: AuthenticatedAgendamentosRoute,
   AuthenticatedArquivosComplementaresRoute:
     AuthenticatedArquivosComplementaresRoute,
+  AuthenticatedBaixaCanhotosRoute: AuthenticatedBaixaCanhotosRoute,
   AuthenticatedCanhotosRoute: AuthenticatedCanhotosRoute,
   AuthenticatedCargasRoute: AuthenticatedCargasRouteWithChildren,
   AuthenticatedCargasPrevistasRoute: AuthenticatedCargasPrevistasRoute,

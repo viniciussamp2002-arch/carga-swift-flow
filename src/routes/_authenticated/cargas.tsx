@@ -22,6 +22,7 @@ import { usePlanejamentos } from "@/components/Planning";
 import { LoadDeliveryProgress } from "@/components/LoadDeliveryProgress";
 import { loadDeliveryProgress } from "@/lib/load-delivery-progress";
 import { loadCities } from "@/lib/planning";
+import { LiveDot } from "@/components/LiveDot";
 
 export const Route = createFileRoute("/_authenticated/cargas")({
   head: () => pageHead("Montagem de Cargas", "Organização de notas para expedição e entrega."), component: CargasPage,
@@ -91,7 +92,7 @@ function CargasPage() {
     cid: cities,
     num: (c) => `#${c.numero}`, data: (c) => fmtDate(c.created_at) ?? "", mot: (c) => c.motoristas?.nome ?? "", vei: (c) => c.veiculos?.placa ?? "",
     notas: (c) => String(c.notas_fiscais?.length ?? 0), peso: (c) => fmtKg(totals(c).peso), vol: (c) => fmtNum(totals(c).vol),
-    baixas: (c) => { const p = loadDeliveryProgress(c.notas_fiscais, c.carga_retornos?.length ?? 0); return `${p.delivered}/${p.total} (${p.percent}%)${p.returned ? ` · ${p.returned} retorno(s)` : ""}`; },
+    baixas: (c) => { const p = loadDeliveryProgress(c.notas_fiscais, c.carga_retornos?.length ?? 0); return `${p.delivered}/${p.total} (${p.percent}%)${p.returned ? ` · ${p.returned} ${p.returned === 1 ? "voltou" : "voltaram"}` : ""}`; },
     status: (c) => CARGA_STATUS_LABEL[c.status] ?? c.status, sit: (c) => LOAD_STATE_LABEL[c.situacao] ?? c.situacao,
   };
   const numeric: Record<string, (c: any) => number> = { num: (c) => Number(c.numero), data: (c) => Date.parse(c.created_at), notas: (c) => c.notas_fiscais?.length ?? 0, baixas: (c) => loadDeliveryProgress(c.notas_fiscais, c.carga_retornos?.length ?? 0).percent, peso: (c) => totals(c).peso, vol: (c) => totals(c).vol };
@@ -137,7 +138,7 @@ function CargasPage() {
                     <td>{["em_rota", "finalizada"].includes(c.status) ? <LoadDeliveryProgress notes={c.notas_fiscais} returned={c.carga_retornos?.length ?? 0} /> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="text-right">{fmtKg(t.peso)}</td>
                     <td className="text-right">{fmtNum(t.vol)}</td>
-                    <td><StatusBadge className={STATUS_COLOR[c.status]}>{CARGA_STATUS_LABEL[c.status]}</StatusBadge></td>
+                    <td><span className="inline-flex items-center gap-1.5">{c.status === "em_rota" && c.situacao === "ativa" && <LiveDot label="Carga em rota agora" />}<StatusBadge className={STATUS_COLOR[c.status]}>{CARGA_STATUS_LABEL[c.status]}</StatusBadge></span></td>
                     <td>{LOAD_STATE_LABEL[c.situacao]}</td>
                     <td className="text-right" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>

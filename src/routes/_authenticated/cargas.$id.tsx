@@ -19,6 +19,7 @@ import { EditarCargaButton, RemoverNotaCargaButton, RetornoNotaButton } from "@/
 import { ColocarEmRotaButton, FinanceiroCarga, MapaEditor, RegistroMapa } from "@/components/LoadAssembly";
 import { NotaLink } from "@/components/Consulta";
 import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
+import { RecusaNotaButton } from "@/components/Refusal";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { PackagePlus } from "lucide-react";
 
@@ -47,7 +48,7 @@ function CargaDetail() {
     queryKey: ["carga-retornos", id],
     queryFn: async () => {
       const { data, error } = await supabase.from("carga_retornos")
-        .select("id, motivo, created_at, registrado_por_nome, nota:nota_id(id, numero, cliente, cnpj_destinatario, cidade, uf, peso, volumes)")
+        .select("id, tipo, motivo, created_at, registrado_por_nome, nota:nota_id(id, numero, cliente, cnpj_destinatario, cidade, uf, peso, volumes)")
         .eq("carga_id", id).order("created_at");
       if (error) throw error;
       return (data ?? []) as any[];
@@ -74,7 +75,7 @@ function CargaDetail() {
         <Info label="Motorista" value={carga.motoristas?.nome ?? "—"} sub={carga.motoristas?.telefone} />
         <Info label="Veículo / placa" value={carga.placa || carga.veiculos?.placa || "—"} sub={`${carga.veiculos?.marca ?? ""} ${carga.veiculos?.modelo ?? ""}${carga.conferente ? ` • Conferente: ${carga.conferente}` : ""}`} />
         <Info label="Data prevista" value={fmtDate(carga.data_prevista_saida)} />
-        <Info label="Totais" value={`${notas.length} notas${retornos.length ? ` + ${retornos.length} retorno${retornos.length === 1 ? "" : "s"}` : ""}`} sub={`${fmtKg(totPeso)} • ${fmtNum(totVol)} vol`} />
+        <Info label="Totais" value={`${notas.length} notas${retornos.length ? ` + ${retornos.length} ${retornos.length === 1 ? "retorno/recusa" : "retornos/recusas"}` : ""}`} sub={`${fmtKg(totPeso)} • ${fmtNum(totVol)} vol`} />
       </div>
 
       <div className="flex flex-wrap gap-2 mb-4">
@@ -106,6 +107,7 @@ function CargaDetail() {
                   </Link>
                   <BaixaEntregaButton nota={{ ...n, cargas: carga }} />
                   <RetornoNotaButton carga={carga} nota={n} />
+                  <RecusaNotaButton carga={carga} nota={n} />
                   <RemoverNotaCargaButton carga={carga} nota={n} />
                 </div></td>
               </tr>
@@ -117,7 +119,7 @@ function CargaDetail() {
                 <td>{r.nota.cidade}/{r.nota.uf}</td>
                 <td className="text-right">{fmtKg(r.nota.peso)}</td>
                 <td className="text-right">{r.nota.volumes}</td>
-                <td><StatusBadge className="bg-warning/15 text-warning-foreground border-warning/40">Retorno</StatusBadge></td>
+                <td>{r.tipo === "recusa" ? <StatusBadge className="bg-destructive/15 text-destructive border-destructive/40">Recusada</StatusBadge> : <StatusBadge className="bg-warning/15 text-warning-foreground border-warning/40">Retorno</StatusBadge>}</td>
                 <td className="!whitespace-normal text-xs">Voltou em {fmtDateTime(r.created_at)}{r.registrado_por_nome ? ` • ${r.registrado_por_nome}` : ""}{r.motivo ? ` • ${r.motivo}` : ""}</td>
               </tr>
             ))}

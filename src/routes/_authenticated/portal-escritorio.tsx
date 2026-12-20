@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Camera, CheckCircle2, CloudOff, FileWarning, Loader2, Monitor, Plus, Receipt, Search, Trash2, Undo2, WifiOff, X } from "lucide-react";
+import { ArrowLeft, Ban, Camera, CheckCircle2, CloudOff, FileWarning, Loader2, Monitor, Plus, Receipt, Search, Trash2, Undo2, WifiOff, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useSupplierNames } from "@/hooks/useSupplierNames";
@@ -23,6 +23,8 @@ import { PhotoAdjust } from "@/components/PhotoAdjust";
 import { DocumentCamera } from "@/components/DocumentCamera";
 import { MeuDanfeButton } from "@/components/MeuDanfe";
 import { importarXmlDeposito } from "@/lib/nfe-import";
+import { REFUSAL_REASONS } from "@/lib/refusal";
+import { canReturnNote } from "@/lib/load-delivery-progress";
 
 export const Route = createFileRoute("/_authenticated/portal-escritorio")({
   head: () => pageHead("Portal Mobile do Escritório", "Canhotos, devoluções e recibos de descarga enviados pelo celular."),
@@ -331,6 +333,17 @@ function DeliveryForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string
   const [data, setData] = useState(hoje()); const [obs, setObs] = useState(""); const [recibo, setRecibo] = useState(false); const [busy, setBusy] = useState(false);
   const block = note ? deliveryBlock(note) : null;
   const path = flow.pages[0]?.path;
+  // Refusal instead of delivery: only for a note that is on the road; the photo goes along as evidence.
+  const [recusando, setRecusando] = useState(false); const [motivo, setMotivo] = useState(""); const [refatura, setRefatura] = useState(false);
+  const podeRecusar = !!note?.cargas && canReturnNote(note.cargas as { status: string; situacao: string }, note);
+  async function recusar() {
+    if (!note || !motivo) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("recusar_nota_carga", { _nota: note.id, _motivo: motivo, _obs: obs.trim(), _refatura: refatura, ...(path ? { _path: path } : {}) });
+    setBusy(false);
+    if (error) { toast.error(error.message || "Recusa não registrada"); return; }
+    onDone(`NF ${note.numero} registrada como recusada${refatura ? " e aguardando refatura" : ""}. Não conta como entrega; a refatura é registrada pelo computador.`);
+  }
   async function confirmar() {
     if (!note || block || !path || !data) return;
     setBusy(true);
@@ -356,7 +369,16 @@ function DeliveryForm({ flow, onZoom, onDone }: { flow: Flow; onZoom: (u: string
     <div><Label htmlFor="office-delivery-date">Data efetiva da entrega *</Label><Input id="office-delivery-date" type="date" className="h-12 text-base" max={hoje()} value={data} onChange={(e) => setData(e.target.value)} /></div>
     <div><Label htmlFor="office-delivery-obs">Observação (opcional)</Label><Textarea id="office-delivery-obs" rows={2} className="text-base" value={obs} onChange={(e) => setObs(e.target.value)} /></div>
     <label className="flex items-center gap-3 rounded-md border bg-card p-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={recibo} onChange={(e) => setRecibo(e.target.checked)} />Esta entrega possui recibo de descarga</label>
-    <Button className="w-full h-14 text-lg" disabled={!note || !!block || !path || !data || data > hoje() || busy} onClick={confirmar}>{busy || flow.enviando ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}{flow.enviando ? "Enviando a foto…" : "Confirmar baixa"}</Button>
+    {recusando ? <div className="rounded-md border-2 border-destructive/50 bg-destructive/5 p-3 space-y-3">
+      <p className="text-sm font-semibold">O cliente recusou a NF {note?.numero} e a mercadoria voltou</p>
+      <div className="grid gap-2" role="radiogroup" aria-label="Motivo da recusa">{REFUSAL_REASONS.map((m) => <Button key={m} type="button" role="radio" aria-checked={motivo === m} variant={motivo === m ? "default" : "outline"} className="h-11 justify-start" onClick={() => setMotivo(m)}>{m}</Button>)}</div>
+      <label className="flex items-center gap-3 rounded-md border bg-card p-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={refatura} onChange={(e) => setRefatura(e.target.checked)} />Vai ser refaturada (aguardar nova nota)</label>
+      <Button variant="destructive" className="w-full h-14 text-lg" disabled={!motivo || busy || !!flow.enviando} onClick={recusar}>{busy || flow.enviando ? <Loader2 className="h-5 w-5 animate-spin" /> : <Ban className="h-5 w-5" />}{flow.enviando ? "Enviando a foto…" : "Confirmar recusa"}</Button>
+      <Button variant="outline" className="w-full h-11" disabled={busy} onClick={() => setRecusando(false)}>Voltar para a baixa de entrega</Button>
+    </div> : <>
+      <Button className="w-full h-14 text-lg" disabled={!note || !!block || !path || !data || data > hoje() || busy} onClick={confirmar}>{busy || flow.enviando ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}{flow.enviando ? "Enviando a foto…" : "Confirmar baixa"}</Button>
+      {podeRecusar && <Button variant="outline" className="w-full h-12 text-destructive border-2" disabled={busy} onClick={() => setRecusando(true)}><Ban className="h-5 w-5" />Cliente recusou — mercadoria voltou</Button>}
+    </>}
   </div>;
 }
 

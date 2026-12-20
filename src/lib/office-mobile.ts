@@ -44,6 +44,7 @@ export function exactNumberPick<T extends { numero: string }>(term: string, rows
 /** Why the office cannot give delivery to this note right now (mirrors the server checks); null when allowed. */
 export function deliveryBlock(n: OfficeCandidate): string | null {
   if (n.status === "entregue") return "Esta nota já está entregue — baixa duplicada bloqueada";
+  if (n.status === "devolvida") return "Esta nota foi recusada na entrega — a refatura é registrada no computador";
   if (n.recebida === false) return "Nota ainda não recebida no depósito";
   if (n.carga_id && n.cargas && (n.cargas.situacao !== "ativa" || !["em_rota", "finalizada"].includes(String(n.cargas.status)))) return "A carga desta nota ainda não saiu";
   return null;

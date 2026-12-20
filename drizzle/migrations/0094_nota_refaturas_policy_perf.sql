@@ -1,0 +1,2 @@
+DROP POLICY nota_refaturas_read ON public.nota_refaturas;
+CREATE POLICY nota_refaturas_read ON public.nota_refaturas FOR SELECT TO authenticated USING ((SELECT private.can_write((SELECT auth.uid()))) OR (SELECT private.can_finance((SELECT auth.uid()))));

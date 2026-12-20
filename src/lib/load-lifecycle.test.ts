@@ -113,4 +113,7 @@ describe("nota reservada em planejamento", () => {
     expect(canAddNotesToOutboundLoad([{ status: "disponivel", carga_id: null, planejamento_id: "p1" }])).toBe(false);
     expect(canAddNotesToOutboundLoad([{ status: "disponivel", carga_id: null, planejamento_id: null }])).toBe(true);
   });
+  it("não permite baixa de entrega em nota recusada", () => {
+    expect(canOfficeDeliverNote({ status: "devolvida", carga_id: null })).toBe(false);
+  });
 });
