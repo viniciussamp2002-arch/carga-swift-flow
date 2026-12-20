@@ -54,6 +54,12 @@ BEGIN
    IF NOT EXISTS(SELECT 1 FROM public.notas_fiscais WHERE id=a.id AND status='devolvida' AND refatura='refaturada' AND numero=a.numero) THEN RAISE EXCEPTION 'Origin not kept as refaturada'; END IF;
    IF NOT EXISTS(SELECT 1 FROM public.historico WHERE entidade_id=a.id AND acao='refatura' AND descricao LIKE '%TESTE-REF-1%' AND descricao LIKE '%TESTE-REF-2%') THEN RAISE EXCEPTION 'Origin history missing'; END IF;
    IF (SELECT count(*) FROM public.historico WHERE entidade_id=ANY(ids) AND acao='refatura_origem')<>2 THEN RAISE EXCEPTION 'New note history missing'; END IF;
+   -- A typed number that this supplier already has in the system is never created twice.
+   rejected:=false;
+   BEGIN PERFORM public.refaturar_nota(a.id,jsonb_build_array(jsonb_build_object('numero','TESTE-REF-1','cliente','CLIENTE C'))); EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%já está cadastrada%' THEN rejected:=true; ELSE RAISE; END IF; END;
+   IF NOT rejected THEN RAISE EXCEPTION 'Existing note duplicated'; END IF;
+   -- Other fields of a refused note stay editable.
+   UPDATE public.notas_fiscais SET observacoes='teste' WHERE id=a.id;
    -- A new note cannot serve two refaturas, and a refaturada note cannot be undone.
    rejected:=false;
    BEGIN PERFORM public.refaturar_nota(a.id,jsonb_build_array(jsonb_build_object('id',ids[1]))); EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%já está ligada%' THEN rejected:=true; ELSE RAISE; END IF; END;

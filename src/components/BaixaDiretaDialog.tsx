@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { officeDeliveryReady } from "@/lib/office-delivery";
+import { deliverFromOffice, officeDeliveryReady } from "@/lib/office-delivery";
 import { canOfficeDeliverNote } from "@/lib/load-lifecycle";
 import { UnloadReceiptDialog } from "@/components/UnloadReceiptDialog";
 import { RecusaDialog } from "@/components/Refusal";
@@ -51,24 +51,13 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
 
   const confirmar = async () => {
     if (!ok) return;
-    if (file && !/^(image\/|application\/pdf)/.test(file.type)) return toast.error("Envie foto ou PDF do canhoto");
-    if (file && file.size > 15 * 1024 * 1024) return toast.error("Arquivo acima de 15 MB");
     setBusy(true);
     try {
-      let path: string | undefined;
-      if (file) {
-        const ext = (file.name.split(".").pop() || (file.type === "application/pdf" ? "pdf" : "jpg")).toLowerCase();
-        path = `escritorio/${userId}/${nota.id}-${crypto.randomUUID()}.${ext}`;
-        const up = await supabase.storage.from("comprovantes").upload(path, file, { contentType: file.type, upsert: false });
-        if (up.error) throw new Error("Falha ao enviar o canhoto; baixa não concluída");
-      }
-      const { error } = await supabase.rpc("baixa_direta_entrega", {
-        _nota: nota.id, _data: data, _obs: obs.trim(),
-        ...(path ? { _path: path } : {}),
-        ...(!motCarga && motorista ? { _motorista: motorista } : {}),
-        ...(!veicCarga && veiculo ? { _veiculo: veiculo } : {}),
+      await deliverFromOffice({
+        notaId: nota.id, data, userId, file, obs,
+        ...(!motCarga && motorista ? { motorista } : {}),
+        ...(!veicCarga && veiculo ? { veiculo } : {}),
       });
-      if (error) throw error;
       toast.success(`NF ${nota.numero} entregue — enviada para Notas Entregues`);
       qc.invalidateQueries();
       if (recibo) setEtapaRecibo(true); else onClose();

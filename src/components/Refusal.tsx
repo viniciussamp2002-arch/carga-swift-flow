@@ -102,10 +102,13 @@ export function RefaturaDialog({ nota, onClose }: { nota: any; onClose: () => vo
   }]);
   const patch = (key: string, p: Partial<RefaturaRow & { found?: any }>) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...p } : r)));
   // A new invoice already in the system (imported by XML) is linked instead of being typed again.
+  const [looking, setLooking] = useState(0);
   async function lookup(key: string, numero: string) {
     const variants = [...new Set([numero.trim(), ...numberVariants([numero])])].filter(Boolean);
     if (!variants.length) return;
+    setLooking((n) => n + 1);
     const { data } = await supabase.from("notas_fiscais").select("id,numero,cliente,cidade,uf,status,peso,valor").in("numero", variants).eq("fornecedor", nota.fornecedor).neq("id", nota.id).neq("status", "devolvida").limit(2);
+    setLooking((n) => n - 1);
     const hit = data?.length === 1 ? data[0] : null;
     if (hit) patch(key, { id: hit.id, found: hit }); else patch(key, { found: undefined });
   }
@@ -161,7 +164,7 @@ export function RefaturaDialog({ nota, onClose }: { nota: any; onClose: () => vo
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={mutation.isPending} onClick={onClose}>Cancelar</Button>
-          <Button disabled={!!error || badNumber || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? "Registrando…" : "Confirmar refatura"}</Button>
+          <Button disabled={!!error || badNumber || looking > 0 || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? "Registrando…" : "Confirmar refatura"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -185,17 +188,23 @@ export function RefusedNotes() {
   const { data, error } = useQuery({
     queryKey: ["notas-recusadas"], enabled: canWrite,
     queryFn: async () => {
-      const notes = await supabase.from("notas_fiscais").select("id,numero,cliente,cnpj_destinatario,cidade,uf,peso,valor,volumes,fornecedor,cnpj_emissor,status,refatura,updated_at").eq("status", "devolvida").order("updated_at", { ascending: false }).limit(500);
+      const notes = await supabase.from("notas_fiscais").select("id,numero,cliente,cnpj_destinatario,cidade,uf,peso,valor,volumes,fornecedor,cnpj_emissor,status,refatura,updated_at").eq("status", "devolvida").order("refatura", { ascending: true, nullsFirst: false }).order("updated_at", { ascending: false }).limit(500);
       if (notes.error) throw notes.error;
       const ids = notes.data.map((n) => n.id);
       if (!ids.length) return [];
-      const [recusas, refs] = await Promise.all([
-        supabase.from("carga_retornos").select("nota_id,motivo,created_at,anexo_path,registrado_por_nome,carga:carga_id(id,numero)").eq("tipo", "recusa").in("nota_id", ids).order("created_at", { ascending: false }),
-        supabase.from("nota_refaturas").select("nota_origem_id,nova:nota_nova_id(id,numero,cliente,cidade)").in("nota_origem_id", ids).order("created_at"),
-      ]);
-      if (recusas.error) throw recusas.error;
-      if (refs.error) throw refs.error;
-      return notes.data.map((n) => ({ ...n, recusa: (recusas.data as any[]).find((r) => r.nota_id === n.id) ?? null, novas: (refs.data as any[]).filter((r) => r.nota_origem_id === n.id).map((r) => r.nova).filter(Boolean) }));
+      // Child rows are read in small batches so the id list never outgrows the request address.
+      const recusas: any[] = []; const refs: any[] = [];
+      for (let i = 0; i < ids.length; i += 80) {
+        const part = ids.slice(i, i + 80);
+        const [a, b] = await Promise.all([
+          supabase.from("carga_retornos").select("nota_id,motivo,created_at,anexo_path,registrado_por_nome,carga:carga_id(id,numero)").eq("tipo", "recusa").in("nota_id", part).order("created_at", { ascending: false }),
+          supabase.from("nota_refaturas").select("nota_origem_id,nova:nota_nova_id(id,numero,cliente,cidade)").in("nota_origem_id", part).order("created_at"),
+        ]);
+        if (a.error) throw a.error;
+        if (b.error) throw b.error;
+        recusas.push(...(a.data ?? [])); refs.push(...(b.data ?? []));
+      }
+      return notes.data.map((n) => ({ ...n, recusa: recusas.find((r) => r.nota_id === n.id) ?? null, novas: refs.filter((r) => r.nota_origem_id === n.id).map((r) => r.nova).filter(Boolean) }));
     },
   });
   const rows = useMemo(() => (data ?? []).filter((n: any) => (filter === "todas" || refusalStage(n) === filter)
