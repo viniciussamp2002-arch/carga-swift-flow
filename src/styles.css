@@ -447,3 +447,32 @@
   --warning-bg: color-mix(in srgb, var(--warning) 18%, var(--card)); --warning-border: color-mix(in srgb, var(--warning) 70%, var(--card)); --warning-text: var(--warning-tint-foreground);
   --info-bg: var(--card); --info-border: var(--border); --info-text: var(--foreground);
 }
+
+/* Load route map: numbered city pins coloured by delivery state, drawn by Leaflet outside React. */
+.route-pin {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 9999px; border: 2px solid var(--card);
+  font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.route-pin-legend { width: 12px; height: 12px; border-width: 1px; box-shadow: none; }
+.route-pin-entregue { background: var(--success); color: var(--success-foreground); }
+.route-pin-parcial { background: var(--warning); color: var(--warning-foreground); }
+.route-pin-pendente { background: var(--muted-foreground); color: var(--card); }
+.route-pin-voltou { background: var(--destructive); color: var(--destructive-foreground); }
+.route-pin-origin { background: var(--primary); color: var(--primary-foreground); }
+@keyframes route-pin-ripple {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.1); }
+}
+.route-pin-next::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 9999px; border: 3px solid var(--live-dot-edge);
+  animation: route-pin-ripple 1.9s cubic-bezier(0.16, 0.6, 0.3, 1) infinite; pointer-events: none;
+}
+.route-line { fill: none; }
+.route-line-done { stroke: var(--success-ink); }
+.route-line-todo { stroke: #525252; stroke-dasharray: 2 9; stroke-linecap: round; }
+.leaflet-tooltip.route-tip { padding: 1px 6px; font-size: 11px; font-weight: 600; color: #171717; background: #ffffff; border-color: #d4d4d4; }
+.route-popup { font-size: 12px; line-height: 1.45; color: #171717; }
+.route-popup strong { display: block; font-size: 13px; }
+.route-popup-status { margin-bottom: 4px; color: #525252; }

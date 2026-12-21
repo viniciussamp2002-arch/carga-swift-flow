@@ -20,6 +20,7 @@ import { ColocarEmRotaButton, FinanceiroCarga, MapaEditor, RegistroMapa } from "
 import { NotaLink } from "@/components/Consulta";
 import { BaixaEntregaButton } from "@/components/BaixaDiretaDialog";
 import { RecusaNotaButton } from "@/components/Refusal";
+import { LoadRouteButton } from "@/components/LoadRoute";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { PackagePlus } from "lucide-react";
 
@@ -81,6 +82,7 @@ function CargaDetail() {
       <div className="flex flex-wrap gap-2 mb-4">
         <Button variant="outline" size="sm" onClick={() => setPanel("history")}><History className="h-4 w-4 mr-2" />Histórico da carga</Button>
         <Button variant="outline" size="sm" onClick={() => setPanel("finance")}><Wallet className="h-4 w-4 mr-2" />Resumo financeiro</Button>
+        <LoadRouteButton carga={carga} notas={notas} retornos={retornos} />
       </div>
       <MapaEditor key={`${carga.id}-${carga.updated_at}`} carga={carga} notas={notas} />
       <div className="bg-card border rounded-md overflow-hidden mb-4">

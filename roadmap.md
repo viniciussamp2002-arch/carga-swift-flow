@@ -266,3 +266,7 @@
   - Conferido com conta de teste do escritório: troca sem recarregar mantendo o texto digitado, preferência seguindo a conta em navegador limpo, cores oficiais, impressão branca a partir do tema noturno, cabeçalho no celular; 478 testes passaram.
 - [ ] Menus "Ações" tela a tela: feitos só os botões de canhoto e de imprimir planejamento (viraram ícones); demais telas mantêm os botões atuais.
 - [x] Cores de linha por cliente em Agendamentos nos temas novos — cinza neutro, amarelo da identidade e azul discreto; clássico preservado.
+
+## Mapa da rota da carga — 20/12/2026
+- [x] Botão "Ver rota no mapa" dentro da carga: cidades numeradas na sequência do mapa de carregamento, saindo de Teresina, verdes quando todas as notas da cidade têm baixa, próxima parada destacada e lista das notas por cidade. Mapa gratuito, sem Google Maps.
+- [ ] Posição real do caminhão (plano futuro do dono) — depende de o celular do motorista enviar a localização; hoje o mapa só usa as baixas.
