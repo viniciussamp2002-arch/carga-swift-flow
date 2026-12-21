@@ -22,6 +22,8 @@ import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
 import { PiracanjubaSent } from "@/components/PiracanjubaSent";
 import { isPiracanjuba, sentDocuments, type PaymentAllocation, type SentItem } from "@/lib/billing-documents";
 import { PalletPending } from "@/components/PalletBilling";
+import { CaruplastPending, CaruplastReprint } from "@/components/CaruplastBilling";
+import { CARUPLAST_EMPTY, isCaruplastSupplier, type CaruplastQty } from "@/lib/caruplast-billing";
 import { billingLayout, buildItalacExcelRows, buildPaquetaExcelRows, isItalacSupplier, isPaquetaSupplier, paquetaExcelTotals } from "@/lib/supplier-billing";
 import { EditableFreight } from "@/components/ManualFreight";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
@@ -104,7 +106,7 @@ function Finance() {
   const [reports, setReports] = useState(false);
   const [view, setView] = useState<"fornecedores" | "dashboard">("fornecedores");
   const { data, error, isPending } = useFinanceData(canFinance);
-  const rows: (FinRow & { raw: any })[] = useMemo(() => (data?.fin ?? []).map((f) => ({ raw: f, id: f.id, fornecedor_id: f.fornecedor_id, previsao: f.previsao, valor_frete: Number(f.valor_frete), calculado: f.calculos_frete?.total != null, entregue: f.notas_fiscais?.status === "entregue", fornecedor_nome: f.fornecedores?.nome ?? f.notas_fiscais?.fornecedor ?? "Sem fornecedor", data_entrega: f.data_entrega })), [data]);
+  const rows: (FinRow & { raw: any })[] = useMemo(() => (data?.fin ?? []).map((f) => ({ raw: f, id: f.id, fornecedor_id: f.fornecedor_id, previsao: f.previsao, valor_frete: Number(f.valor_frete), calculado: f.calculos_frete?.total != null || isCaruplastSupplier(f.fornecedores?.cnpj), entregue: f.notas_fiscais?.status === "entregue", fornecedor_nome: f.fornecedores?.nome ?? f.notas_fiscais?.fornecedor ?? "Sem fornecedor", data_entrega: f.data_entrega })), [data]);
   if (!canFinance) return <p>Acesso ao financeiro não autorizado.</p>;
   if (isPending) return <p className="text-sm">Carregando…</p>;
   if (error || !data) return <p className="text-sm text-destructive-ink">Não foi possível carregar o financeiro.</p>;
@@ -181,6 +183,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const [sendBoleto, setSendBoleto] = useState("");
   const [sendDue, setSendDue] = useState("");
   const [sendExtras, setSendExtras] = useState({ carrada: 0, descarga: 0 });
+  const [sendTable, setSendTable] = useState<{ qty: CaruplastQty; total: number }>({ qty: CARUPLAST_EMPTY, total: 0 });
   const [pay, setPay] = useState<any>(null);
   const [undo, setUndo] = useState<any>(null);
   const [reverse, setReverse] = useState<any>(null);
@@ -312,6 +315,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
     </div>
     {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} cnpj={supplierCnpj} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
     {tab === "pendente" && layout === "pallet" && <PalletPending rows={mine} stageOf={stageOf} pallets={data.pallets} services={data.services} supplier={{ id: mine.find((r) => r.fornecedor_id)?.fornecedor_id ?? null, nome, valor_pallet: num(forn?.valor_pallet), valor_carrada: num(forn?.valor_carrada) }} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendExtras(x); setSend(true); }} />}
+    {tab === "pendente" && layout === "tabela" && <CaruplastPending rows={mine} stageOf={stageOf} nome={nome} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendTable(x); setSend(true); }} />}
     {tab === "pendente" && layout === "padrao" && <>
       <div className="flex flex-wrap gap-2 items-end mb-2">
         <div><Label className="text-[11px]">Entrega de</Label><Input aria-label="Entrega de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
@@ -343,9 +347,9 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
     {perDocument && tab !== "pendente" && <PiracanjubaSent key={tab} lines={sentLines} rows={mine} dff={data.dff} paid={tab === "paga"} onReverse={(p) => setReverse({ p, motivo: "" })} onUndo={(c) => setUndo({ c, motivo: "" })} onFile={openFile} />}
     {tab === "enviada" && !perDocument && <div className="space-y-2">{cobs.filter((c) => c.situacao === "enviada").map((c) => { const s = cobrancaSaldo(c, data.pagamentos as Pagamento[]); const pays = (data.pagamentos as any[]).filter((p) => p.cobranca_id === c.id); return <div key={c.id} className="bg-card border rounded-md p-3 text-sm">
       <div className="flex flex-wrap gap-x-6 gap-y-1 items-center"><b>Cobrança #{c.numero}</b>{isPaqueta && <span>Título: <b>{c.titulo || "—"}</b></span>}{(isPaqueta || isLopes) && <><span>Boleto: <b>{c.boleto_numero || "—"}</b></span><span>Vencimento: <b>{d(c.boleto_vencimento)}</b></span></>}<span>Enviada em {d(c.enviada_em)}</span><span>Original: <b>{fmtBRL(c.valor_total)}</b></span><span>Recebido: <b className="text-success-ink">{fmtBRL(s.recebido)}</b></span><span>Saldo: <b className="text-destructive-ink">{fmtBRL(s.saldo)}</b></span>
-        <span className="ml-auto flex gap-1"><Button size="sm" onClick={() => setPay({ c, data: today(), valor: String(s.saldo), obs: "", file: null })}>Dar baixa no pagamento</Button>{!pays.some((p) => !p.estornado) && <Button size="sm" variant="outline" onClick={() => setUndo({ c, motivo: "" })}>Desfazer envio</Button>}</span></div>
+        <span className="ml-auto flex gap-1"><Button size="sm" onClick={() => setPay({ c, data: today(), valor: String(s.saldo), obs: "", file: null })}>Dar baixa no pagamento</Button>{layout === "tabela" && <CaruplastReprint cobranca={c} items={data.items as Item[]} fin={data.fin} nome={nome} />}{!pays.some((p) => !p.estornado) && <Button size="sm" variant="outline" onClick={() => setUndo({ c, motivo: "" })}>Desfazer envio</Button>}</span></div>
       <div className="mt-1">Notas: <NotaLinks notas={notesOf(c.id)} />{!isPaqueta && docsOf(c.id).length > 0 && <span className="text-muted-foreground"> · CT-e/NFS-e: {docsOf(c.id).join(", ")}</span>}</div>
-      {Array.isArray((c as any).extras) && (c as any).extras.length > 0 && <div className="text-xs">Além do frete das notas: {(c as any).extras.map((x: any) => `${x.descricao} ${fmtBRL(Number(x.valor))}`).join(" · ")}</div>}
+      {Array.isArray((c as any).extras) && (c as any).extras.length > 0 && <div className="text-xs">{layout === "tabela" ? `Descarga no depósito ${fmtBRL((data.items as Item[]).filter((i) => i.cobranca_id === c.id && i.ativo).reduce((t, i) => t + Number(i.valor), 0))} · ` : "Além do frete das notas: "}{(c as any).extras.map((x: any) => `${x.descricao} ${fmtBRL(Number(x.valor))}`).join(" · ")}</div>}
       {(c as any).observacao && <div className="text-xs text-muted-foreground">Obs.: {(c as any).observacao}</div>}
       {pays.length > 0 && <ul className="mt-1 text-xs">{pays.map((p) => <li key={p.id} className={p.estornado ? "line-through text-muted-foreground" : ""}>{d(p.data_pagamento)} · {fmtBRL(p.valor)} · {p.registrado_por_nome ?? ""}{p.observacao ? ` · ${p.observacao}` : ""}{p.comprovante_path && <button className="ml-1 underline" onClick={() => openFile(p.comprovante_path)}>comprovante</button>}{p.estornado ? ` (estornado: ${p.estorno_motivo})` : <button className="ml-2 underline text-destructive-ink" onClick={() => setReverse({ p, motivo: "" })}>estornar</button>}</li>)}</ul>}
     </div>; })}{!cobs.some((c) => c.situacao === "enviada") && <p className="text-sm text-muted-foreground">Nenhuma cobrança aguardando pagamento.</p>}</div>}
@@ -367,7 +371,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
     </>}
     <PrintColumnsDialog cols={lopesPrint} />
     <Dialog open={send} onOpenChange={(o) => !busy && setSend(o)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Marcar cobrança como enviada</DialogTitle></DialogHeader>
-      <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(selTotal + (layout === "pallet" ? sendExtras.carrada + sendExtras.descarga : 0))}</b></p>
+      <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(layout === "tabela" ? sendTable.total : selTotal + (layout === "pallet" ? sendExtras.carrada + sendExtras.descarga : 0))}</b></p>
       {layout === "pallet" && <p className="text-xs text-muted-foreground">Frete {fmtBRL(selTotal)} · descarga no cliente {fmtBRL(sendExtras.descarga)} · frete indústria → depósito {fmtBRL(sendExtras.carrada)}</p>}
       <div><Label>Data de envio</Label><Input aria-label="Data de envio" type="date" value={sendDate} onChange={(e) => setSendDate(e.target.value)} /></div>
       {(perDocument || isPaqueta) && <div><Label htmlFor="send-title">{isPaqueta ? "Título do envio" : "Número do título / envio"}</Label><Input id="send-title" maxLength={100} value={sendTitle} onChange={(e) => setSendTitle(e.target.value)} placeholder="Número particular desta cobrança" /></div>}
@@ -376,7 +380,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         <div><Label htmlFor="send-due">Data de vencimento do boleto</Label><Input id="send-due" type="date" value={sendDue} onChange={(e) => setSendDue(e.target.value)} /></div>
       </>}
       <div><Label>Observação</Label><Textarea aria-label="Observação da cobrança" value={sendObs} onChange={(e) => setSendObs(e.target.value)} /></div>
-      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || ((isPaqueta || isLopes) && !lopesBoletoValid(sendBoleto, sendDue))} onClick={async () => { if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : isLopes ? supabase.rpc("enviar_cobranca_lopes_boleto", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isNorsal ? supabase.rpc("enviar_cobranca_norsal", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); } }}>Confirmar envio</Button></DialogFooter>
+      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || ((isPaqueta || isLopes) && !lopesBoletoValid(sendBoleto, sendDue))} onClick={async () => { if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "tabela" ? supabase.rpc("enviar_cobranca_caruplast", { _financeiros: sel, _data: sendDate, _obs: sendObs, _paletes: sendTable.qty.paletes, _paletes_madeira: sendTable.qty.paletesMadeira, _carretas: sendTable.qty.carretas, _trucks: sendTable.qty.trucks, _tocos: sendTable.qty.tocos, _total_esperado: sendTable.total }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : isLopes ? supabase.rpc("enviar_cobranca_lopes_boleto", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isNorsal ? supabase.rpc("enviar_cobranca_norsal", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); } }}>Confirmar envio</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!pay} onOpenChange={(o) => !o && !busy && setPay(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Baixa de pagamento — cobrança #{pay?.c.numero}</DialogTitle></DialogHeader>
       {pay && <div className="space-y-2">

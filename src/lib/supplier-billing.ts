@@ -1,10 +1,10 @@
 import Decimal from "decimal.js";
 
 /** Supplier-specific billing screens. Stages, charges and freight stay the shared ones; a layout only changes how pending notes are listed and exported. */
-export type BillingLayout = "padrao" | "piracanjuba" | "pallet";
+export type BillingLayout = "padrao" | "piracanjuba" | "pallet" | "tabela";
 
 /** Keyed by CNPJ root so every branch of the supplier gets the same screen. */
-const LAYOUT_BY_CNPJ_ROOT: Record<string, BillingLayout> = { "02089969": "piracanjuba", "10329901": "pallet" };
+const LAYOUT_BY_CNPJ_ROOT: Record<string, BillingLayout> = { "02089969": "piracanjuba", "10329901": "pallet", "10174534": "tabela" };
 const ITALAC_CNPJ_ROOT = "01257995";
 
 export function billingLayout(cnpj: string | null | undefined): BillingLayout {

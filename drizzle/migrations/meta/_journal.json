@@ -715,6 +715,13 @@
       "when": 1797877026900,
       "tag": "0101_baixa_escritorio_carga_nao_saida",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1797879086548,
+      "tag": "0102_caruplast_cobranca_tabela",
+      "breakpoints": true
     }
   ]
 }

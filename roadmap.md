@@ -281,3 +281,8 @@
 - [x] Botão "Dar baixa nesta nota" na aba lateral aberta pelo número da NF; foto arrastável, com girar e recortar (vale em todas as janelas de baixa).
 - [x] Baixa liberada também para nota em carga que ainda não saiu (separação/carregamento) — resposta do dono em 21/12; conferida no banco com teste desfeito.
 - Conferido no computador e no celular com respostas simuladas; nenhuma nota real recebeu baixa.
+
+## Cobrança da Caruplast — 21/12/2026
+- [x] Tela própria no financeiro pela carta de acordo (descarga por tonelada, paletes, palete de madeira, carreta/truck/toco somando).
+- [x] Folha de impressão com notas, composição do valor e dados bancários; reimpressão na cobrança enviada.
+- [x] Terceiro carro confirmado pelo dono: Toco (R$ 700,00).
