@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 import type { PaymentAllocation } from "./billing-documents";
 
 /** Billing flow per supplier: delivered note → Pendentes de envio → Enviadas para cobrança → Pagas. */
-export type FinRow = { id: string; fornecedor_id: string | null; previsao: boolean; valor_frete: number; calculado: boolean; entregue: boolean; fornecedor_nome: string; data_entrega: string | null };
+export type FinRow = { id: string; fornecedor_id: string | null; previsao: boolean; valor_frete: number; calculado: boolean; entregue: boolean; fornecedor_nome: string; data_entrega: string | null; fornecedor_cnpj?: string | null; recebida?: boolean };
 export type Cobranca = { id: string; numero: number; fornecedor_id: string | null; fornecedor_nome: string; enviada_em: string; valor_total: number; situacao: string; paga_em: string | null; titulo?: string | null; boleto_numero?: string | null; boleto_vencimento?: string | null; extras?: unknown };
 export type Item = { cobranca_id: string; financeiro_id: string; nota_id: string; valor: number; ativo: boolean; pago_individual?: boolean; pago_em?: string | null };
 export type Pagamento = { id: string; cobranca_id: string; data_pagamento: string; valor: number; estornado: boolean };
@@ -10,9 +10,15 @@ export type Stage = "pendente" | "enviada" | "paga";
 
 export const supplierKey = (r: { fornecedor_id: string | null; fornecedor_nome: string }) => r.fornecedor_id ?? `nome:${r.fornecedor_nome}`;
 
-/** Only office-confirmed deliveries enter billing; a driver photo alone (previsao) never does. */
+export const isFuginiSupplier = (cnpj: string | null | undefined) => (cnpj ?? "").replace(/\D/g, "").startsWith("00588458");
+
+/** Fugini queues start at receipt; only confirmed deliveries are sent. Other suppliers retain their flow. */
 export function financeStage(f: FinRow, activeItem: Item | undefined, cob: Cobranca | undefined): Stage | null {
   if (activeItem && cob && cob.situacao !== "cancelada") return activeItem.pago_individual === true || cob.situacao === "paga" ? "paga" : "enviada";
+  if (isFuginiSupplier(f.fornecedor_cnpj)) {
+    if (!f.recebida) return null;
+    return f.entregue && !f.previsao ? "enviada" : "pendente";
+  }
   if (!f.entregue || f.previsao) return null;
   return "pendente";
 }
@@ -52,6 +58,12 @@ export function supplierFinanceCards(rows: FinRow[], items: Item[], cobrancas: C
   for (const f of rows) {
     const it = itemByFin.get(f.id);
     const st = financeStage(f, it, it ? cobById.get(it.cobranca_id) : undefined);
+    if (st === "enviada" && !it) {
+      const c = card(supplierKey(f), f.fornecedor_nome);
+      c.envNotas++;
+      if (f.calculado) c.envSaldo = new Decimal(c.envSaldo).plus(f.valor_frete).toNumber(); else c.pendCalculo++;
+      continue;
+    }
     if (st !== "pendente") continue;
     const c = card(supplierKey(f), f.fornecedor_nome);
     c.pendNotas++;

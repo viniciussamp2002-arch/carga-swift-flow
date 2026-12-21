@@ -722,6 +722,13 @@
       "when": 1797879086548,
       "tag": "0102_caruplast_cobranca_tabela",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797882495603,
+      "tag": "0103_fugini_envio_automatico_canhoto",
+      "breakpoints": true
     }
   ]
 }

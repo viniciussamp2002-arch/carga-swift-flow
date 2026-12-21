@@ -286,3 +286,7 @@
 - [x] Tela própria no financeiro pela carta de acordo (descarga por tonelada, paletes, palete de madeira, carreta/truck/toco somando).
 - [x] Folha de impressão com notas, composição do valor e dados bancários; reimpressão na cobrança enviada.
 - [x] Terceiro carro confirmado pelo dono: Toco (R$ 700,00).
+
+## Fugini — fluxo automático
+- [x] Recebidas sem baixa em Pendentes de envio; baixa confirmada cria cobrança automaticamente sem duplicidade.
+- [x] Conferir cálculo pendente, demais fornecedores e pagamentos preservados: 504 testes passaram; 16 notas pendentes e 52 cobranças automáticas conferidas no navegador; zero duplicidades ou diferenças de valor. Nenhum pagamento realizado.

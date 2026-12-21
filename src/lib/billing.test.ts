@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { chargedItemValue, cobrancaSaldo, financeStage, itemPayments, monthRange, supplierFinanceCards, type FinRow } from "./billing";
 const f = (id: string, p: Partial<FinRow> = {}): FinRow => ({ id, fornecedor_id: "S", previsao: false, valor_frete: 100, calculado: true, entregue: true, fornecedor_nome: "Sup", data_entrega: "2026-11-10", ...p });
 describe("billing", () => {
+  it("Fugini recebida aguarda baixa; baixa confirmada passa direto para enviada", () => {
+    const fugini = { fornecedor_cnpj: "00.588.458/0007-07", recebida: true };
+    expect(financeStage(f("1", { ...fugini, recebida: false, entregue: false, previsao: true }), undefined, undefined)).toBeNull();
+    expect(financeStage(f("1", { ...fugini, entregue: false, previsao: true }), undefined, undefined)).toBe("pendente");
+    expect(financeStage(f("1", { ...fugini, previsao: true }), undefined, undefined)).toBe("pendente");
+    expect(financeStage(f("1", fugini), undefined, undefined)).toBe("enviada");
+    expect(financeStage(f("1", { ...fugini, calculado: false }), undefined, undefined)).toBe("enviada");
+    const rows = [f("1", { ...fugini, entregue: false, previsao: true }), f("2", fugini), f("3", { ...fugini, calculado: false })];
+    expect(supplierFinanceCards(rows, [], [], [], "2026-12-01", "2026-12-31")[0]).toMatchObject({ pendNotas: 1, envNotas: 2, envSaldo: 100, pendCalculo: 1 });
+    const item = { cobranca_id: "c", financeiro_id: "2", nota_id: "n", valor: 100, ativo: true };
+    const c = { id: "c", numero: 1, fornecedor_id: "S", fornecedor_nome: "Sup", enviada_em: "2026-12-21", valor_total: 100, situacao: "paga", paga_em: "2026-12-21" };
+    expect(financeStage(rows[1]!, item, c)).toBe("paga");
+    expect(supplierFinanceCards([rows[1]!], [item], [{ ...c, situacao: "enviada" }], [], "2026-12-01", "2026-12-31")[0]).toMatchObject({ envNotas: 1, envSaldo: 100 });
+  });
   it("Lopes inclui apenas os serviços salvos da própria nota no envio e recebimento", () => {
     const item = { cobranca_id: "c", financeiro_id: "f", nota_id: "n", valor: 100, ativo: true };
     const c = { id: "c", numero: 1, fornecedor_id: "S", fornecedor_nome: "Lopes", enviada_em: "2026-12-18", valor_total: 170, situacao: "paga", paga_em: "2026-12-18", extras: [{ nota_id: "n", valor: 50 }, { nota_id: "n", valor: 20 }, { nota_id: "outra", valor: 80 }] };

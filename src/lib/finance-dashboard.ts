@@ -40,11 +40,11 @@ export function buildLines(notes: DashNote[], items: Item[], cobrancas: Cobranca
     const stage: DashStage = financeStage(note, it, cob) ?? "previsto";
     if (f.situacao && f.situacao !== stage) continue;
     const charged = !!it && !!cob && stage !== "pendente" && stage !== "previsto";
-    const valor = charged ? chargedItemValue(it, cob) : note.calculado ? note.valor_frete : 0;
+    const valor = charged ? chargedItemValue(it, cob) : note.calculado && (note.entregue || stage === "previsto") ? note.valor_frete : 0;
     const share = charged && Number(cob.valor_total) > 0 ? D(valor).div(cob.valor_total) : new Decimal(0);
     const pays = charged ? itemPayments(it, cob, pagamentos, allocations) : [];
     const exact = charged && allocations.some((a) => a.cobranca_id === cob.id);
-    const aberto = charged && stage === "enviada" ? exact ? D(valor).minus(sum(pays, (p) => p.valor)).toDecimalPlaces(2).toNumber() : D(cobrancaSaldo(cob, pagamentos).saldo).times(share).toDecimalPlaces(2).toNumber() : 0;
+    const aberto = charged && stage === "enviada" ? exact ? D(valor).minus(sum(pays, (p) => p.valor)).toDecimalPlaces(2).toNumber() : D(cobrancaSaldo(cob, pagamentos).saldo).times(share).toDecimalPlaces(2).toNumber() : stage === "enviada" ? valor : 0;
     const recebidoPeriodo = sum(pays.filter((p) => (!f.de && !f.ate) || inPeriod(p.data, f.de, f.ate)), (p) => p.valor);
     out.push({ note, stage, cobranca: cob ?? null, valor, aberto, pagamentos: pays, recebidoPeriodo });
   }
@@ -147,7 +147,7 @@ export function pendencias(lines: DashLine[], recibos: Recibo[], devolucoes: { i
       if (l.note.semDocumento) out.push({ grupo: PENDENCIA_GRUPOS[3], ...base(l), valor: l.note.calculado ? l.valor : null, dias: daysSince(l.note.data_entrega, today) });
     }
     if (l.stage === "enviada") out.push({ grupo: PENDENCIA_GRUPOS[1], ...base(l), referencia: `NF ${l.note.numero} · cobrança #${l.cobranca?.numero ?? "—"}`, valor: l.aberto, dias: daysSince(l.cobranca?.enviada_em, today) });
-    if (!l.note.calculado && l.stage !== "paga" && l.stage !== "enviada" && l.note.entregue) out.push({ grupo: PENDENCIA_GRUPOS[2], ...base(l), valor: null, dias: daysSince(l.note.data_entrega, today) });
+    if (!l.note.calculado && l.stage !== "paga" && !l.cobranca && l.note.entregue) out.push({ grupo: PENDENCIA_GRUPOS[2], ...base(l), valor: null, dias: daysSince(l.note.data_entrega, today) });
   }
   for (const r of recibos) if (r.situacao === "nao_cobrado") out.push({ grupo: PENDENCIA_GRUPOS[4], referencia: `Recibo nº ${r.numero}`, fornecedor: "—", cliente: r.cliente, valor: r.valor, dias: daysSince(r.data_descarga, today) });
   for (const d of devolucoes) out.push({ grupo: PENDENCIA_GRUPOS[5], referencia: `Devolução D${d.controle}`, fornecedor: d.fornecedor || "—", cliente: d.cliente || "—", valor: null, dias: daysSince(d.created_at, today) });

@@ -21,6 +21,13 @@ const recibos: Recibo[] = [
 const lines = buildLines(notes, items, cobrancas, pagamentos, NO_FILTERS);
 
 describe("dashboard financeiro", () => {
+  it("Fugini recebida sem baixa não antecipa a receber; enviada sem cálculo fica sinalizada", () => {
+    const fugini = { fornecedor_cnpj: "00588458000707", recebida: true };
+    const ls = buildLines([note("a", { ...fugini, entregue: false, previsao: true }), note("b", fugini), note("c", { ...fugini, calculado: false })], [], [], [], NO_FILTERS);
+    expect(ls.map((l) => [l.stage, l.valor, l.aberto])).toEqual([["pendente", 0, 0], ["enviada", 100, 100], ["enviada", 0, 0]]);
+    expect(indicators(ls, [], NO_FILTERS).aReceber.valor).toBe(100);
+    expect(pendencias(ls, [], [], "2026-12-21").some((p) => p.grupo === "Cálculo de frete pendente" && p.nota_id === "nc")).toBe(true);
+  });
   it("total a receber = pendente de envio + enviado não recebido, sem o previsto", () => {
     const k = indicators(lines, filterRecibos(recibos, notes, NO_FILTERS), NO_FILTERS);
     expect(k.pendente).toEqual({ valor: 100, qtd: 2, semCalculo: 1 });
