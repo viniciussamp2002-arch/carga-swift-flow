@@ -13,7 +13,7 @@ const RouteMap = lazy(() => import("./LoadRouteLeaflet"));
 
 const STATE_PIN: Record<StopState, string> = { entregue: "route-pin-entregue", parcial: "route-pin-parcial", pendente: "route-pin-pendente", voltou: "route-pin-voltou" };
 
-/** Map icon on the load: opens the cities in the loading-map sequence, green once everything there is delivered. Read-only. */
+/** Map icon on the load: opens the cities last-loaded first, green once everything there is delivered. Read-only. */
 export function LoadRouteButton({ carga, notas, retornos }: { carga: { numero: number | string; status: string; situacao: string; mapa_layout?: unknown }; notas: RouteNote[]; retornos: RouteReturn[] }) {
   const [open, setOpen] = useState(false);
   const [focus, setFocus] = useState<{ seq: number; at: number } | null>(null);
@@ -41,7 +41,7 @@ export function LoadRouteButton({ carga, notas, retornos }: { carga: { numero: n
         <DialogHeader>
           <DialogTitle>Rota da carga #{carga.numero}</DialogTitle>
           <DialogDescription>
-            Cidades na sequência do mapa de carregamento, saindo de Teresina/PI. As linhas ligam as cidades em linha reta, não seguem a estrada.
+            Ordem de entrega: de baixo para cima no mapa de carregamento — o último carregado é o primeiro entregue. Saída de Teresina/PI. As linhas ligam as cidades em linha reta, não seguem a estrada.
           </DialogDescription>
         </DialogHeader>
         {stops.length === 0 ? <p className="text-sm text-muted-foreground">Esta carga ainda não tem notas.</p> : <>

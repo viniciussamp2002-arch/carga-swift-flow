@@ -268,5 +268,7 @@
 - [x] Cores de linha por cliente em Agendamentos nos temas novos — cinza neutro, amarelo da identidade e azul discreto; clássico preservado.
 
 ## Mapa da rota da carga — 20/12/2026
-- [x] Botão "Ver rota no mapa" dentro da carga: cidades numeradas na sequência do mapa de carregamento, saindo de Teresina, verdes quando todas as notas da cidade têm baixa, próxima parada destacada e lista das notas por cidade. Mapa gratuito, sem Google Maps.
+- [x] Botão "Ver rota no mapa" dentro da carga: cidades numeradas na ordem de entrega (inversa ao carregamento), saindo de Teresina, verdes quando todas as notas da cidade têm baixa, próxima parada destacada e lista das notas por cidade. Mapa gratuito, sem Google Maps.
 - [ ] Posição real do caminhão (plano futuro do dono) — depende de o celular do motorista enviar a localização; hoje o mapa só usa as baixas.
+
+- [x] Correção 21/12: rota de baixo para cima, último carregado primeiro entregue; carga 86 conferida começando em Campo Maior, sem mudar o carregamento salvo.

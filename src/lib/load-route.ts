@@ -27,7 +27,7 @@ export function findCoords(index: GeoIndex | null | undefined, cidade: string | 
 }
 
 /**
- * One stop per city, in the order of the load's saved map (`cargas.mapa_layout`), the same order shown in Cargas Montadas.
+ * One stop per city, reversing the load's saved loading map (`cargas.mapa_layout`): last loaded, first delivered.
  * Only office-confirmed deliveries (`entregue`) turn a note green; notes that came back (`carga_retornos`) stay in their
  * city without counting as a delivery. `onRoad` marks the first city that still has something to deliver as the next stop.
  */
@@ -38,7 +38,7 @@ export function routeStops(notes: RouteNote[], returns: RouteReturn[], layout: u
     ...notes.map((n) => ({ nota: n, outcome: (n.status === "entregue" ? "entregue" : "pendente") as NoteOutcome })),
     ...back.filter((r) => !linked.has(r.nota.id)),
   ];
-  const order = loadCities(rows.map((r) => r.nota), layout);
+  const order = loadCities(rows.map((r) => r.nota), layout).reverse();
   let nextTaken = false;
   return order.map((key, i) => {
     const mine = rows.filter((r) => cityKey(r.nota) === key);
