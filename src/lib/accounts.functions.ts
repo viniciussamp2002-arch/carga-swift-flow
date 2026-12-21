@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { normalizeCpf, validCpf } from "./cpf";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { canResetOfficePassword, officePasswordResetSchema } from "./account-password";
 
 async function hash(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -64,5 +65,30 @@ export const resetDriverPassword = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { password: data.password });
     if (error) throw new Error("Não foi possível redefinir a senha");
     await context.supabase.from("historico").insert({ entidade: "usuario", entidade_id: data.userId, acao: "recuperacao_acesso", descricao: data.motivo, user_id: context.userId });
+    return { ok: true };
+  });
+
+export const resetOfficePassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(officePasswordResetSchema)
+  .handler(async ({ data, context }) => {
+    const [{ data: role }, { data: actorProfile }] = await Promise.all([
+      context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "administrador").maybeSingle(),
+      context.supabase.from("profiles").select("status_acesso").eq("id", context.userId).maybeSingle(),
+    ]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: targetProfile }, { data: targetRoles }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id,tipo_acesso").eq("id", data.userId).maybeSingle(),
+      supabaseAdmin.from("user_roles").select("role").eq("user_id", data.userId),
+    ]);
+    if (!targetProfile) throw new Error("Usuário não encontrado");
+    const allowed = canResetOfficePassword(
+      { isAdmin: Boolean(role), statusAcesso: actorProfile?.status_acesso },
+      { tipo_acesso: targetProfile.tipo_acesso, roles: (targetRoles ?? []).map(r => r.role) },
+    );
+    if (!allowed) throw new Error("Acesso não autorizado para redefinir esta conta");
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { password: data.password });
+    if (error) throw new Error("Não foi possível redefinir a senha");
+    await context.supabase.from("historico").insert({ entidade: "usuario", entidade_id: data.userId, acao: "redefinicao_senha", descricao: data.motivo, user_id: context.userId });
     return { ok: true };
   });

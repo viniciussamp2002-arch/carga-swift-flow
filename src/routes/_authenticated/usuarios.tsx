@@ -1,5 +1,6 @@
 import { pageHead } from "@/lib/page-head";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/PageHeader";
@@ -8,8 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
-import { resetDriverPassword } from "@/lib/accounts.functions";
+import { resetDriverPassword, resetOfficePassword } from "@/lib/accounts.functions";
+import { isDriverAccount } from "@/lib/account-password";
 import { fmtDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/usuarios")({
@@ -21,6 +25,12 @@ function UsersPage() {
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
   const reset = useServerFn(resetDriverPassword);
+  const resetOffice = useServerFn(resetOfficePassword);
+  const [resetTarget, setResetTarget] = useState<{ id: string; nome: string; email: string | null } | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetReason, setResetReason] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const { data: users = [] } = useQuery({
     queryKey: ["users-all"],
@@ -60,10 +70,33 @@ function UsersPage() {
   });
 
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
+  const closeResetDialog = () => {
+    setResetTarget(null);
+    setNewPassword("");
+    setConfirmPassword("");
+    setResetReason("");
+  };
+  const handleOfficeReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    if (newPassword.length < 8) { toast.error("A senha deve ter pelo menos 8 caracteres"); return; }
+    if (newPassword !== confirmPassword) { toast.error("As senhas não coincidem"); return; }
+    if (resetReason.trim().length < 3) { toast.error("Informe uma justificativa"); return; }
+    setSavingPassword(true);
+    try {
+      await resetOffice({ data: { userId: resetTarget.id, password: newPassword, motivo: resetReason.trim() } });
+      toast.success("Senha redefinida com sucesso");
+      closeResetDialog();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível redefinir a senha");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
   return (
     <div>
       <PageHeader title="Usuários" subtitle="Gestão de acessos e perfis" />
-      <div className="bg-card border rounded-md overflow-hidden">
+      <div className="bg-card border rounded-md overflow-x-auto">
         <table className="table-erp">
           <thead><tr><th>Nome</th><th>E-mail</th><th>Criado em</th><th>Perfil</th><th>Motorista vinculado</th><th>Acesso</th><th>Recuperação</th></tr></thead>
           <tbody>
@@ -90,12 +123,46 @@ function UsersPage() {
                   ) : "—"}
                 </td>
                 <td><Select value={u.status_acesso} onValueChange={async status => { const { error } = await supabase.rpc("gerenciar_acesso", { _user: u.id, _status: status, _role: u.roles[0] ?? (u.tipo_acesso === "motorista" ? "motorista" : "consulta") }); if (error) toast.error(error.message); else { toast.success("Acesso atualizado"); qc.invalidateQueries(); } }}><SelectTrigger className="w-36"><SelectValue /></SelectTrigger><SelectContent>{["pendente","ativo","inativo"].map(st => <SelectItem key={st} value={st}>{st}</SelectItem>)}</SelectContent></Select></td>
-                <td>{(u.tipo_acesso === "motorista" || u.roles.includes("motorista")) && <Button variant="outline" size="sm" onClick={async () => { const password = window.prompt("Nova senha (mínimo 8 caracteres). Confirme a identidade do motorista antes."); if (!password) return; const motivo = window.prompt("Justificativa da recuperação de acesso"); if (!motivo) return; try { await reset({ data: { userId: u.id, password, motivo } }); toast.success("Acesso por CPF habilitado e senha redefinida"); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível redefinir a senha"); } }}>Acesso por CPF / senha</Button>}</td>
+                <td>
+                  {isDriverAccount(u) ? (
+                    <Button variant="outline" size="sm" onClick={async () => { const password = window.prompt("Nova senha (mínimo 8 caracteres). Confirme a identidade do motorista antes."); if (!password) return; const motivo = window.prompt("Justificativa da recuperação de acesso"); if (!motivo) return; try { await reset({ data: { userId: u.id, password, motivo } }); toast.success("Acesso por CPF habilitado e senha redefinida"); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível redefinir a senha"); } }}>Acesso por CPF / senha</Button>
+                  ) : (
+                    <Button variant="outline" size="sm" onClick={() => setResetTarget({ id: u.id, nome: u.nome ?? "Usuário", email: u.email ?? null })}>Redefinir senha</Button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <Dialog open={Boolean(resetTarget)} onOpenChange={(open) => { if (!open && !savingPassword) closeResetDialog(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Redefinir senha</DialogTitle>
+            <DialogDescription>
+              {resetTarget ? `${resetTarget.nome}${resetTarget.email ? ` (${resetTarget.email})` : ""}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleOfficeReset} className="space-y-3">
+            <div>
+              <Label htmlFor="office-new-password" className="text-xs">Nova senha (mínimo 8 caracteres)</Label>
+              <Input id="office-new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} maxLength={128} autoComplete="new-password" />
+            </div>
+            <div>
+              <Label htmlFor="office-confirm-password" className="text-xs">Confirmar nova senha</Label>
+              <Input id="office-confirm-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} maxLength={128} autoComplete="new-password" />
+            </div>
+            <div>
+              <Label htmlFor="office-reset-reason" className="text-xs">Justificativa</Label>
+              <Input id="office-reset-reason" value={resetReason} onChange={(e) => setResetReason(e.target.value)} required minLength={3} maxLength={300} placeholder="Ex.: Solicitação do usuário" />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closeResetDialog} disabled={savingPassword}>Cancelar</Button>
+              <Button type="submit" disabled={savingPassword}>{savingPassword ? "Salvando..." : "Salvar nova senha"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
