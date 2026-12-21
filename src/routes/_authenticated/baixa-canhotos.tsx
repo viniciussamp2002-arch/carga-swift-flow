@@ -85,7 +85,7 @@ function BaixaCanhotosPage() {
     const ok = found.filter((n) => canOfficeDeliverNote(n));
     if (ok.length === 1) return pick(ok[0]);
     if (ok.length > 1) return setOptions(ok);
-    toast.error(found.some((n) => n.status === "entregue") ? `NF ${typed} já está entregue` : found.length ? `NF ${typed} ainda não saiu para entrega` : `Nenhuma nota ${typed} aguardando baixa`);
+    toast.error(found.some((n) => n.status === "entregue") ? `NF ${typed} já está entregue` : found.length ? `NF ${typed} não pode receber baixa agora` : `Nenhuma nota ${typed} aguardando baixa`);
     inputRef.current?.select();
   }
 

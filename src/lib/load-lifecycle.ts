@@ -46,12 +46,21 @@ export function notesRemovableFromOutboundLoad(notes: NotaComCarga[]) {
     && ["separacao", "carregamento"].includes(String(n.cargas?.status))
     && ["separacao", "carregamento"].includes(String(n.status)));
 }
-/** Baixa manual pelo escritório: nota sem carga, ou nota de carga ativa que já saiu (em rota ou finalizada). */
+/** Baixa manual pelo escritório: nota sem carga ou nota de qualquer carga ativa, mesmo antes de a carga sair (decisão do dono em 21/12/2026). */
 export function canOfficeDeliverNote(n: NotaComCarga) {
   // A refused note (devolvida) is frozen until its refatura or until the refusal is undone.
   if (n.status === "entregue" || n.status === "devolvida") return false;
   if (!n.carga_id) return true;
-  return n.cargas?.situacao === "ativa" && ["em_rota", "finalizada"].includes(String(n.cargas?.status));
+  return n.cargas?.situacao === "ativa";
+}
+/** Why the office cannot deliver this note right now, in the owner's words; null when the delivery is allowed. Mirrors `baixa_direta_entrega`. */
+export function officeDeliveryBlock(n: NotaComCarga & { recebida?: boolean | null }): string | null {
+  if (n.status === "entregue") return "Esta nota já está entregue.";
+  if (n.status === "devolvida") return "Nota recusada na entrega: registre a refatura ou desfaça a recusa antes da baixa.";
+  if (n.recebida === false) return "A nota ainda não foi recebida no depósito.";
+  if (!n.carga_id) return null;
+  if (n.cargas?.situacao !== "ativa") return "A carga de saída desta nota não está ativa.";
+  return null;
 }
 export function validateLoadAction(action: LoadAction, reason: string, inspection: LoadInspection) {
   if (!reason.trim()) throw new Error("Informe a justificativa");

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Crop, Trash2, Upload } from "lucide-react";
+import { PhotoAdjust } from "@/components/PhotoAdjust";
 import { useAuth } from "@/hooks/useAuth";
 import { deliverFromOffice, officeDeliveryReady } from "@/lib/office-delivery";
 import { canOfficeDeliverNote } from "@/lib/load-lifecycle";
@@ -28,7 +29,17 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
   const [recibo, setRecibo] = useState(false);
   const [etapaRecibo, setEtapaRecibo] = useState(false);
   const [recusa, setRecusa] = useState(false);
-  useEffect(() => { if (open) { setData(hoje()); setMotorista(""); setVeiculo(""); setFile(null); setObs(""); setRecibo(false); setEtapaRecibo(false); setRecusa(false); } }, [open, nota?.id]);
+  const [ajuste, setAjuste] = useState(false);
+  const [sobre, setSobre] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const escolher = (f: File | null | undefined) => {
+    if (!f) return;
+    if (!/^(image\/|application\/pdf)/.test(f.type)) { toast.error("Envie foto ou PDF"); return; }
+    if (f.size > 15 * 1024 * 1024) { toast.error("Arquivo acima de 15 MB"); return; }
+    setFile(f);
+  };
+  const soltar = (e: DragEvent) => { e.preventDefault(); setSobre(false); if (!busy) escolher(e.dataTransfer.files[0]); };
+  useEffect(() => { if (open) { setData(hoje()); setMotorista(""); setVeiculo(""); setFile(null); setObs(""); setRecibo(false); setEtapaRecibo(false); setRecusa(false); setAjuste(false); setSobre(false); } }, [open, nota?.id]);
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const { data: mots = [] } = useQuery({ queryKey: ["baixa-motoristas"], enabled: open, queryFn: async () => (await supabase.from("motoristas").select("id,nome,ativo").eq("ativo", true).order("nome")).data ?? [] });
@@ -72,9 +83,13 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>Dar baixa de entrega</DialogTitle></DialogHeader>
-        <div className="grid gap-3 text-sm">
+      <DialogContent className="max-w-lg max-h-[95vh] overflow-y-auto" onDragOver={(e) => { if (!ajuste) { e.preventDefault(); setSobre(true); } }} onDragLeave={() => setSobre(false)} onDrop={(e) => { if (!ajuste) soltar(e); }}>
+        <DialogHeader><DialogTitle>{ajuste ? `Ajustar foto — NF ${nota?.numero}` : "Dar baixa de entrega"}</DialogTitle></DialogHeader>
+        {/* Only the picture changes here; the delivery form keeps what was typed. */}
+        {ajuste && file && <PhotoAdjust file={file} retakeLabel="Trocar foto"
+          onUse={(blob) => { setFile(blob instanceof File ? blob : new File([blob], `canhoto-NF-${nota?.numero}.jpg`, { type: "image/jpeg" })); setAjuste(false); }}
+          onRetake={() => { setAjuste(false); setFile(null); picker.current?.click(); }} onCancel={() => setAjuste(false)} />}
+        <div className={ajuste ? "hidden" : "grid gap-3 text-sm"}>
           <div className="grid grid-cols-3 gap-2 rounded-md border bg-muted/40 p-2">
             <div><div className="text-xs text-muted-foreground">NF</div><b className="font-mono">{nota?.numero}</b></div>
             <div><div className="text-xs text-muted-foreground">Cliente</div><b>{nota?.cliente}</b></div>
@@ -98,18 +113,29 @@ export function BaixaDiretaDialog({ nota, open, onClose, userId }: { nota: any; 
               <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
               <SelectContent>{(veics as any[]).map((v) => <SelectItem key={v.id} value={v.id}>{v.placa} — {v.modelo}</SelectItem>)}</SelectContent>
             </Select></div>}
-          <div><Label>Canhoto assinado (foto ou PDF, opcional)</Label><Input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          {preview && file && (file.type === "application/pdf"
-            ? <a className="text-primary underline" href={preview} target="_blank" rel="noreferrer">Visualizar PDF anexado</a>
-            : <img src={preview} alt="Prévia do canhoto" className="max-h-56 rounded border object-contain" />)}
+          <div><Label htmlFor="baixa-canhoto">Canhoto assinado (foto ou PDF, opcional)</Label>
+            <input id="baixa-canhoto" ref={picker} type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => { escolher(e.target.files?.[0]); e.target.value = ""; }} />
+            {!file && <button type="button" data-testid="baixa-soltar" onClick={() => picker.current?.click()} className={`flex w-full flex-col items-center gap-1 rounded-md border-2 border-dashed p-4 text-center text-muted-foreground hover:bg-muted/60 ${sobre ? "border-primary bg-muted" : "border-border"}`}>
+              <Upload className="h-5 w-5" /><span>Arraste a foto para cá ou toque para escolher</span></button>}
+            {preview && file && <div className={`rounded-md border p-2 ${sobre ? "border-primary bg-muted" : ""}`}>
+              {file.type === "application/pdf"
+                ? <a className="text-primary underline" href={preview} target="_blank" rel="noreferrer">Visualizar PDF anexado</a>
+                : <img src={preview} alt="Prévia do canhoto" className="mx-auto max-h-56 rounded object-contain" />}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {file.type.startsWith("image/") && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setAjuste(true)}><Crop className="h-4 w-4" />Girar ou recortar</Button>}
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => picker.current?.click()}><Upload className="h-4 w-4" />Trocar</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setFile(null)}><Trash2 className="h-4 w-4" />Remover</Button>
+              </div>
+            </div>}
+          </div>
           <div><Label>Observação</Label><Textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} /></div>
           <label className="flex items-center gap-2 rounded-md border bg-card p-2"><input type="checkbox" className="h-4 w-4" checked={recibo} onChange={(e) => setRecibo(e.target.checked)} />Esta entrega possui recibo de descarga no cliente</label>
         </div>
-        <DialogFooter>
+        {!ajuste && <DialogFooter>
           {cargaId && nota?.status === "em_rota" && <Button variant="outline" className="sm:mr-auto text-destructive-ink" disabled={busy} onClick={() => setRecusa(true)}>Cliente recusou</Button>}
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancelar</Button>
           <Button disabled={!ok} onClick={confirmar}>{busy ? "Registrando…" : recibo ? "Confirmar baixa e lançar recibo" : "Confirmar baixa de entrega"}</Button>
-        </DialogFooter>
+        </DialogFooter>}
       </DialogContent>
     </Dialog>
   );

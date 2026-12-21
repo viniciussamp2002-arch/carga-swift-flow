@@ -252,7 +252,7 @@ function AgendamentosPage() {
           {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis, sem carga e fora de planejamento" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
             <PlanejarButton notas={selNotas} onDone={() => setMarc(new Set())} />
             <Button size="sm" variant="outline" className="h-8" disabled={selNotas.length !== 1 || !canOfficeDeliverNote(selNotas[0])}
-              title={selNotas.length !== 1 ? "Selecione uma nota por vez para dar baixa" : !canOfficeDeliverNote(selNotas[0]) ? (selNotas[0].status === "entregue" ? "Nota já entregue" : "Nota em carga que ainda não saiu: coloque a carga em rota ou retire a nota da carga") : undefined}
+              title={selNotas.length !== 1 ? "Selecione uma nota por vez para dar baixa" : !canOfficeDeliverNote(selNotas[0]) ? (selNotas[0].status === "entregue" ? "Nota já entregue" : "A carga desta nota não está ativa") : undefined}
               onClick={() => setBaixaNota(selNotas[0])}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Dar baixa de entrega</Button></>}
           <Button size="sm" variant="ghost" className="h-8" onClick={() => setMarc(new Set())}><X className="h-3.5 w-3.5 mr-1" />Limpar</Button>
         </div>

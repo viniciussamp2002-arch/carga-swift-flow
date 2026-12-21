@@ -27,7 +27,7 @@ describe("portal mobile do escritório", () => {
   it("impede baixa duplicada e nota fora de condição", () => {
     expect(deliveryBlock(notes[2]!)).toMatch(/já está entregue/);
     expect(deliveryBlock({ ...notes[0]!, recebida: false })).toMatch(/não recebida/);
-    expect(deliveryBlock({ ...notes[0]!, carga_id: "x", cargas: { status: "montagem", situacao: "ativa" } })).toMatch(/ainda não saiu/);
+    expect(deliveryBlock({ ...notes[0]!, carga_id: "x", cargas: { status: "montagem", situacao: "ativa" } })).toBeNull();
     expect(deliveryBlock({ ...notes[0]!, carga_id: "x", cargas: { status: "em_rota", situacao: "ativa" } })).toBeNull();
     expect(deliveryBlock(notes[0]!)).toBeNull();
   });

@@ -12,7 +12,7 @@ const START: Quad = [{ x: 0.04, y: 0.04 }, { x: 0.96, y: 0.04 }, { x: 0.96, y: 0
  * Scanner-style step right after a photo is taken: quarter-turn rotation and four draggable corners.
  * Only the picture changes; `onUse` receives the adjusted JPEG (or the untouched file when nothing was changed).
  */
-export function PhotoAdjust({ file, onUse, onRetake, onCancel }: { file: File; onUse: (blob: Blob) => void; onRetake: () => void; onCancel: () => void }) {
+export function PhotoAdjust({ file, onUse, onRetake, onCancel, retakeLabel = "Refazer" }: { file: File; onUse: (blob: Blob) => void; onRetake: () => void; onCancel: () => void; retakeLabel?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -96,7 +96,7 @@ export function PhotoAdjust({ file, onUse, onRetake, onCancel }: { file: File; o
       <Button variant="outline" className="h-12 text-base" disabled={!size || busy} onClick={() => setQuad(FULL_QUAD)}><Maximize className="h-5 w-5" />Foto inteira</Button>
     </div>}
     <div className="grid grid-cols-2 gap-3">
-      <Button variant="outline" className="h-14 text-base" disabled={busy} onClick={onRetake}><RotateCcw className="h-5 w-5" />Refazer</Button>
+      <Button variant="outline" className="h-14 text-base" disabled={busy} onClick={onRetake}><RotateCcw className="h-5 w-5" />{retakeLabel}</Button>
       <Button className="h-14 text-base" disabled={busy || (!failed && (!size || !valid))} onClick={() => void use()}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}Usar esta foto</Button>
     </div>
     <Button variant="ghost" className="w-full h-12" disabled={busy} onClick={onCancel}>Cancelar</Button>

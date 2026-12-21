@@ -20,6 +20,9 @@ import { CARGA_STATUS_LABEL, NOTA_STATUS_LABEL, fmtBRL, fmtDate, fmtDateTime, fm
 import { toast } from "sonner";
 import { noteStatusLabel, refusalStage } from "@/lib/refusal";
 import { RefaturaDialog } from "@/components/Refusal";
+import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
+import { officeDeliveryBlock } from "@/lib/load-lifecycle";
+import { CheckCircle2 } from "lucide-react";
 
 /** Discreet underlined NF number that opens the shared consultation panel; identified by the note id, never by number alone. */
 export function NotaLink({ id, numero, className = "" }: { id: string | null | undefined; numero: string | number | null | undefined; className?: string }) {
@@ -81,13 +84,14 @@ function RefaturaInfo({ nota, canWrite }: { nota: any; canWrite: boolean }) {
 }
 
 function NotaResumo({ id }: { id: string }) {
-  const { canFinance, canWrite } = useAuth();
+  const { canFinance, canWrite, user } = useAuth();
+  const [baixa, setBaixa] = useState(false);
   const alias = useClientAliases();
   const supplierName = useSupplierNames();
   const { data: n, isPending } = useQuery({
     queryKey: ["consulta-nota", id],
     queryFn: async () => {
-      const r = await supabase.from("notas_fiscais").select("*, entrada:carga_entrada_id(numero_transporte,transportadora,fornecedor,data_chegada), carga:carga_id(id,numero,status,placa,conferente,motoristas:motorista_id(nome),veiculos:veiculo_id(placa,modelo)), agendamentos(*), entregas(*), ocorrencias(*)").eq("id", id).maybeSingle();
+      const r = await supabase.from("notas_fiscais").select("*, entrada:carga_entrada_id(numero_transporte,transportadora,fornecedor,data_chegada), carga:carga_id(id,numero,status,situacao,placa,conferente,motoristas:motorista_id(nome),veiculos:veiculo_id(placa,modelo)), agendamentos(*), entregas(*), ocorrencias(*)").eq("id", id).maybeSingle();
       if (r.error) throw r.error;
       return r.data as any;
     },
@@ -108,9 +112,16 @@ function NotaResumo({ id }: { id: string }) {
   const nome = alias(n.cliente, n.cnpj_destinatario);
   const entrega = [...(n.entregas ?? [])].filter((e: any) => e.resultado === "entregue").sort((a: any, b: any) => b.data_evento.localeCompare(a.data_evento))[0];
   const ag = n.agendamentos?.[0] ?? (Array.isArray(n.agendamentos) ? null : n.agendamentos);
+  const bloqueio = officeDeliveryBlock({ status: n.status, carga_id: n.carga_id, cargas: n.carga, recebida: n.recebida });
   const local = n.status === "devolvida" ? "Voltou recusada na entrega" : n.status === "entregue" ? "Entregue" : n.carga_id ? `Montada na carga #${n.carga?.numero}` : n.recebida ? "No depósito" : "Em trânsito (carga de entrada)";
   return <div>
     <SheetHeader><SheetTitle>NF {n.numero}{n.serie ? ` · série ${n.serie}` : ""}</SheetTitle></SheetHeader>
+    {/* Same dialog and RPC as every other screen, so a note hidden inside a grouped row can still be delivered. */}
+    {canWrite && user && n.status !== "entregue" && <div className="mt-3">
+      <Button size="sm" disabled={!!bloqueio} onClick={() => setBaixa(true)}><CheckCircle2 className="h-4 w-4" />Dar baixa nesta nota</Button>
+      {bloqueio && <p className="mt-1 text-xs text-muted-foreground">{bloqueio}</p>}
+      {baixa && <BaixaDiretaDialog nota={n} open userId={user.id} onClose={() => setBaixa(false)} />}
+    </div>}
     <Sec title="Informações gerais">
       <div className="grid sm:grid-cols-2 gap-1">
         <KV k="Chave de acesso" v={<span className="font-mono text-xs">{n.chave_nfe ?? "—"}</span>} />

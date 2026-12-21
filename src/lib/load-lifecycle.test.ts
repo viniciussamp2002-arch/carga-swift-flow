@@ -97,9 +97,9 @@ describe("baixa manual de entrega pelo escritório", () => {
   it("permite nota sem carga", () => expect(canOfficeDeliverNote({ status: "disponivel", carga_id: null })).toBe(true));
   it("permite nota de carga em rota", () => expect(canOfficeDeliverNote(emCarga("em_rota"))).toBe(true));
   it("permite nota pendente de carga finalizada", () => expect(canOfficeDeliverNote(emCarga("finalizada", "ativa", "nao_entregue"))).toBe(true));
-  it("bloqueia carga que ainda não saiu", () => {
-    expect(canOfficeDeliverNote(emCarga("separacao"))).toBe(false);
-    expect(canOfficeDeliverNote(emCarga("carregamento"))).toBe(false);
+  it("permite carga que ainda não saiu", () => {
+    expect(canOfficeDeliverNote(emCarga("separacao"))).toBe(true);
+    expect(canOfficeDeliverNote(emCarga("carregamento"))).toBe(true);
   });
   it("bloqueia carga cancelada ou excluída", () => {
     expect(canOfficeDeliverNote(emCarga("em_rota", "cancelada"))).toBe(false);
@@ -115,5 +115,21 @@ describe("nota reservada em planejamento", () => {
   });
   it("não permite baixa de entrega em nota recusada", () => {
     expect(canOfficeDeliverNote({ status: "devolvida", carga_id: null })).toBe(false);
+  });
+});
+
+describe("officeDeliveryBlock", () => {
+  it("libera nota recebida sem carga e nota de carga em rota", async () => {
+    const { officeDeliveryBlock } = await import("./load-lifecycle");
+    expect(officeDeliveryBlock({ status: "disponivel", carga_id: null, recebida: true })).toBeNull();
+    expect(officeDeliveryBlock({ status: "em_rota", carga_id: "c", cargas: { status: "em_rota", situacao: "ativa" }, recebida: true })).toBeNull();
+  });
+  it("explica cada bloqueio", async () => {
+    const { officeDeliveryBlock } = await import("./load-lifecycle");
+    expect(officeDeliveryBlock({ status: "entregue", carga_id: null })).toMatch(/já está entregue/);
+    expect(officeDeliveryBlock({ status: "devolvida", carga_id: null })).toMatch(/recusada/);
+    expect(officeDeliveryBlock({ status: "disponivel", carga_id: null, recebida: false })).toMatch(/não foi recebida/);
+    expect(officeDeliveryBlock({ status: "separacao", carga_id: "c", cargas: { status: "separacao", situacao: "ativa" }, recebida: true })).toBeNull();
+    expect(officeDeliveryBlock({ status: "em_rota", carga_id: "c", cargas: { status: "em_rota", situacao: "cancelada" }, recebida: true })).toMatch(/não está ativa/);
   });
 });

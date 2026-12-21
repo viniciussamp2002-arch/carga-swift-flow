@@ -276,3 +276,8 @@
 ## Atualização de foto do canhoto — 21/12/2026
 - [x] Botão Atualizar foto na aba Canhotos, prévia e motivo; versões preservadas e consultas atualizadas sem refazer baixa ou financeiro.
 - [x] Janela, prévia, salvar, cancelar e concorrência conferidos no computador e no celular com respostas simuladas; consulta sem botão; 6 testes passaram. Nenhum canhoto real da equipe foi substituído.
+
+## Baixa pela aba lateral da nota — 21/12/2026
+- [x] Botão "Dar baixa nesta nota" na aba lateral aberta pelo número da NF; foto arrastável, com girar e recortar (vale em todas as janelas de baixa).
+- [x] Baixa liberada também para nota em carga que ainda não saiu (separação/carregamento) — resposta do dono em 21/12; conferida no banco com teste desfeito.
+- Conferido no computador e no celular com respostas simuladas; nenhuma nota real recebeu baixa.

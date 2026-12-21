@@ -47,7 +47,7 @@ export function BaixaAgrupadaDialog({ romaneio, notaIds, userId, alias, onClose 
       return out;
     },
   });
-  const bloqueio = (n: any) => (n.status === "entregue" ? "Já entregue" : !n.recebida ? "Aguardando disponibilidade física" : !canOfficeDeliverNote(n) ? "A carga ainda não saiu" : null);
+  const bloqueio = (n: any) => (n.status === "entregue" ? "Já entregue" : !n.recebida ? "Aguardando disponibilidade física" : !canOfficeDeliverNote(n) ? "A carga desta nota não está ativa" : null);
   const { byNote, unmatched } = useMemo(() => assignGroupedProofs(fotos.map((f) => f.lidos), notas), [fotos, notas]);
   const marcada = (n: any) => !bloqueio(n) && (marca[n.id] ?? byNote[n.id] !== undefined);
   const fotoDaNota = (n: any): Foto | undefined => fotos.find((f) => f.id === fotoDe[n.id]) ?? (byNote[n.id] !== undefined ? fotos[byNote[n.id] ?? 0] : fotos[0]);
