@@ -25,6 +25,7 @@ import { PalletPending } from "@/components/PalletBilling";
 import { CaruplastPending, CaruplastReprint } from "@/components/CaruplastBilling";
 import { CARUPLAST_EMPTY, isCaruplastSupplier, type CaruplastQty } from "@/lib/caruplast-billing";
 import { billingLayout, buildItalacExcelRows, buildPaquetaExcelRows, isItalacSupplier, isPaquetaSupplier, paquetaExcelTotals } from "@/lib/supplier-billing";
+import { FAR_LINHARES_PRINT_COLUMNS, farLinharesPercent, isFarLinharesSupplier, openFarLinharesSheet } from "@/lib/far-linhares-billing";
 import { EditableFreight } from "@/components/ManualFreight";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
 import { useAuth } from "@/hooks/useAuth";
@@ -173,6 +174,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const qc = useQueryClient();
   const alias = useClientAliases();
   const lopesPrint = usePrintColumns("financeiro-lopes", LOPES_PRINT_COLUMNS);
+  const farLinharesPrint = usePrintColumns("financeiro-far-linhares", FAR_LINHARES_PRINT_COLUMNS);
   const [tab, setTab] = useState<"pendente" | "enviada" | "paga">("pendente");
   const [sel, setSel] = useState<string[]>([]);
   const [f, setF] = useState({ de: "", ate: "", busca: "" });
@@ -204,6 +206,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const isLopes = isLopesSupplier(supplierCnpj);
   const isNorsal = (supplierCnpj ?? "").replace(/\D/g, "") === "08249021001129";
   const isUrbanoSaoGabriel = isUrbanoSaoGabrielSupplier(supplierCnpj);
+  const isFarLinhares = isFarLinharesSupplier(supplierCnpj);
+  const hideServices = isPaqueta || isFarLinhares;
   const withServiceTotal = isLopes || isNorsal || isUrbanoSaoGabriel;
   const amounts = (r: FinRow & { raw: any }) => lopesAmounts(r.raw.notas_fiscais?.id, r.calculado ? r.valor_frete : null, data.services.manual, data.services.recibos);
   const forn = mine.find((r) => r.raw.fornecedores)?.raw.fornecedores;
@@ -227,7 +231,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   };
   const list = sortRows(applyColumnFilters(pend, cf, get), sort, get, { entrega: (r) => Date.parse(r.data_entrega || "1970-01-01") });
   const th = (key: string, label: string) => <FilterTh label={label} colKey={key} options={() => cascadeOptions(pend, cf, get, key)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
-  const selRows = isPaqueta || withServiceTotal ? mine.filter((r) => sel.includes(r.id) && stageOf(r) === "pendente") : pend.filter((r) => sel.includes(r.id));
+  const selRows = isPaqueta || withServiceTotal || isFarLinhares ? mine.filter((r) => sel.includes(r.id) && stageOf(r) === "pendente") : pend.filter((r) => sel.includes(r.id));
   const selTotal = selRows.reduce((s, r) => s + (withServiceTotal ? amounts(r).total ?? 0 : r.valor_frete), 0);
   const selPending = selRows.some((r) => !r.calculado);
   function printLopes() {
@@ -237,6 +241,15 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       const a = amounts(r);
       return { nf: String(n.numero), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", cidade: `${n.cidade ?? ""}/${n.uf ?? ""}`, entrega: d(r.data_entrega), peso: Number(n.peso ?? 0), valorNf: Number(n.valor ?? 0), doc: data.docs.get(n.id)?.numero ?? "", frete: a.frete ?? 0, descarga: a.descarga, diaria: a.diaria, total: a.total ?? 0 };
     }), lopesPrint.selected);
+    if (!ok) toast.error("Permita pop-ups para imprimir a folha");
+  }
+  function printFarLinhares() {
+    if (!selRows.length || selPending) return;
+    const ok = openFarLinharesSheet(nome, selRows.map((r) => {
+      const n = r.raw.notas_fiscais;
+      const valorNf = Number(n.valor ?? 0);
+      return { nf: String(n.numero), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", cidade: `${n.cidade ?? ""}/${n.uf ?? ""}`, entrega: d(r.data_entrega), peso: Number(n.peso ?? 0), valorNf, percentual: farLinharesPercent(valorNf, r.valor_frete, r.raw.calculos_frete?.memoria, r.raw.valor_manual), frete: r.valor_frete };
+    }), farLinharesPrint.selected);
     if (!ok) toast.error("Permita pop-ups para imprimir a folha");
   }
   function exportItalacExcel() {
@@ -330,10 +343,11 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         {isItalac && <Button variant="outline" disabled={!list.length} onClick={exportItalacExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
         {isPaqueta && <Button variant="outline" disabled={!sel.length || selPending} title={selPending ? "Há nota selecionada com cálculo de frete pendente" : "Exportar somente as notas selecionadas"} onClick={exportPaquetaExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
         {isLopes && selRows.length > 0 && <Button variant="outline" disabled={selPending || busy} onClick={() => lopesPrint.ask(printLopes)}><Printer className="h-4 w-4 mr-1" />Imprimir folha</Button>}
+        {isFarLinhares && selRows.length > 0 && <Button variant="outline" disabled={selPending || busy} onClick={() => farLinharesPrint.ask(printFarLinhares)}><Printer className="h-4 w-4 mr-1" />Imprimir folha</Button>}
         {!isFugini && <Button disabled={!sel.length || selPending || busy} onClick={() => setSend(true)}>Marcar como enviada</Button>}
       </div>
       <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
-        <thead><tr>{!isFugini && <th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>}{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}<th className="text-right">Peso</th><th className="text-right">Valor NF</th>{!isPaqueta && th("doc", "CT-e / NFS-e")}{!withServiceTotal && <th className="text-right">Frete</th>}{!isPaqueta && <><th className="text-right">Descarga</th><th className="text-right">Diária</th></>}{withServiceTotal && <th className="text-right">Frete total</th>}</tr></thead>
+        <thead><tr>{!isFugini && <th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>}{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}<th className="text-right">Peso</th><th className="text-right">Valor NF</th>{!isPaqueta && th("doc", "CT-e / NFS-e")}{!withServiceTotal && <th className="text-right">Frete</th>}{!hideServices && <><th className="text-right">Descarga</th><th className="text-right">Diária</th></>}{withServiceTotal && <th className="text-right">Frete total</th>}</tr></thead>
         <tbody>{list.map((r) => { const n = r.raw.notas_fiscais;
           const freightCell = <td className="text-right">{r.calculado ? r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-tint-foreground font-semibold">Cálculo pendente</span>}</td>;
           return <tr key={r.id}>
@@ -342,10 +356,10 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
           <td className="text-right">{fmtNum(n?.peso, 2)}{Number(r.raw.calculos_frete?.memoria?.peso_devolvido) > 0 && <div className="text-[10px] text-muted-foreground" title="Peso original − peso devolvido">líq. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_liquido), 2)} (dev. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_devolvido), 2)})</div>}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
           {!isPaqueta && <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>}
           {!withServiceTotal && freightCell}
-          {!isPaqueta && <ServiceCells notas={[{ id: n?.id, numero: String(n?.numero ?? "") }]} services={withServiceTotal ? { manual: data.services.manual, recibos: lopesReceipts(n.id, data.services.recibos) } : data.services} />}
+          {!hideServices && <ServiceCells notas={[{ id: n?.id, numero: String(n?.numero ?? "") }]} services={withServiceTotal ? { manual: data.services.manual, recibos: lopesReceipts(n.id, data.services.recibos) } : data.services} />}
           {withServiceTotal && <td className="text-right" title={isNorsal ? "Frete original + descarga + diária. Serviços não alteram a base do imposto do frete." : "Frete base + descarga + diária"}>{r.calculado ? <><b>{fmtBRL(amounts(r).total)}</b><div className="text-[10px] text-muted-foreground">{isNorsal ? "Frete original: " : "Base: "}{r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button>}</div></> : <span className="text-warning-tint-foreground font-semibold">Cálculo pendente</span>}</td>}
         </tr>; })}
-          {!list.length && <tr><td colSpan={isPaqueta ? 8 : 11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
+          {!list.length && <tr><td colSpan={isPaqueta ? 8 : isFarLinhares ? 9 : 11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
       </table></div>
     </>}
     {perDocument && tab !== "pendente" && <PiracanjubaSent key={tab} lines={sentLines} rows={mine} dff={data.dff} paid={tab === "paga"} onReverse={(p) => setReverse({ p, motivo: "" })} onUndo={(c) => setUndo({ c, motivo: "" })} onFile={openFile} />}
@@ -375,6 +389,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       </tbody></table></div>
     </>}
     <PrintColumnsDialog cols={lopesPrint} />
+    <PrintColumnsDialog cols={farLinharesPrint} />
     <Dialog open={send} onOpenChange={(o) => !busy && setSend(o)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Marcar cobrança como enviada</DialogTitle></DialogHeader>
       <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(layout === "tabela" ? sendTable.total : selTotal + (layout === "pallet" ? sendExtras.carrada + sendExtras.descarga : 0))}</b></p>
       {layout === "pallet" && <p className="text-xs text-muted-foreground">Frete {fmtBRL(selTotal)} · descarga no cliente {fmtBRL(sendExtras.descarga)} · frete indústria → depósito {fmtBRL(sendExtras.carrada)}</p>}
