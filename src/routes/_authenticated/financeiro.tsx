@@ -33,7 +33,7 @@ import { chargedItemValue, cobrancaSaldo, financeStage, isFuginiSupplier, inPeri
 import { BILLING_DOC_LABEL, suggestBillingDocument } from "@/lib/billing-doc";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
 import { tabularPdf, downloadBlob } from "@/lib/occurrence-pdf";
-import { isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesReceipts, LOPES_PRINT_COLUMNS, openLopesSheet } from "@/lib/lopes-billing";
+import { isUrbanoSaoGabrielSupplier, isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesReceipts, LOPES_PRINT_COLUMNS, openLopesSheet } from "@/lib/lopes-billing";
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 import { matchesSupplierFinanceStatus } from "@/lib/supplier-finance-filter";
 
@@ -203,7 +203,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const isPaqueta = isPaquetaSupplier(supplierCnpj);
   const isLopes = isLopesSupplier(supplierCnpj);
   const isNorsal = (supplierCnpj ?? "").replace(/\D/g, "") === "08249021001129";
-  const withServiceTotal = isLopes || isNorsal;
+  const isUrbanoSaoGabriel = isUrbanoSaoGabrielSupplier(supplierCnpj);
+  const withServiceTotal = isLopes || isNorsal || isUrbanoSaoGabriel;
   const amounts = (r: FinRow & { raw: any }) => lopesAmounts(r.raw.notas_fiscais?.id, r.calculado ? r.valor_frete : null, data.services.manual, data.services.recibos);
   const forn = mine.find((r) => r.raw.fornecedores)?.raw.fornecedores;
   const num = (v: unknown) => (v == null ? null : Number(v));
@@ -384,7 +385,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         <div><Label htmlFor="send-due">Data de vencimento do boleto</Label><Input id="send-due" type="date" value={sendDue} onChange={(e) => setSendDue(e.target.value)} /></div>
       </>}
       <div><Label>Observação</Label><Textarea aria-label="Observação da cobrança" value={sendObs} onChange={(e) => setSendObs(e.target.value)} /></div>
-      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || ((isPaqueta || isLopes) && !lopesBoletoValid(sendBoleto, sendDue))} onClick={async () => { if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "tabela" ? supabase.rpc("enviar_cobranca_caruplast", { _financeiros: sel, _data: sendDate, _obs: sendObs, _paletes: sendTable.qty.paletes, _paletes_madeira: sendTable.qty.paletesMadeira, _carretas: sendTable.qty.carretas, _trucks: sendTable.qty.trucks, _tocos: sendTable.qty.tocos, _total_esperado: sendTable.total }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : isLopes ? supabase.rpc("enviar_cobranca_lopes_boleto", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isNorsal ? supabase.rpc("enviar_cobranca_norsal", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); } }}>Confirmar envio</Button></DialogFooter>
+      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || ((isPaqueta || isLopes) && !lopesBoletoValid(sendBoleto, sendDue))} onClick={async () => { if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "tabela" ? supabase.rpc("enviar_cobranca_caruplast", { _financeiros: sel, _data: sendDate, _obs: sendObs, _paletes: sendTable.qty.paletes, _paletes_madeira: sendTable.qty.paletesMadeira, _carretas: sendTable.qty.carretas, _trucks: sendTable.qty.trucks, _tocos: sendTable.qty.tocos, _total_esperado: sendTable.total }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : isLopes ? supabase.rpc("enviar_cobranca_lopes_boleto", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isUrbanoSaoGabriel ? supabase.rpc("enviar_cobranca_urbano_sao_gabriel", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : isNorsal ? supabase.rpc("enviar_cobranca_norsal", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); } }}>Confirmar envio</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!pay} onOpenChange={(o) => !o && !busy && setPay(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Baixa de pagamento — cobrança #{pay?.c.numero}</DialogTitle></DialogHeader>
       {pay && <div className="space-y-2">

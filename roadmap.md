@@ -294,3 +294,7 @@
 ## Faixas com intervalos não cobertos
 - [x] Liberar espaços entre faixas no cadastro e manter sobreposições bloqueadas.
 - [x] Conferir salvamento simulado com 0–43 e 250–300, simulação real em cidade dentro do intervalo e bloqueio de sobreposição; contratos reais não alterados.
+
+## Urbano–São Gabriel
+- [x] Frete total no final, somando descarga e diária na tela e no envio.
+- [x] Seis testes passaram; navegador conferiu colunas e soma 100 + 50 + 20 = 170 com envio simulado, sem cobrança real. Urbano–Formosa excluída pela identidade do fornecedor.

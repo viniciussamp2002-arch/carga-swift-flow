@@ -4105,6 +4105,10 @@ export type Database = {
         }
         Returns: string
       }
+      enviar_cobranca_urbano_sao_gabriel: {
+        Args: { _data: string; _financeiros: string[]; _obs: string }
+        Returns: string
+      }
       enviar_foto_recibo_descarga: {
         Args: { _id: string; _leitura?: Json; _obs?: string; _path: string }
         Returns: string

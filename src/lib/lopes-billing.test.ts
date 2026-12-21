@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesSheetTable } from "./lopes-billing";
+import { isUrbanoSaoGabrielSupplier, isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesSheetTable } from "./lopes-billing";
 
 it("Lopes soma descarga e diária ao frete, sem converter cálculo pendente em zero", () => {
   const manual = new Map([["a", { descarga: 50, diaria: 20 }]]);
@@ -37,4 +37,12 @@ it("NORSAL soma os serviços depois do frete já tributado, preservando o valor 
   const manual = new Map([["nf-norsal", { descarga: 50, diaria: 20 }]]);
   expect(lopesAmounts("nf-norsal", 125, manual, [])).toEqual({ frete: 125, descarga: 50, diaria: 20, total: 195 });
   expect(lopesAmounts("nf-norsal", null, manual, []).total).toBeNull();
+});
+
+it("Urbano–São Gabriel soma frete, descarga e diária sem incluir Formosa", () => {
+  expect(isUrbanoSaoGabrielSupplier("84.432.111/0002-48")).toBe(true);
+  expect(isUrbanoSaoGabrielSupplier("84432111002100")).toBe(false);
+  const services = new Map([["nf", { descarga: 50, diaria: 20 }]]);
+  expect(lopesAmounts("nf", 100, services, [])).toEqual({ frete: 100, descarga: 50, diaria: 20, total: 170 });
+  expect(lopesAmounts("nf", null, services, []).total).toBeNull();
 });
