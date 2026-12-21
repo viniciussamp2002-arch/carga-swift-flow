@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { normalizeCpf, validCpf } from "./cpf";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { canResetOfficePassword, officePasswordResetSchema } from "./account-password";
+import { canResetOfficePassword, canResetPassword, officePasswordResetSchema } from "./account-password";
 
 async function hash(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -51,8 +51,14 @@ export const resetDriverPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({ userId: z.string().uuid(), password: z.string().min(8).max(128), motivo: z.string().min(3) }))
   .handler(async ({ data, context }) => {
-    const { data: role } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "administrador").maybeSingle();
-    if (!role) throw new Error("Acesso não autorizado");
+    const [{ data: role }, { data: actorProfile }] = await Promise.all([
+      context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "administrador").maybeSingle(),
+      context.supabase.from("profiles").select("status_acesso").eq("id", context.userId).maybeSingle(),
+    ]);
+    const actorEmail = typeof context.claims["email"] === "string" ? context.claims["email"] : null;
+    if (!canResetPassword({ isAdmin: Boolean(role), statusAcesso: actorProfile?.status_acesso, email: actorEmail })) {
+      throw new Error("Apenas o administrador principal pode redefinir senhas");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: mapping } = await supabaseAdmin.from("login_motoristas").select("user_id").eq("user_id", data.userId).maybeSingle();
     if (!mapping) {
@@ -76,6 +82,10 @@ export const resetOfficePassword = createServerFn({ method: "POST" })
       context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "administrador").maybeSingle(),
       context.supabase.from("profiles").select("status_acesso").eq("id", context.userId).maybeSingle(),
     ]);
+    const actorEmail = typeof context.claims["email"] === "string" ? context.claims["email"] : null;
+    if (!canResetPassword({ isAdmin: Boolean(role), statusAcesso: actorProfile?.status_acesso, email: actorEmail })) {
+      throw new Error("Apenas o administrador principal pode redefinir senhas");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: targetProfile }, { data: targetRoles }] = await Promise.all([
       supabaseAdmin.from("profiles").select("id,tipo_acesso").eq("id", data.userId).maybeSingle(),
@@ -83,7 +93,7 @@ export const resetOfficePassword = createServerFn({ method: "POST" })
     ]);
     if (!targetProfile) throw new Error("Usuário não encontrado");
     const allowed = canResetOfficePassword(
-      { isAdmin: Boolean(role), statusAcesso: actorProfile?.status_acesso },
+      { isAdmin: Boolean(role), statusAcesso: actorProfile?.status_acesso, email: actorEmail },
       { tipo_acesso: targetProfile.tipo_acesso, roles: (targetRoles ?? []).map(r => r.role) },
     );
     if (!allowed) throw new Error("Acesso não autorizado para redefinir esta conta");

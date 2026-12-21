@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { resetDriverPassword, resetOfficePassword } from "@/lib/accounts.functions";
-import { isDriverAccount } from "@/lib/account-password";
+import { isDriverAccount, isPasswordResetOwner } from "@/lib/account-password";
 import { fmtDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/usuarios")({
@@ -22,7 +22,8 @@ export const Route = createFileRoute("/_authenticated/usuarios")({
 const ROLES = ["administrador", "operacional", "consulta", "conferente", "financeiro", "motorista"] as const;
 
 function UsersPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const canResetAnyPassword = isAdmin && isPasswordResetOwner(user?.email);
   const qc = useQueryClient();
   const reset = useServerFn(resetDriverPassword);
   const resetOffice = useServerFn(resetOfficePassword);
@@ -124,7 +125,7 @@ function UsersPage() {
                 </td>
                 <td><Select value={u.status_acesso} onValueChange={async status => { const { error } = await supabase.rpc("gerenciar_acesso", { _user: u.id, _status: status, _role: u.roles[0] ?? (u.tipo_acesso === "motorista" ? "motorista" : "consulta") }); if (error) toast.error(error.message); else { toast.success("Acesso atualizado"); qc.invalidateQueries(); } }}><SelectTrigger className="w-36"><SelectValue /></SelectTrigger><SelectContent>{["pendente","ativo","inativo"].map(st => <SelectItem key={st} value={st}>{st}</SelectItem>)}</SelectContent></Select></td>
                 <td>
-                  {isDriverAccount(u) ? (
+                  {!canResetAnyPassword ? "—" : isDriverAccount(u) ? (
                     <Button variant="outline" size="sm" onClick={async () => { const password = window.prompt("Nova senha (mínimo 8 caracteres). Confirme a identidade do motorista antes."); if (!password) return; const motivo = window.prompt("Justificativa da recuperação de acesso"); if (!motivo) return; try { await reset({ data: { userId: u.id, password, motivo } }); toast.success("Acesso por CPF habilitado e senha redefinida"); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível redefinir a senha"); } }}>Acesso por CPF / senha</Button>
                   ) : (
                     <Button variant="outline" size="sm" onClick={() => setResetTarget({ id: u.id, nome: u.nome ?? "Usuário", email: u.email ?? null })}>Redefinir senha</Button>
