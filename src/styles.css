@@ -439,10 +439,6 @@
 }
 .live-dot-core { animation: live-dot-drop 1.9s cubic-bezier(0.22, 0.61, 0.36, 1) infinite; }
 .live-dot-ripple { animation: live-dot-ripple 1.9s cubic-bezier(0.16, 0.6, 0.3, 1) infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .live-dot-core { animation: none; }
-  .live-dot-ripple { animation: none; display: none; }
-}
 
 /* Notifications (toasts) in the Executive themes: same three vivid colours, soft fill, readable text. */
 :root:not(.theme-classic) [data-sonner-toaster][data-sonner-theme] {
