@@ -6,7 +6,7 @@ import type { StopState } from "@/lib/load-route";
 export type RoutePoint = { seq: number; label: string; state: StopState; next: boolean; lat: number; lng: number; status: string; lines: string[] };
 
 /** Browser-only map (Leaflet + OpenStreetMap tiles, no key). Loaded lazily; it only draws what the route logic already decided. */
-export default function LoadRouteLeaflet({ origin, points, focus }: { origin: { label: string; lat: number; lng: number } | null; points: RoutePoint[]; focus: number | null }) {
+export default function LoadRouteLeaflet({ origin, points, focus }: { origin: { label: string; lat: number; lng: number } | null; points: RoutePoint[]; focus: { seq: number; at: number } | null }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -73,7 +73,7 @@ export default function LoadRouteLeaflet({ origin, points, focus }: { origin: { 
 
   useEffect(() => {
     if (focus === null) return;
-    const marker = markers.current.get(focus); const m = map.current;
+    const marker = markers.current.get(focus.seq); const m = map.current;
     if (!marker || !m) return;
     moved.current = true;
     m.setView(marker.getLatLng(), Math.max(m.getZoom(), 9), { animate: false });

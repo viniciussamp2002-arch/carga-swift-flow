@@ -16,7 +16,7 @@ const STATE_PIN: Record<StopState, string> = { entregue: "route-pin-entregue", p
 /** Map icon on the load: opens the cities in the loading-map sequence, green once everything there is delivered. Read-only. */
 export function LoadRouteButton({ carga, notas, retornos }: { carga: { numero: number | string; status: string; situacao: string; mapa_layout?: unknown }; notas: RouteNote[]; retornos: RouteReturn[] }) {
   const [open, setOpen] = useState(false);
-  const [focus, setFocus] = useState<number | null>(null);
+  const [focus, setFocus] = useState<{ seq: number; at: number } | null>(null);
   const alias = useClientAliases();
   const geo = useQuery({
     queryKey: ["geo-municipios"], enabled: open, staleTime: Infinity, gcTime: Infinity,
@@ -60,8 +60,8 @@ export function LoadRouteButton({ carga, notas, retornos }: { carga: { numero: n
             </div>
             <ol className="space-y-1.5 lg:max-h-[62dvh] lg:overflow-y-auto" aria-label="Paradas na sequência">
               {located.map(({ stop, at }) => <li key={stop.key}>
-                <button type="button" disabled={!at} onClick={() => setFocus(stop.seq)} title={at ? "Mostrar no mapa" : undefined}
-                  className={`w-full rounded-md border bg-card p-2 text-left text-sm ${at ? "cursor-pointer hover:bg-muted" : ""} ${focus === stop.seq ? "ring-2 ring-ring" : ""}`}>
+                <button type="button" disabled={!at} onClick={() => setFocus({ seq: stop.seq, at: Date.now() })} title={at ? "Mostrar no mapa" : undefined}
+                  className={`w-full rounded-md border bg-card p-2 text-left text-sm ${at ? "cursor-pointer hover:bg-muted" : ""} ${focus?.seq === stop.seq ? "ring-2 ring-ring" : ""}`}>
                   <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
                     <span className={`route-pin ${STATE_PIN[stop.state]}`}>{stop.seq}</span>
                     <div className="min-w-0">
