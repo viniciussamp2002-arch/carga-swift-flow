@@ -11,7 +11,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { NotaLink } from "@/components/Consulta";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { canhotoFileName, dragDownloadUrl, filterCanhotos, type CanhotoFile } from "@/lib/canhotos";
+import { canhotoFileName, currentCanhotoPath, dragDownloadUrl, filterCanhotos, type CanhotoFile } from "@/lib/canhotos";
+import { UpdateCanhotoPhoto } from "@/components/UpdateCanhotoPhoto";
 import { fmtDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/canhotos")({
@@ -36,7 +37,7 @@ function CanhotosPage() {
       const all: any[] = [];
       for (let from = 0; ; from += 1000) {
         const r = await supabase.from("comprovantes")
-          .select("id,storage_path,data_entrega,revisado_em,origem_envio,notas_fiscais:nota_id(id,numero,cliente,cnpj_destinatario,fornecedor,cnpj_emissor,cidade,uf)")
+          .select("id,storage_path,canhoto_foto_versoes(versao,storage_path),data_entrega,revisado_em,origem_envio,notas_fiscais:nota_id(id,numero,cliente,cnpj_destinatario,fornecedor,cnpj_emissor,cidade,uf)")
           .eq("status", "aprovado").eq("tipo_documento", "canhoto").not("nota_id", "is", null)
           .order("revisado_em", { ascending: false }).order("id").range(from, from + 999);
         if (r.error) throw r.error;
@@ -48,7 +49,7 @@ function CanhotosPage() {
 
   const files = useMemo<CanhotoFile[]>(() => raw.filter((c) => c.notas_fiscais).map((c) => {
     const n = c.notas_fiscais;
-    return { id: c.id, path: c.storage_path, notaId: n.id, numero: String(n.numero ?? ""), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", fornecedor: supplierName(n.fornecedor, n.cnpj_emissor) ?? "", cidade: [n.cidade, n.uf].filter(Boolean).join(" / "), data: c.data_entrega ?? null, origem: c.origem_envio };
+    return { id: c.id, path: currentCanhotoPath(c), notaId: n.id, numero: String(n.numero ?? ""), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", fornecedor: supplierName(n.fornecedor, n.cnpj_emissor) ?? "", cidade: [n.cidade, n.uf].filter(Boolean).join(" / "), data: c.data_entrega ?? null, origem: c.origem_envio };
   }), [raw, alias, supplierName]);
   const fornecedores = useMemo(() => [...new Set(files.map((f) => f.fornecedor).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [files]);
   const found = useMemo(() => filterCanhotos(fornecedor ? files.filter((f) => f.fornecedor === fornecedor) : files, q), [files, fornecedor, q]);
@@ -59,7 +60,7 @@ function CanhotosPage() {
 
   // Signed in one request per page; the download name rides on the link so a dragged photo keeps "canhoto-NF-<número>".
   const { data: urls = {} } = useQuery({
-    queryKey: ["canhotos-urls", shown.map((f) => f.id).join(",")],
+    queryKey: ["canhotos-urls", shown.map((f) => `${f.id}:${f.path}`).join(",")],
     enabled: shown.length > 0, staleTime: 45 * 60 * 1000, refetchInterval: 45 * 60 * 1000,
     queryFn: async () => {
       const r = await supabase.storage.from("comprovantes").createSignedUrls(shown.map((f) => f.path), 3600);
@@ -136,6 +137,7 @@ function CanhotosPage() {
                 <h2 className="text-base font-bold mr-auto">NF <NotaLink id={active.notaId} numero={active.numero} className="font-mono" /></h2>
                 <Button size="sm" variant="outline" onClick={() => void copiar(active)} disabled={!urls[active.id]}><Copy className="h-4 w-4" />Copiar imagem</Button>
                 <Button size="sm" variant="outline" disabled={!urls[active.id]} onClick={() => { const u = urls[active.id]; if (u) window.location.href = u; }}><Download className="h-4 w-4" />Baixar</Button>
+                <UpdateCanhotoPhoto key={active.id} canhoto={active} />
               </div>
               <div className="rounded-md border-2 border-dashed bg-muted/50 p-1.5">
                 {urls[active.id] ? <img key={active.id} src={urls[active.id]} alt={`Canhoto da NF ${active.numero} ampliado`} draggable onDragStart={(e) => onDrag(e, active)} className="mx-auto max-h-[62vh] w-auto max-w-full object-contain cursor-grab active:cursor-grabbing" /> : <div className="h-64" />}

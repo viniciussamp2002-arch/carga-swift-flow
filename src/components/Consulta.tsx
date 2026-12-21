@@ -96,7 +96,7 @@ function NotaResumo({ id }: { id: string }) {
     queryKey: ["consulta-nota-extra", id],
     queryFn: async () => {
       const [docs, hist, cob] = await Promise.all([
-        supabase.from("comprovantes").select("id,storage_path,tipo_documento,status,capturado_em,data_entrega,revisado_em").eq("nota_id", id).order("capturado_em", { ascending: false }),
+        supabase.from("comprovantes").select("id,storage_path,canhoto_foto_versoes(versao,storage_path),tipo_documento,status,capturado_em,data_entrega,revisado_em").eq("nota_id", id).order("capturado_em", { ascending: false }),
         supabase.from("historico").select("id,acao,descricao,created_at").eq("entidade_id", id).order("created_at", { ascending: false }).limit(50),
         supabase.from("documentos_cobranca_nota").select("*").eq("nota_id", id).maybeSingle(),
       ]);

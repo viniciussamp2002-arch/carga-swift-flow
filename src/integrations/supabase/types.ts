@@ -346,6 +346,45 @@ export type Database = {
           },
         ]
       }
+      canhoto_foto_versoes: {
+        Row: {
+          autor_id: string
+          comprovante_id: string
+          created_at: string
+          id: string
+          motivo: string
+          storage_path: string
+          versao: number
+        }
+        ComputedFields: never
+        Insert: {
+          autor_id: string
+          comprovante_id: string
+          created_at?: string
+          id?: string
+          motivo: string
+          storage_path: string
+          versao: number
+        }
+        Update: {
+          autor_id?: string
+          comprovante_id?: string
+          created_at?: string
+          id?: string
+          motivo?: string
+          storage_path?: string
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "canhoto_foto_versoes_comprovante_id_fkey"
+            columns: ["comprovante_id"]
+            isOneToOne: false
+            referencedRelation: "comprovantes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       carga_retornos: {
         Row: {
           anexo_path: string | null
@@ -3884,6 +3923,10 @@ export type Database = {
       }
       atribuir_foto_recibo_descarga: {
         Args: { _dados: Json; _foto: string; _id: string }
+        Returns: string
+      }
+      atualizar_foto_canhoto: {
+        Args: { _anterior: string; _id: string; _motivo: string; _path: string }
         Returns: string
       }
       atualizar_recibo_descarga_cliente: {

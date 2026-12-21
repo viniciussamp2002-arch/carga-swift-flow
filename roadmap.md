@@ -272,3 +272,7 @@
 - [ ] Posição real do caminhão (plano futuro do dono) — depende de o celular do motorista enviar a localização; hoje o mapa só usa as baixas.
 
 - [x] Correção 21/12: rota de baixo para cima, último carregado primeiro entregue; carga 86 conferida começando em Campo Maior, sem mudar o carregamento salvo.
+
+## Atualização de foto do canhoto — 21/12/2026
+- [x] Botão Atualizar foto na aba Canhotos, prévia e motivo; versões preservadas e consultas atualizadas sem refazer baixa ou financeiro.
+- [x] Janela, prévia, salvar, cancelar e concorrência conferidos no computador e no celular com respostas simuladas; consulta sem botão; 6 testes passaram. Nenhum canhoto real da equipe foi substituído.

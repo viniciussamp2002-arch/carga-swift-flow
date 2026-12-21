@@ -11,7 +11,9 @@ export const driverPhoto = createServerFn({ method: "POST" })
     const load = await context.supabase.rpc("portal_cargas");
     if (load.error || !(load.data ?? []).some(item => item.id === proof.carga_id)) throw new Error("Carga finalizada ou não atribuída ao motorista");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const f = await supabaseAdmin.storage.from("comprovantes").download(proof.storage_path);
+    const version = await supabaseAdmin.from("canhoto_foto_versoes").select("storage_path").eq("comprovante_id", proof.id).order("versao", { ascending: false }).limit(1).maybeSingle();
+    if (version.error) throw new Error("Foto indisponível");
+    const f = await supabaseAdmin.storage.from("comprovantes").download(version.data?.storage_path ?? proof.storage_path);
     if (f.error || !f.data) throw new Error("Foto indisponível");
     const bytes = new Uint8Array(await f.data.arrayBuffer());
     let binary = "";

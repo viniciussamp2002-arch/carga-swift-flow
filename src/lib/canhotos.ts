@@ -1,6 +1,17 @@
 /** One approved delivery receipt photo, as listed in the Canhotos explorer. Presentation only. */
 export type CanhotoFile = { id: string; path: string; notaId: string; numero: string; cliente: string; fornecedor: string; cidade: string; data: string | null; origem: string };
 
+/** Original proof is immutable; replacements are append-only versions. */
+export function currentCanhotoPath(proof: { storage_path: string; canhoto_foto_versoes?: { versao: number; storage_path: string }[] | null }): string {
+  return [...(proof.canhoto_foto_versoes ?? [])].sort((a, b) => b.versao - a.versao)[0]?.storage_path ?? proof.storage_path;
+}
+
+export function validateCanhotoPhoto(file: { type: string; size: number }): string | null {
+  if (!["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(file.type)) return "Selecione uma foto JPG, PNG, WebP ou HEIC";
+  if (file.size <= 0 || file.size > 15 * 1024 * 1024) return "Envie uma foto de até 15 MB";
+  return null;
+}
+
 const bare = (v: string) => v.replace(/\D/g, "").replace(/^0+/, "");
 const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 

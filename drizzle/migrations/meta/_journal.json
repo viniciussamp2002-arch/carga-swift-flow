@@ -694,6 +694,20 @@
       "when": 1797801438882,
       "tag": "0098_preferencia_tema_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797875376742,
+      "tag": "0099_canhoto_fotos_versionadas",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1797875447301,
+      "tag": "0100_canhoto_fotos_policy_cache",
+      "breakpoints": true
     }
   ]
 }

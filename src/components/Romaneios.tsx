@@ -197,7 +197,7 @@ function RomaneioDetail({ romaneio, data, prog, alias, onPrint }: { romaneio: an
     queryFn: async () => {
       const map = new Map<string, any>();
       for (const c of chunks(notaIds)) {
-        const q = await supabase.from("comprovantes").select("id,nota_id,storage_path,revisado_em").in("nota_id", c).eq("status", "aprovado").eq("tipo_documento", "canhoto").order("revisado_em", { ascending: false });
+        const q = await supabase.from("comprovantes").select("id,nota_id,storage_path,canhoto_foto_versoes(versao,storage_path),revisado_em").in("nota_id", c).eq("status", "aprovado").eq("tipo_documento", "canhoto").order("revisado_em", { ascending: false });
         if (q.error) throw q.error;
         for (const x of q.data ?? []) if (x.nota_id && !map.has(x.nota_id)) map.set(x.nota_id, x);
       }

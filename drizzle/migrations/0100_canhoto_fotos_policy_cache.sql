@@ -1,0 +1,1 @@
+ALTER POLICY canhoto_foto_versoes_office ON public.canhoto_foto_versoes USING ((select private.can_write((select auth.uid()))) AND (select private.active_user((select auth.uid()))));
