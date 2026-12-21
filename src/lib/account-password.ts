@@ -23,3 +23,15 @@ export function canResetPassword(actor: { isAdmin: boolean; statusAcesso?: strin
 export function canResetOfficePassword(actor: { isAdmin: boolean; statusAcesso?: string | null; email?: string | null }, target: { tipo_acesso?: string | null; roles?: readonly string[] }) {
   return canResetPassword(actor) && !isDriverAccount(target);
 }
+export const WEAK_PASSWORD_MESSAGE = "Senha recusada por ser muito fácil de adivinhar (como 12345678). Escolha outra, misturando letras e números.";
+
+// The sign-in service refuses passwords found in public leak lists; that is the only refusal the user can fix by typing another one.
+export function isWeakPasswordError(error: unknown) {
+  if (typeof error !== "object" || error === null) return false;
+  const e = error as { code?: unknown; name?: unknown };
+  return e.code === "weak_password" || e.name === "AuthWeakPasswordError";
+}
+
+export function passwordErrorMessage(error: unknown, fallback: string) {
+  return isWeakPasswordError(error) ? WEAK_PASSWORD_MESSAGE : fallback;
+}

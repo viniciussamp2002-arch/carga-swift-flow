@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MASTER_PASSWORD_RESET_EMAIL, canResetOfficePassword, canResetPassword, isDriverAccount, officePasswordResetSchema } from "./account-password";
+import { MASTER_PASSWORD_RESET_EMAIL, canResetOfficePassword, canResetPassword, isDriverAccount, officePasswordResetSchema, passwordErrorMessage, WEAK_PASSWORD_MESSAGE } from "./account-password";
 
 describe("account-password", () => {
   it("permite redefinir senhas apenas para o administrador principal vinicius.sousa.transmeridalog@hotmail.com ativo", () => {
@@ -22,5 +22,12 @@ describe("account-password", () => {
     expect(officePasswordResetSchema.safeParse({ userId: id, password: "1234567", motivo: "Solicitado" }).success).toBe(false);
     expect(officePasswordResetSchema.safeParse({ userId: id, password: "12345678", motivo: "  " }).success).toBe(false);
     expect(officePasswordResetSchema.safeParse({ userId: id, password: "12345678", motivo: "Esqueceu a senha" }).success).toBe(true);
+  });
+
+  it("avisa que a senha é fácil demais quando o serviço de acesso a recusa, e mantém o aviso geral nos outros erros", () => {
+    expect(passwordErrorMessage({ code: "weak_password", name: "AuthWeakPasswordError" }, "Não foi possível redefinir a senha")).toBe(WEAK_PASSWORD_MESSAGE);
+    expect(passwordErrorMessage({ name: "AuthWeakPasswordError" }, "x")).toBe(WEAK_PASSWORD_MESSAGE);
+    expect(passwordErrorMessage({ code: "user_not_found" }, "Não foi possível redefinir a senha")).toBe("Não foi possível redefinir a senha");
+    expect(passwordErrorMessage(null, "Não foi possível redefinir a senha")).toBe("Não foi possível redefinir a senha");
   });
 });

@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { normalizeCpf, validCpf } from "./cpf";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { canResetOfficePassword, canResetPassword, officePasswordResetSchema } from "./account-password";
+import { canResetOfficePassword, canResetPassword, officePasswordResetSchema, passwordErrorMessage } from "./account-password";
 
 async function hash(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -28,7 +28,7 @@ export const driverAccount = createServerFn({ method: "POST" })
       if (mapping) return { pending: true, session: null };
       const email = `${crypto.randomUUID()}@driver.transmerida.invalid`;
       const { data: account, error } = await supabaseAdmin.auth.admin.createUser({ email, password: data.password, email_confirm: true, user_metadata: { nome: data.nome } });
-      if (error || !account.user) throw new Error("Não foi possível solicitar o cadastro");
+      if (error || !account.user) throw new Error(passwordErrorMessage(error, "Não foi possível solicitar o cadastro"));
       const { error: me } = await supabaseAdmin.from("login_motoristas").insert({ user_id: account.user.id, cpf, email_interno: email });
       if (me) { return { pending: true, session: null }; }
       const { error: pe } = await supabaseAdmin.from("profiles").update({ email: null, tipo_acesso: "motorista", telefone: data.telefone }).eq("id", account.user.id);
@@ -69,7 +69,7 @@ export const resetDriverPassword = createServerFn({ method: "POST" })
       if(linkError)throw new Error("Não foi possível habilitar o acesso por CPF");
     }
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { password: data.password });
-    if (error) throw new Error("Não foi possível redefinir a senha");
+    if (error) throw new Error(passwordErrorMessage(error, "Não foi possível redefinir a senha"));
     await context.supabase.from("historico").insert({ entidade: "usuario", entidade_id: data.userId, acao: "recuperacao_acesso", descricao: data.motivo, user_id: context.userId });
     return { ok: true };
   });
@@ -98,7 +98,7 @@ export const resetOfficePassword = createServerFn({ method: "POST" })
     );
     if (!allowed) throw new Error("Acesso não autorizado para redefinir esta conta");
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { password: data.password });
-    if (error) throw new Error("Não foi possível redefinir a senha");
+    if (error) throw new Error(passwordErrorMessage(error, "Não foi possível redefinir a senha"));
     await context.supabase.from("historico").insert({ entidade: "usuario", entidade_id: data.userId, acao: "redefinicao_senha", descricao: data.motivo, user_id: context.userId });
     return { ok: true };
   });
