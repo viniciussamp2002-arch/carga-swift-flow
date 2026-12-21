@@ -89,6 +89,7 @@ export function SimpleFreightEditor({ fornecedorId }: { fornecedorId: string }) 
     {rule.metodo === "faixa" && <div className="space-y-2">
       <div><Label className="text-[11px]">Unidade de cobrança</Label><div className="flex flex-wrap gap-1">{([["kg", "Por quilo"], ["tonelada", "Por tonelada"], ["percentual", "Por percentual"]] as const).map(([k, l]) => <Button key={k} type="button" size="sm" variant={rule.unidade === k ? "default" : "outline"} onClick={() => setRule({ ...rule, unidade: k })}>{l}</Button>)}</div></div>
       {rule.unidade === "percentual" && <p className="text-xs text-muted-foreground">A quilometragem define a faixa; o percentual dessa faixa incide sobre o valor da nota fiscal, não sobre o peso.</p>}
+      <p className="text-xs text-muted-foreground">Pode deixar espaços entre as faixas. Distâncias sem faixa ficam com cálculo pendente; faixas não podem se sobrepor.</p>
       <table className="table-erp"><thead><tr><th>KM inicial</th><th>KM final</th><th>{rule.unidade === "percentual" ? "Percentual sobre o valor da NF (%)" : `Valor por ${rule.unidade === "kg" ? "quilo" : "tonelada"} (R$)`}</th><th /></tr></thead><tbody>
         {rule.faixas.map((b, i) => <tr key={i}>
           <td><Input aria-label={`KM inicial da faixa ${i + 1}`} type="number" min="0" step="1" className="h-8 w-28" value={b.inicio} onChange={(e) => setBand(i, { inicio: Number(e.target.value) })} /></td>

@@ -37,8 +37,8 @@ describe("simple freight", () => {
   it("percent on NF value", () => {
     expect(computeSimpleFreight(rule({ metodo: "percentual", percentual: 3 }), { peso: 0, valor: 1000, km: null, cidade: "x", uf: "PI" }).total).toBe(30);
   });
-  it("detects overlapping and uncovered bands", () => {
-    expect(validateSimpleRule(rule({ faixas: [{ inicio: 0, fim: 100, valor: 1 }, { inicio: 150, fim: 200, valor: 1 }] }))).toMatch(/não atendido/);
+  it("allows uncovered bands and rejects overlaps", () => {
+    expect(validateSimpleRule(rule({ faixas: [{ inicio: 0, fim: 100, valor: 1 }, { inicio: 150, fim: 200, valor: 1 }] }))).toBeNull();
     expect(validateSimpleRule(rule({ faixas: [{ inicio: 0, fim: 100, valor: 1 }, { inicio: 50, fim: 200, valor: 1 }] }))).toMatch(/sobreposta/);
     expect(validateSimpleRule(rule({ faixas: [{ inicio: 0, fim: 100, valor: 1 }] }))).toBeNull();
   });
@@ -50,6 +50,15 @@ describe("simple freight", () => {
 });
 
 describe("inclusive integer distances", () => {
+  it("saves 0–43 and 250–300 and leaves 44–249 pending for every unit", () => {
+    for (const unidade of ["kg", "tonelada", "percentual"] as const) {
+      const r = rule({ unidade, faixas: [{ inicio: 0, fim: 43, valor: 2 }, { inicio: 250, fim: 300, valor: 3 }] });
+      expect(validateSimpleRule(r)).toBeNull();
+      for (const km of [44, 100, 249, 301]) expect(computeSimpleFreight(r, { peso: 1000, valor: 1000, km, cidade: "x", uf: "PI" })).toEqual({ situacao: "calculo_pendente", total: null });
+      for (const km of [0, 43, 250, 300]) expect(computeSimpleFreight(r, { peso: 1000, valor: 1000, km, cidade: "x", uf: "PI" }).total).not.toBeNull();
+      expect(validateSimpleRule({ ...r, faixas: [{ inicio: 250, fim: 300, valor: 3 }] })).toBeNull();
+    }
+  });
   const bands = [{ inicio: 0, fim: 80, valor: 1 }, { inicio: 81, fim: 150, valor: 2 }];
   const r = rule({ faixas: bands });
   const compute = (km: number) => computeSimpleFreight(r, { peso: 10, valor: 100, km, cidade: "x", uf: "PI" }).total;

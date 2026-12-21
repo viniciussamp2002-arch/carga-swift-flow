@@ -729,6 +729,13 @@
       "when": 1797882495603,
       "tag": "0103_fugini_envio_automatico_canhoto",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797882988015,
+      "tag": "0104_frete_permitir_intervalos_sem_faixa",
+      "breakpoints": true
     }
   ]
 }

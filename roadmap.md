@@ -290,3 +290,7 @@
 ## Fugini — fluxo automático
 - [x] Recebidas sem baixa em Pendentes de envio; baixa confirmada cria cobrança automaticamente sem duplicidade.
 - [x] Conferir cálculo pendente, demais fornecedores e pagamentos preservados: 504 testes passaram; 16 notas pendentes e 52 cobranças automáticas conferidas no navegador; zero duplicidades ou diferenças de valor. Nenhum pagamento realizado.
+
+## Faixas com intervalos não cobertos
+- [x] Liberar espaços entre faixas no cadastro e manter sobreposições bloqueadas.
+- [x] Conferir salvamento simulado com 0–43 e 250–300, simulação real em cidade dentro do intervalo e bloqueio de sobreposição; contratos reais não alterados.

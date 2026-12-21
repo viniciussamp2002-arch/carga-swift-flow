@@ -8,7 +8,7 @@ export function validateFreightRule(rule: FreightRule): string | null {
     if (!rule.faixas.length) return "Cadastre as faixas";
     let previous = 0;
     for (const b of [...rule.faixas].sort((a,b)=>a.inicio-b.inicio)) {
-      if (b.inicio !== previous) return "Faixas sobrepostas ou com intervalo não coberto";
+      if (b.inicio < previous) return "Faixas sobrepostas";
       if (![b.inicio,b.fim,b.tarifa].every(Number.isFinite) || (rule.limites_inclusivos ? b.fim < b.inicio : b.fim <= b.inicio) || b.tarifa <= 0) return "Complete as faixas e tarifas";
       if (b.unidade === "percentual" && b.tarifa >= 100) return "Informe o percentual da faixa sobre o valor da NF (maior que zero e menor que 100)";
       if (rule.limites_inclusivos && (!Number.isInteger(b.inicio) || !Number.isInteger(b.fim))) return "Informe quilômetros inteiros nas faixas";

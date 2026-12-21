@@ -47,7 +47,6 @@ export function validateSimpleRule(r: SimpleRule): string | null {
       if (![b.inicio, b.fim, b.valor].every(Number.isFinite) || (r.limites_inclusivos ? b.fim < b.inicio : b.fim <= b.inicio) || b.valor <= 0) return "Complete KM inicial, KM final e valor de cada faixa";
       if (r.unidade === "percentual" && b.valor >= 100) return "Informe o percentual da faixa sobre o valor da NF (maior que zero e menor que 100)";
       if (b.inicio < prev) return `Faixa ${b.inicio}–${b.fim} km sobreposta à anterior`;
-      if (b.inicio > prev) return `Intervalo não atendido entre ${prev} e ${b.inicio} km`;
       if (r.limites_inclusivos && (!Number.isInteger(b.inicio) || !Number.isInteger(b.fim))) return "Informe quilômetros inteiros nas faixas";
       prev = b.fim + (r.limites_inclusivos ? 1 : 0);
     }
