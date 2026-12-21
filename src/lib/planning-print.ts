@@ -7,8 +7,8 @@ import { planTotals, planTree, type PlanNote } from "./planning";
 
 export type PrintablePlan = { numero: string; identificacao: string; observacoes: string; sequencia: string[]; notas: PlanNote[] };
 
-export const PLAN_PRINT_COLUMNS = [{ key: "seq", label: "Seq.", w: 5, right: true }, { key: "cidade", label: "Cidade", w: 17 }, { key: "cliente", label: "Cliente", w: 26 }, { key: "fornecedor", label: "Fornecedor", w: 17 },
-  { key: "nfs", label: "Notas fiscais", w: 19 }, { key: "peso", label: "Peso (kg)", w: 9, right: true }, { key: "volumes", label: "Volumes", w: 7, right: true }];
+export const PLAN_PRINT_COLUMNS = [{ key: "seq", label: "Seq.", w: 5, right: true }, { key: "cliente", label: "Cliente", w: 26 }, { key: "fornecedor", label: "Fornecedor", w: 17 },
+  { key: "nfs", label: "Notas fiscais", w: 19 }, { key: "cidade", label: "Cidade", w: 17 }, { key: "peso", label: "Peso (kg)", w: 9, right: true }, { key: "volumes", label: "Volumes", w: 7, right: true }];
 const KEYS = PLAN_PRINT_COLUMNS.map((c) => c.key);
 const NFS = KEYS.indexOf("nfs");
 
@@ -16,10 +16,10 @@ const NFS = KEYS.indexOf("nfs");
 export function planRows(p: PrintablePlan, clientName: (n: PlanNote) => string, supplierName: SupplierName = value => value ?? ""): string[][] {
   let seq = 0;
   return planTree(p.notas, p.sequencia, clientName).flatMap((c) => c.clientes.map((cl) => [
-    String(++seq), c.key,
+    String(++seq),
     `${cl.nome}${cl.romaneios.length ? ` (Romaneio ${cl.romaneios.join(", ")} — Rancheiro)` : ""}`,
     [...new Set(cl.notas.map(n => supplierName(n.fornecedor, n.cnpj_emissor)).filter(Boolean))].join(", ") || "—",
-    cl.notas.map((n) => n.numero).join(", "), fmtNum(cl.peso, 2), fmtNum(cl.volumes),
+    cl.notas.map((n) => n.numero).join(", "), c.key, fmtNum(cl.peso, 2), fmtNum(cl.volumes),
   ]));
 }
 

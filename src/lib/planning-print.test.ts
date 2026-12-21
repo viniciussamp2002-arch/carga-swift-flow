@@ -11,8 +11,8 @@ const name = (n: { cliente?: string | null }) => n.cliente ?? "";
 describe("planning print", () => {
   it("prints one numbered row per stop in the planned city order, like the Notas print", () => {
     expect(planRows(plan, name)).toEqual([
-      ["1", "PIRIPIRI/PI", "Loja B", "F2", "12", "20,00", "2"],
-      ["2", "BREJO/MA", "Mercado A", "F1", "10, 11", "150,50", "5"],
+      ["1", "Loja B", "F2", "12", "PIRIPIRI/PI", "20,00", "2"],
+      ["2", "Mercado A", "F1", "10, 11", "BREJO/MA", "150,50", "5"],
     ]);
   });
   it("has no city heading or subtotal rows and totals only the printed columns", () => {
