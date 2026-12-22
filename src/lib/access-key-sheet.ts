@@ -13,7 +13,7 @@ export function accessKeyTemplate() {
     ["Mantenha a coluna no formato Texto: números no Excel perdem dígitos e não podem ser recuperados."],
     ["Não altere o cabeçalho. Linhas vazias são ignoradas e chaves repetidas são consultadas uma só vez."],
     ["Após carregar o arquivo, escolha Individual ou Agrupado por cliente na janela de importação."],
-    ["A busca em lote consulta apenas XMLs disponíveis; não solicita novas buscas pagas automaticamente."],
+    ["A busca em lote consulta apenas XMLs disponíveis; a consulta paga das que faltarem só é feita quando você clicar em Solicitar consulta no MeuDANFE."],
   ]), "Instruções");
   return wb;
 }
@@ -41,8 +41,18 @@ export function readAccessKeySheet(wb: XLSX.WorkBook) {
   return { keys, errors, duplicates };
 }
 
-type Lookup = (key: string) => Promise<{ ok: true; content: string } | { ok: false; message: string }>;
-export type KeyBatchResult = { key: string; content?: string; error?: string };
+type Lookup = (key: string) => Promise<{ ok: true; content: string } | { ok: false; message: string; status?: number }>;
+/** `status` is the provider answer for a failed key: 404 = not in the account yet, 202 = paid search requested and still running. */
+export type KeyBatchResult = { key: string; content?: string; error?: string; status?: number };
+/** Keys the account does not have yet: only these may be sent to a paid search, and only when the user asks. */
+export const missingKeys = (results: KeyBatchResult[]) => results.filter(r => r.status === 404).map(r => r.key);
+/** Keys whose requested search has not answered yet; checking them again is free. */
+export const waitingKeys = (results: KeyBatchResult[]) => results.filter(r => r.status === 202).map(r => r.key);
+/** Puts new answers over the earlier ones for the same keys, keeping the list order and the untouched keys. */
+export function replaceResults(previous: KeyBatchResult[], updates: KeyBatchResult[]) {
+  const byKey = new Map(updates.map(r => [r.key, r]));
+  return previous.map(r => byKey.get(r.key) ?? r);
+}
 /** One consultation per unique key, continuing after a missing document or provider failure. */
 export async function lookupAccessKeys(keys: string[], lookup: Lookup, validate: (xml: string, key: string) => void, progress: (results: KeyBatchResult[]) => void) {
   const results: KeyBatchResult[] = [];
@@ -50,7 +60,7 @@ export async function lookupAccessKeys(keys: string[], lookup: Lookup, validate:
     try {
       const result = await lookup(key);
       if (result.ok) { validate(result.content, key); results.push({ key, content: result.content }); }
-      else results.push({ key, error: result.message });
+      else results.push({ key, error: result.message, ...(result.status ? { status: result.status } : {}) });
     } catch (e) { results.push({ key, error: e instanceof Error ? e.message : "Não foi possível consultar esta chave" }); }
     progress([...results]);
   }

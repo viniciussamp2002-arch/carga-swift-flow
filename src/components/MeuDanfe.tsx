@@ -11,7 +11,7 @@ import { isNfeAccessKey, normalizeAccessKey } from "@/lib/meudanfe";
 import { parseNFeXml } from "@/lib/xml-parser";
 import { useAuth } from "@/hooks/useAuth";
 import * as XLSX from "xlsx";
-import { accessKeyTemplate, readAccessKeySheet, lookupAccessKeys, type KeyBatchResult } from "@/lib/access-key-sheet";
+import { accessKeyTemplate, readAccessKeySheet, lookupAccessKeys, missingKeys, waitingKeys, replaceResults, type KeyBatchResult } from "@/lib/access-key-sheet";
 import { BarcodeBatchScanner } from "./BarcodeBatchScanner";
 import { mergeKeys } from "@/lib/barcode-batch";
 
@@ -86,7 +86,7 @@ function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping, startScan }: 
   allowGrouping: boolean;
   startScan: boolean;
   onImport: NonNullable<Props["onImport"]>;
-  lookup: (options: { data: { key: string; format: "xml"; requestSearch: boolean } }) => Promise<{ ok: true; content: string } | { ok: false; message: string }>;
+  lookup: (options: { data: { key: string; format: "xml"; requestSearch: boolean } }) => Promise<{ ok: true; content: string } | { ok: false; message: string; status?: number }>;
   onBusy: (busy: boolean) => void;
 }) {
   const [keys, setKeys] = useState<string[]>([]);
@@ -121,20 +121,30 @@ function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping, startScan }: 
     setKeys(next); setErrors([]);
     void search(next);
   }
+  function validate(content: string, key: string) {
+    const parsed = parseNFeXml(content);
+    if ("error" in parsed || parsed.chave_nfe !== key) throw new Error("XML inválido ou chave diferente da solicitada");
+  }
   async function search(list: string[] = keys) {
     lock(true); setResults([]); setSubmitted(false); setTotal(list.length);
     try {
-      await lookupAccessKeys(list, key => lookup({ data: { key, format: "xml", requestSearch: false } }), (content, key) => {
-        const parsed = parseNFeXml(content);
-        if ("error" in parsed || parsed.chave_nfe !== key) throw new Error("XML inválido ou chave diferente da solicitada");
-      }, setResults);
+      await lookupAccessKeys(list, key => lookup({ data: { key, format: "xml", requestSearch: false } }), validate, setResults);
     } finally { lock(false); }
   }
+  /** Consults again only the given keys. The paid search runs solely from the user's click, once per missing key. */
+  async function retry(targets: string[], requestSearch: boolean) {
+    if (!targets.length) return;
+    lock(true);
+    try {
+      await lookupAccessKeys(targets, key => lookup({ data: { key, format: "xml", requestSearch } }), validate, partial => setResults(previous => replaceResults(previous, partial)));
+    } finally { lock(false); }
+  }
+  const missing = missingKeys(results), waiting = waitingKeys(results);
   return <section className="rounded-md border p-3 space-y-3">
     <h3 className="font-medium text-sm">Importar várias notas de uma vez</h3>
     <Button size="sm" disabled={busy || submitted} onClick={() => setScanning(true)}><Barcode className="size-4" />Ler códigos de barras pela câmera</Button>
     {scanning && <BarcodeBatchScanner onCancel={() => setScanning(false)} onDone={scanned} />}
-    <p className="text-xs text-muted-foreground">Pela câmera, leia o código de barras de cada DANFE, uma depois da outra. Ou baixe o modelo, cole uma chave por linha como Texto e carregue a planilha preenchida. A busca consulta os XMLs disponíveis no MeuDANFE, sem solicitar buscas pagas automaticamente.</p>
+    <p className="text-xs text-muted-foreground">Pela câmera, leia o código de barras de cada DANFE, uma depois da outra. Ou baixe o modelo, cole uma chave por linha como Texto e carregue a planilha preenchida. A busca consulta os XMLs disponíveis no MeuDANFE; para as notas que faltarem aparece o botão de solicitar a consulta (R$ 0,03 por nota).</p>
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" size="sm" disabled={busy} onClick={exportTemplate}><Download className="size-4" />Exportar planilha modelo</Button>
       <div className="min-w-0 flex-1"><Label htmlFor="meudanfe-sheet">Importar planilha de chaves</Label><input id="meudanfe-sheet" type="file" accept=".xlsx,.xls" disabled={busy} className="block w-full text-xs mt-1" onChange={e => { const file = e.target.files?.[0]; if (file) void read(file); e.target.value = ""; }} /></div>
@@ -149,6 +159,14 @@ function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping, startScan }: 
     <Button size="sm" variant="outline" disabled={busy || !keys.length || !!errors.length || submitted} onClick={() => void search()}>{busy && <Loader2 className="size-4 animate-spin" />}Buscar XMLs das chaves</Button>
     {results.length > 0 && <div className="space-y-2"><p role="status" className="text-xs">{results.length}/{total} consultada(s) · {files.length} XML(s) disponível(is) · {results.filter(r => r.error).length} com falha</p>
       <div className="max-h-40 overflow-auto text-xs space-y-1">{results.map(r => <p key={r.key} className="break-all"><span className="font-mono">{r.key}</span> — {r.error ?? "XML disponível"}</p>)}</div>
+      {missing.length > 0 && !submitted && <div className="rounded-md border border-dashed p-2 space-y-2">
+        <p className="text-xs text-muted-foreground">{missing.length} nota(s) ainda não disponível(is) na sua conta MeuDANFE. Solicitar a consulta pode custar R$ 0,03 por nota.</p>
+        <Button size="sm" disabled={busy} onClick={() => void retry(missing, true)}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}Solicitar consulta no MeuDANFE ({missing.length})</Button>
+      </div>}
+      {waiting.length > 0 && !submitted && <div className="rounded-md border border-dashed p-2 space-y-2">
+        <p className="text-xs text-muted-foreground">{waiting.length} consulta(s) solicitada(s) e ainda em andamento. Aguarde alguns segundos e verifique de novo, sem novo custo.</p>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void retry(waiting, false)}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}Verificar novamente ({waiting.length})</Button>
+      </div>}
       <Button size="sm" disabled={busy || !files.length || submitted} onClick={async () => { lock(true); try { await onImport(files, grouped); setSubmitted(true); } catch (e) { toast.error(e instanceof Error ? e.message : "Importação não concluída"); } finally { lock(false); } }}><Upload className="size-4" />Importar {files.length} nota(s){grouped ? " agrupadas" : " individualmente"}</Button>
       {submitted && <p className="text-xs">Lote encaminhado à importação. Confira o resultado de notas importadas e recusadas na tela.</p>}
     </div>}

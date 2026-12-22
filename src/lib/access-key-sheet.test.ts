@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
-import { accessKeyTemplate, readAccessKeySheet, lookupAccessKeys } from "./access-key-sheet";
+import { accessKeyTemplate, readAccessKeySheet, lookupAccessKeys, missingKeys, waitingKeys, replaceResults } from "./access-key-sheet";
 function key(number: number) {
   const base = `352612123456780001955500100${String(number).padStart(7, "0")}100000001`;
   let sum = 0, weight = 2;
@@ -35,5 +35,16 @@ describe("planilha de chaves", () => {
     const result = await lookupAccessKeys(["1", "1", "2", "3", "4"], lookup, validate, vi.fn());
     expect(lookup).toHaveBeenCalledTimes(4);
     expect(result).toEqual([{ key: "1", content: "xml1" }, { key: "2", error: "Não disponível" }, { key: "3", error: "Chave diferente" }, { key: "4", error: "Conexão" }]);
+  });
+  it("separa as notas que faltam das que aguardam a busca e troca só as respostas novas", async () => {
+    const lookup = vi.fn().mockResolvedValueOnce({ ok: true, content: "xml1" }).mockResolvedValueOnce({ ok: false, status: 404, message: "Não disponível" }).mockResolvedValueOnce({ ok: false, status: 429, message: "Limite" });
+    const first = await lookupAccessKeys(["1", "2", "3"], lookup, vi.fn(), vi.fn());
+    expect(missingKeys(first)).toEqual(["2"]);
+    expect(waitingKeys(first)).toEqual([]);
+    const after = replaceResults(first, [{ key: "2", error: "Busca solicitada", status: 202 }]);
+    expect(after.map(r => r.key)).toEqual(["1", "2", "3"]);
+    expect(missingKeys(after)).toEqual([]);
+    expect(waitingKeys(after)).toEqual(["2"]);
+    expect(replaceResults(after, [{ key: "2", content: "xml2" }])[1]).toEqual({ key: "2", content: "xml2" });
   });
 });
