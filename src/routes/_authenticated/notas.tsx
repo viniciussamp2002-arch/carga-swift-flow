@@ -695,7 +695,7 @@ function NotasPage() {
               <DropdownMenuItem disabled={selectedNotes.length !== 1 || !canOfficeDeliverNote(selectedNotes[0])} title={selectedNotes.length === 1 && !canOfficeDeliverNote(selectedNotes[0]) ? "A carga desta nota não está ativa" : undefined} onClick={() => setBaixaNota(selectedNotes[0])}><CheckCircle2 className="h-4 w-4 mr-2" />Dar baixa de entrega</DropdownMenuItem>
               <DropdownMenuItem disabled={selected.size === 0} onClick={() => setRotaOpen(true)}><Truck className="h-4 w-4 mr-2" />Adicionar à rota de entrega</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!podeMontarCarga} title={podeMontarCarga ? "Criar uma nova carga ou adicionar a uma carga em aberto" : "Selecione apenas notas disponíveis, sem carga e fora de planejamento"} onClick={() => setOpenCarga(true)}><PackagePlus className="h-4 w-4 mr-2" />Montar carga</DropdownMenuItem>
+              <DropdownMenuItem disabled={!podeMontarCarga} title={podeMontarCarga ? "Criar uma nova carga ou adicionar a uma carga em aberto" : "Selecione apenas notas disponíveis e sem carga"} onClick={() => setOpenCarga(true)}><PackagePlus className="h-4 w-4 mr-2" />Montar carga</DropdownMenuItem>
               <DropdownMenuItem disabled={notasEmCargaAberta.length === 0} title={notasEmCargaAberta.length ? "Devolver as notas selecionadas ao Depósito" : "Selecione notas de uma carga em separação ou carregamento"} onClick={() => setOpenRetirar(true)}><PackageX className="h-4 w-4 mr-2" />Retirar da carga</DropdownMenuItem>
             </>}
           </DropdownMenuContent>
@@ -764,7 +764,7 @@ function NotasPage() {
             {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" /> Consultar frete</Button>}
             {canWrite && <>
               <Button size="sm" className="h-8" disabled={!podeMontarCarga}
-                title="Somente notas disponíveis, sem carga e fora de planejamento" onClick={() => setOpenCarga(true)}>
+                title="Somente notas disponíveis e sem carga; a nota em planejamento sai dele ao entrar na carga" onClick={() => setOpenCarga(true)}>
                 <PackagePlus className="h-3.5 w-3.5 mr-1" /> Adicionar à carga
               </Button>
               <PlanejarButton notas={selectedNotes} onDone={() => setSelected(new Set())} />

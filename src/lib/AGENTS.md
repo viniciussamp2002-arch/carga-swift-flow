@@ -2,7 +2,7 @@
 - CT-e/NFS-e: one `documentos_transporte` per type+number shared via `documentos_cobranca_nota`; freight stays per note, sharing never multiplies charges.
 - Romaneios keep XML drafts in `rascunho` until `romaneio_confirmar_faturamento`; billed ones are created/edited without XML via `romaneio_criar`/`romaneio_editar`/`romaneio_mover_notas` (only `romaneio_id` changes, finalized is locked); total is the sum of note freights, never an extra charge.
 - Return-weight discount (`fornecedores.desconta_devolucao_frete`) runs in `private.prepare_freight` per origin note; fiscal weight never changes and closed freight is not silently recalculated.
-- A note is in one plan (`planejamento_id`) or one load, never both; only `planejamento_enviar_separacao` creates the load; plan edits need no justification.
+- A note is in one plan (`planejamento_id`) or one load, never both; `planejamento_enviar_separacao` converts a whole plan, and `GerarCargaDialog` may take a planned note straight into a load by clearing `planejamento_id` in the same update, logging the exit on the plan; plan edits need no justification.
 - Depósito/Agendamentos/Rancheiro are views of the same notes (`noteArea`); all share `PlanejarButton`/`GerarCargaDialog`, never a per-tab assembly.
 - Depot query caches are scoped under `notas/deposito` by search activity: delivered notes are fetched only during nonblank text search and `visibleInDeposito` hides them again when cleared; area selection remains unchanged.
 - Default screen sequences live in `default-order.ts` and apply only while no column sort is chosen; "Em planejamento" is a display label derived from `planejamento_id`, never a stored status.

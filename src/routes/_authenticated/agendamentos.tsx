@@ -249,7 +249,7 @@ function AgendamentosPage() {
         <span className="font-semibold">{marc.size} nota(s) selecionada(s)</span><span>Peso <b>{fmtNum(totSel.peso, 2)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
         <div className="ml-auto flex flex-wrap gap-2">
           {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" />Consultar frete</Button>}
-          {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis, sem carga e fora de planejamento" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
+          {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis e sem carga; a nota em planejamento sai dele ao entrar na carga" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
             <PlanejarButton notas={selNotas} onDone={() => setMarc(new Set())} />
             <Button size="sm" variant="outline" className="h-8" disabled={selNotas.length !== 1 || !canOfficeDeliverNote(selNotas[0])}
               title={selNotas.length !== 1 ? "Selecione uma nota por vez para dar baixa" : !canOfficeDeliverNote(selNotas[0]) ? (selNotas[0].status === "entregue" ? "Nota já entregue" : "A carga desta nota não está ativa") : undefined}

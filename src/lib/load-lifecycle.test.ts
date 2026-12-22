@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAddInboundNotes, inboundStatusOptions, canAddNotesToOutboundLoad, canOfficeDeliverNote, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
+import { canAddInboundNotes, inboundStatusOptions, canAddNotesToOutboundLoad, plansLeftByNotes, canOfficeDeliverNote, canEditOutboundLoad, canRemoveOutboundNotes, canUndoOutboundLoad, notesRemovableFromOutboundLoad, validateLoadAction, type LoadInspection } from "./load-lifecycle";
 const empty: LoadInspection = { numero: "TESTE", notas: 0, status: "prevista", situacao: "ativa", bloqueios: [], pode_excluir: true };
 describe("inclusão complementar em cargas de entrada", () => {
   it("permite adicionar notas à carga já recebida e ativa", () => {
@@ -110,7 +110,10 @@ describe("baixa manual de entrega pelo escritório", () => {
 
 describe("nota reservada em planejamento", () => {
   it("não entra direto em carga oficial enquanto estiver no planejamento", () => {
-    expect(canAddNotesToOutboundLoad([{ status: "disponivel", carga_id: null, planejamento_id: "p1" }])).toBe(false);
+    expect(canAddNotesToOutboundLoad([{ status: "disponivel", carga_id: null, planejamento_id: "p1" }])).toBe(true);
+    expect(canAddNotesToOutboundLoad([{ status: "separacao", carga_id: "c1", planejamento_id: null }])).toBe(false);
+    expect(plansLeftByNotes([{ planejamento_id: "p1", planejamentos: { numero: "12" } }, { planejamento_id: "p1" }, { planejamento_id: null }, { planejamento_id: "p2", planejamentos: { numero: "13" } }]))
+      .toEqual([{ id: "p1", numero: "12", notas: 2 }, { id: "p2", numero: "13", notas: 1 }]);
     expect(canAddNotesToOutboundLoad([{ status: "disponivel", carga_id: null, planejamento_id: null }])).toBe(true);
   });
   it("não permite baixa de entrega em nota recusada", () => {

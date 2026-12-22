@@ -35,9 +35,20 @@ export interface NotaComCarga {
   planejamento_id?: string | null;
   cargas?: { status: string; situacao: string } | null;
 }
-/** Só entram em uma carga notas livres: disponíveis, sem vínculo com outra carga e sem reserva em planejamento. */
+/** Entram em uma carga notas disponíveis e sem outra carga; a que estiver em planejamento sai dele ao entrar (decisão do dono em 22/12/2026). */
 export function canAddNotesToOutboundLoad(notes: NotaComCarga[]) {
-  return notes.length > 0 && notes.every((n) => n.status === "disponivel" && !n.carga_id && !n.planejamento_id);
+  return notes.length > 0 && notes.every((n) => n.status === "disponivel" && !n.carga_id);
+}
+/** Planejamentos que perdem notas quando elas entram direto em uma carga, com a quantidade de cada um. */
+export function plansLeftByNotes(notes: { planejamento_id?: string | null; planejamentos?: { numero?: string | null } | null }[]) {
+  const out = new Map<string, { id: string; numero: string; notas: number }>();
+  for (const n of notes) {
+    if (!n.planejamento_id) continue;
+    const cur = out.get(n.planejamento_id) ?? { id: n.planejamento_id, numero: n.planejamentos?.numero ?? "", notas: 0 };
+    cur.notas += 1;
+    out.set(n.planejamento_id, cur);
+  }
+  return [...out.values()];
 }
 /** Notas que podem voltar ao Depósito: as de uma carga ativa ainda em separação ou carregamento. */
 export function notesRemovableFromOutboundLoad(notes: NotaComCarga[]) {
