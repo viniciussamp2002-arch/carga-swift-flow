@@ -294,6 +294,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const cte = useCteImport();
   const [openChave, setOpenChave] = useState(false);
   const [openManual, setOpenManual] = useState(false);
+  const [lerCodigos, setLerCodigos] = useState(false);
   const [importando, setImportando] = useState(false);
   const [gerandoPicklist, setGerandoPicklist] = useState(false);
   const [resultado, setResultado] = useState<{ importadas: number; erros: string[] } | null>(null);
@@ -456,7 +457,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               </DropdownMenuContent>
             </DropdownMenu>}
             {cte.element}
-            {podeAdicionar && <MeuDanfeDialog allowGrouping open={openChave} onOpenChange={setOpenChave} onImport={async (files, agrupado = false) => { importMode.current = agrupado ? "agrupada" : "individual"; await importar(files); }} />}
+            {podeAdicionar && <MeuDanfeDialog allowGrouping startScan={lerCodigos} open={openChave} onOpenChange={setOpenChave} onImport={async (files, agrupado = false) => { importMode.current = agrupado ? "agrupada" : "individual"; await importar(files); }} />}
             {((podeAdicionar && data.status !== "recebida") || cte.allowed) && <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline" disabled={importando || cte.busy}><Upload className="h-4 w-4 mr-1" />Importar<ChevronDown className="h-4 w-4 ml-1" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent>
@@ -465,7 +466,8 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                   <DropdownMenuItem onSelect={() => { importMode.current = "individual"; xmlRef.current?.click(); }}>XML individual</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setOpenManual(true)}>Manual</DropdownMenuItem>
                 </>}
-                {podeAdicionar && <DropdownMenuItem onSelect={() => setOpenChave(true)}>Por chave de acesso</DropdownMenuItem>}
+                {podeAdicionar && <DropdownMenuItem onSelect={() => { setLerCodigos(false); setOpenChave(true); }}>Por chave de acesso</DropdownMenuItem>}
+                {podeAdicionar && <DropdownMenuItem onSelect={() => { setLerCodigos(true); setOpenChave(true); }}>Ler códigos de barras (câmera)</DropdownMenuItem>}
                 {cte.allowed && <DropdownMenuItem onSelect={cte.open}>CT-e (XML)</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>}

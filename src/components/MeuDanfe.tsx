@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, FileText, FileCode, Loader2, Search, Upload } from "lucide-react";
+import { Barcode, Download, FileText, FileCode, Loader2, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -12,21 +12,23 @@ import { parseNFeXml } from "@/lib/xml-parser";
 import { useAuth } from "@/hooks/useAuth";
 import * as XLSX from "xlsx";
 import { accessKeyTemplate, readAccessKeySheet, lookupAccessKeys, type KeyBatchResult } from "@/lib/access-key-sheet";
+import { BarcodeBatchScanner } from "./BarcodeBatchScanner";
+import { mergeKeys } from "@/lib/barcode-batch";
 
-type Props = { allowGrouping?: boolean; initialKey?: string; onImport?: (files: File[], agrupado?: boolean) => Promise<void>; label?: string; className?: string };
+type Props = { allowGrouping?: boolean; startScan?: boolean; initialKey?: string; onImport?: (files: File[], agrupado?: boolean) => Promise<void>; label?: string; className?: string };
 export function MeuDanfeButton({ initialKey = "", onImport, label = "MeuDANFE · XML / PDF", className = "" }: Props) {
   const [open, setOpen] = useState(false);
   return <><Button variant="outline" size="sm" className={className} onClick={() => setOpen(true)}><FileText className="size-4" />{label}</Button>
     <MeuDanfeDialog open={open} onOpenChange={setOpen} initialKey={initialKey} {...(onImport ? { onImport } : {})} /></>;
 }
 /** Same window without its own button, for screens that open it from a menu. */
-export function MeuDanfeDialog({ open, onOpenChange, initialKey = "", onImport, allowGrouping = false }: Pick<Props, "initialKey" | "onImport" | "allowGrouping"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function MeuDanfeDialog({ open, onOpenChange, initialKey = "", onImport, allowGrouping = false, startScan = false }: Pick<Props, "initialKey" | "onImport" | "allowGrouping" | "startScan"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [batchBusy, setBatchBusy] = useState(false);
   return <><Dialog open={open} onOpenChange={next => { if (!batchBusy) onOpenChange(next); }}><DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>MeuDANFE</DialogTitle><DialogDescription>NF-e por chave de acesso</DialogDescription></DialogHeader>
-      {open && <MeuDanfeBody allowGrouping={allowGrouping} onBatchBusy={setBatchBusy} initialKey={initialKey} {...(onImport ? { onImport } : {})} />}
+      {open && <MeuDanfeBody startScan={startScan} allowGrouping={allowGrouping} onBatchBusy={setBatchBusy} initialKey={initialKey} {...(onImport ? { onImport } : {})} />}
     </DialogContent></Dialog></>;
 }
-function MeuDanfeBody({ initialKey = "", onImport, onBatchBusy, allowGrouping }: Pick<Props, "initialKey" | "onImport" | "allowGrouping"> & { onBatchBusy: (busy: boolean) => void }) {
+function MeuDanfeBody({ initialKey = "", onImport, onBatchBusy, allowGrouping, startScan = false }: Pick<Props, "initialKey" | "onImport" | "allowGrouping" | "startScan"> & { onBatchBusy: (busy: boolean) => void }) {
   const get = useServerFn(obterMeuDanfe);
   const { canWrite } = useAuth();
   const [key, setKey] = useState(initialKey);
@@ -64,7 +66,7 @@ function MeuDanfeBody({ initialKey = "", onImport, onBatchBusy, allowGrouping }:
   }
   const parsed = xml ? parseNFeXml(xml) : null;
   return <div className="space-y-3">
-    {onImport && canWrite && <AccessKeyBatch allowGrouping={allowGrouping ?? false} onImport={onImport} lookup={get} onBusy={onBatchBusy} />}
+    {onImport && canWrite && <AccessKeyBatch startScan={startScan} allowGrouping={allowGrouping ?? false} onImport={onImport} lookup={get} onBusy={onBatchBusy} />}
     <Label htmlFor="meudanfe-key">Chave de acesso da NF-e</Label>
     <AccessKeyInput id="meudanfe-key" value={key} onChange={change} />
     <div className="flex flex-wrap gap-2">
@@ -80,8 +82,9 @@ function MeuDanfeBody({ initialKey = "", onImport, onBatchBusy, allowGrouping }:
 }
 
 
-function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping }: {
+function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping, startScan }: {
   allowGrouping: boolean;
+  startScan: boolean;
   onImport: NonNullable<Props["onImport"]>;
   lookup: (options: { data: { key: string; format: "xml"; requestSearch: boolean } }) => Promise<{ ok: true; content: string } | { ok: false; message: string }>;
   onBusy: (busy: boolean) => void;
@@ -93,6 +96,8 @@ function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping }: {
   const [busy, setBusy] = useState(false);
   const [grouped, setGrouped] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [scanning, setScanning] = useState(startScan);
+  const [total, setTotal] = useState(0);
   const files = results.flatMap(r => r.content ? [new File([r.content], `${r.key}.xml`, { type: "application/xml" })] : []);
   function lock(value: boolean) { setBusy(value); onBusy(value); }
   function exportTemplate() {
@@ -109,18 +114,27 @@ function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping }: {
     } catch (e) { setErrors([e instanceof Error ? e.message : "Não foi possível ler a planilha"]); }
     finally { lock(false); }
   }
-  async function search() {
-    lock(true); setResults([]); setSubmitted(false);
+  /** Camera readings join the keys already listed and are searched at once; nothing is imported yet. */
+  function scanned(read: string[]) {
+    setScanning(false);
+    const next = mergeKeys(keys, read);
+    setKeys(next); setErrors([]);
+    void search(next);
+  }
+  async function search(list: string[] = keys) {
+    lock(true); setResults([]); setSubmitted(false); setTotal(list.length);
     try {
-      await lookupAccessKeys(keys, key => lookup({ data: { key, format: "xml", requestSearch: false } }), (content, key) => {
+      await lookupAccessKeys(list, key => lookup({ data: { key, format: "xml", requestSearch: false } }), (content, key) => {
         const parsed = parseNFeXml(content);
         if ("error" in parsed || parsed.chave_nfe !== key) throw new Error("XML inválido ou chave diferente da solicitada");
       }, setResults);
     } finally { lock(false); }
   }
   return <section className="rounded-md border p-3 space-y-3">
-    <h3 className="font-medium text-sm">Importar várias chaves por Excel</h3>
-    <p className="text-xs text-muted-foreground">Baixe o modelo, cole uma chave por linha como Texto e carregue a planilha preenchida. A busca consulta os XMLs disponíveis no MeuDANFE, sem solicitar buscas pagas automaticamente.</p>
+    <h3 className="font-medium text-sm">Importar várias notas de uma vez</h3>
+    <Button size="sm" disabled={busy || submitted} onClick={() => setScanning(true)}><Barcode className="size-4" />Ler códigos de barras pela câmera</Button>
+    {scanning && <BarcodeBatchScanner onCancel={() => setScanning(false)} onDone={scanned} />}
+    <p className="text-xs text-muted-foreground">Pela câmera, leia o código de barras de cada DANFE, uma depois da outra. Ou baixe o modelo, cole uma chave por linha como Texto e carregue a planilha preenchida. A busca consulta os XMLs disponíveis no MeuDANFE, sem solicitar buscas pagas automaticamente.</p>
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" size="sm" disabled={busy} onClick={exportTemplate}><Download className="size-4" />Exportar planilha modelo</Button>
       <div className="min-w-0 flex-1"><Label htmlFor="meudanfe-sheet">Importar planilha de chaves</Label><input id="meudanfe-sheet" type="file" accept=".xlsx,.xls" disabled={busy} className="block w-full text-xs mt-1" onChange={e => { const file = e.target.files?.[0]; if (file) void read(file); e.target.value = ""; }} /></div>
@@ -132,8 +146,8 @@ function AccessKeyBatch({ onImport, lookup, onBusy, allowGrouping }: {
       <label className="flex items-center gap-1"><input type="radio" name="meudanfe-group" checked={grouped} onChange={() => setGrouped(true)} />Agrupado por cliente</label>
     </fieldset>}
     <p className="text-xs text-muted-foreground">{allowGrouping ? "Agrupado reúne somente notas do mesmo cliente neste lote, sem juntar os registros fiscais." : "Neste portal as notas são importadas individualmente. Para agrupar, use Notas ou Cargas de Entrada."}</p>
-    <Button size="sm" variant="outline" disabled={busy || !keys.length || !!errors.length || submitted} onClick={() => void search()}>{busy && <Loader2 className="size-4 animate-spin" />}Buscar XMLs da planilha</Button>
-    {results.length > 0 && <div className="space-y-2"><p role="status" className="text-xs">{results.length}/{keys.length} consultada(s) · {files.length} XML(s) disponível(is) · {results.filter(r => r.error).length} com falha</p>
+    <Button size="sm" variant="outline" disabled={busy || !keys.length || !!errors.length || submitted} onClick={() => void search()}>{busy && <Loader2 className="size-4 animate-spin" />}Buscar XMLs das chaves</Button>
+    {results.length > 0 && <div className="space-y-2"><p role="status" className="text-xs">{results.length}/{total} consultada(s) · {files.length} XML(s) disponível(is) · {results.filter(r => r.error).length} com falha</p>
       <div className="max-h-40 overflow-auto text-xs space-y-1">{results.map(r => <p key={r.key} className="break-all"><span className="font-mono">{r.key}</span> — {r.error ?? "XML disponível"}</p>)}</div>
       <Button size="sm" disabled={busy || !files.length || submitted} onClick={async () => { lock(true); try { await onImport(files, grouped); setSubmitted(true); } catch (e) { toast.error(e instanceof Error ? e.message : "Importação não concluída"); } finally { lock(false); } }}><Upload className="size-4" />Importar {files.length} nota(s){grouped ? " agrupadas" : " individualmente"}</Button>
       {submitted && <p className="text-xs">Lote encaminhado à importação. Confira o resultado de notas importadas e recusadas na tela.</p>}
