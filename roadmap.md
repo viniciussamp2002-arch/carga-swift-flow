@@ -298,3 +298,7 @@
 ## Urbano–São Gabriel
 - [x] Frete total no final, somando descarga e diária na tela e no envio.
 - [x] Seis testes passaram; navegador conferiu colunas e soma 100 + 50 + 20 = 170 com envio simulado, sem cobrança real. Urbano–Formosa excluída pela identidade do fornecedor.
+
+## Cadastro manual na carga de entrada — 22/12/2026
+- [x] Opção Manual no menu Importar/Adicionar notas, com dados fiscais, fornecedor, destinatário, valores e observações; nota fica vinculada à carga e aguardando chegada.
+- [x] Validações e duplicidade por NF/série/fornecedor, incluindo zeros à esquerda; 60 testes passaram, computador e celular conferidos com gravação simulada e prova no banco totalmente desfeita. Nenhuma nota real foi adicionada.

@@ -51,6 +51,7 @@ import { CteImportButton, useCteImport, useNoteDocs } from "@/components/CteImpo
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 import { docLabel } from "@/lib/cte-import";
 import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData } from "@/lib/inbound-print-columns";
+import { ManualNoteDialog } from "@/components/ManualNoteDialog";
 
 export const Route = createFileRoute("/_authenticated/cargas-previstas")({
   validateSearch: (search: Record<string, unknown>) => ({ carga: typeof search.carga === "string" ? search.carga : undefined }),
@@ -292,6 +293,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const importMode = useRef<"individual" | "agrupada">("individual");
   const cte = useCteImport();
   const [openChave, setOpenChave] = useState(false);
+  const [openManual, setOpenManual] = useState(false);
   const [importando, setImportando] = useState(false);
   const [gerandoPicklist, setGerandoPicklist] = useState(false);
   const [resultado, setResultado] = useState<{ importadas: number; erros: string[] } | null>(null);
@@ -450,6 +452,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <DropdownMenuContent>
                 <DropdownMenuItem onSelect={() => { importMode.current = "individual"; xmlRef.current?.click(); }}>Importar XML individual</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}>Importar XML agrupado por cliente</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setOpenManual(true)}>Manual</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>}
             {cte.element}
@@ -460,6 +463,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                 {podeAdicionar && data.status !== "recebida" && <>
                   <DropdownMenuItem onSelect={() => { importMode.current = "agrupada"; xmlRef.current?.click(); }}>XML agrupado por cliente</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => { importMode.current = "individual"; xmlRef.current?.click(); }}>XML individual</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setOpenManual(true)}>Manual</DropdownMenuItem>
                 </>}
                 {podeAdicionar && <DropdownMenuItem onSelect={() => setOpenChave(true)}>Por chave de acesso</DropdownMenuItem>}
                 {cte.allowed && <DropdownMenuItem onSelect={cte.open}>CT-e (XML)</DropdownMenuItem>}
@@ -496,7 +500,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                   <td>{n.recebida ? "Sim" : "Não"}</td>
                   <td>{acoes(n)}</td>
                 </tr>)}
-                {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
+                {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs ou adicione uma nota manual</td></tr>}
               </tbody>
             </table> : <table className="table-erp">
               <thead><tr><th></th>{podeSelecionar && <th></th>}<th>Cliente / destinatário</th><th>CNPJ</th><th>Cidade/UF</th><th className="text-right">Notas</th><th>Nº das NFs</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>CT-e</th></tr></thead>
@@ -519,7 +523,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                       </tr>)}</tbody></table>
                   </td></tr>,
                 ]; })}
-                {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs das notas desta carga</td></tr>}
+                {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs ou adicione uma nota manual</td></tr>}
               </tbody>
             </table>}
           </div>
@@ -532,6 +536,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
         {freteNotas && <ConsultaFreteDialog open onOpenChange={open => { if (!open) setFreteNotas(null); }} notes={freteNotas} title={`Consulta de Frete — Carga de Entrada ${data?.numero_transporte ?? ""}`} />}
         {ocNota && <RegistrarOcorrencia nota={ocNota} transporte={data?.numero_transporte} cargaEntradaId={id} onClose={() => setOcNota(null)} />}
         {confirmar && data && <ConfirmarChegada carga={data} onClose={() => setConfirmar(false)} onDone={refresh} />}
+        {openManual && podeAdicionar && <ManualNoteDialog cargaEntradaId={id} fornecedorInicial={data?.fornecedor || notas[0]?.fornecedor || ""} cnpjInicial={notas.find(n => n.fornecedor === (data?.fornecedor || notas[0]?.fornecedor))?.cnpj_emissor ?? ""} onClose={() => setOpenManual(false)} onSaved={refresh} />}
         {removeIds.length > 0 && <Dialog open onOpenChange={o => { if (!o && !removendo) { setRemoveIds([]); setRemoveMotivo(""); } }}><DialogContent><DialogHeader><DialogTitle>Excluir {removeIds.length === 1 ? "nota" : `${removeIds.length} notas`} da carga de entrada?</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. Nota já recebida ou com ocorrência também pode ser excluída, desde que ainda não esteja em planejamento, romaneio ou carga de saída e não tenha entrega ou cobrança. A exclusão fica registrada no histórico da carga e não pode ser desfeita.</p>{removeIds.some(hasOccurrence) && <p role="alert" className="text-sm text-destructive-ink">As ocorrências destas notas serão excluídas junto e ficarão descritas no histórico da carga: NF {notas.filter(n => removeIds.includes(n.id) && hasOccurrence(n.id)).map(n => `${n.numero} (${allOccurrences.get(n.id)?.length ?? 0})`).join(", ")}</p>}<p className="text-sm break-words">NF: {notas.filter(n => removeIds.includes(n.id)).map(n => n.numero).join(", ")}</p>{inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && <div><Label htmlFor="motivo-exclusao-nota" className="text-[11px]">Motivo da exclusão (obrigatório para nota já recebida ou com ocorrência)</Label><Textarea id="motivo-exclusao-nota" rows={2} value={removeMotivo} onChange={e => setRemoveMotivo(e.target.value)} /></div>}<DialogFooter><Button variant="outline" disabled={removendo} onClick={() => { setRemoveIds([]); setRemoveMotivo(""); }}>Voltar</Button><Button variant="destructive" disabled={removendo || (inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && !removeMotivo.trim())} onClick={remover}>{removendo ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter></DialogContent></Dialog>}
       </DialogContent>
     </Dialog>
