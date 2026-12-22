@@ -4105,6 +4105,16 @@ export type Database = {
         }
         Returns: string
       }
+      enviar_cobranca_urbano_formosa: {
+        Args: {
+          _boleto_numero: string
+          _boleto_vencimento: string
+          _data: string
+          _financeiros: string[]
+          _obs: string
+        }
+        Returns: string
+      }
       enviar_cobranca_urbano_sao_gabriel: {
         Args: { _data: string; _financeiros: string[]; _obs: string }
         Returns: string

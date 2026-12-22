@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isUrbanoSaoGabrielSupplier, isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesSheetTable } from "./lopes-billing";
+import { isUrbanoFormosaSupplier, isUrbanoSaoGabrielSupplier, isLopesSupplier, lopesBoletoValid, lopesAmounts, lopesSheetTable } from "./lopes-billing";
 
 it("Lopes soma descarga e diária ao frete, sem converter cálculo pendente em zero", () => {
   const manual = new Map([["a", { descarga: 50, diaria: 20 }]]);
@@ -45,4 +45,19 @@ it("Urbano–São Gabriel soma frete, descarga e diária sem incluir Formosa", (
   const services = new Map([["nf", { descarga: 50, diaria: 20 }]]);
   expect(lopesAmounts("nf", 100, services, [])).toEqual({ frete: 100, descarga: 50, diaria: 20, total: 170 });
   expect(lopesAmounts("nf", null, services, []).total).toBeNull();
+});
+
+it("Urbano–Formosa soma os serviços das cinco notas em um boleto", () => {
+  expect(isUrbanoFormosaSupplier("84.432.111/0021-00")).toBe(true);
+  expect(isUrbanoFormosaSupplier("84432111000248")).toBe(false);
+  const ids = ["a", "b", "c", "d", "e"];
+  const services = new Map(ids.map((id) => [id, { descarga: 50, diaria: 20 }]));
+  expect(ids.reduce((sum, id) => sum + (lopesAmounts(id, 100, services, []).total ?? 0), 0)).toBe(850);
+  expect(lopesAmounts("a", null, services, []).total).toBeNull();
+});
+
+it("boleto da Formosa exige número e vencimento para o grupo", () => {
+  expect(lopesBoletoValid("FORMOSA-5", "2026-12-30")).toBe(true);
+  expect(lopesBoletoValid("", "2026-12-30")).toBe(false);
+  expect(lopesBoletoValid("FORMOSA-5", "")).toBe(false);
 });
