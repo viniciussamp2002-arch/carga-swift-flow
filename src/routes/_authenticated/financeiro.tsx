@@ -25,6 +25,7 @@ import { PalletPending } from "@/components/PalletBilling";
 import { CaruplastPending, CaruplastReprint } from "@/components/CaruplastBilling";
 import { CARUPLAST_EMPTY, isCaruplastSupplier, type CaruplastQty } from "@/lib/caruplast-billing";
 import { billingLayout, buildItalacExcelRows, buildPaquetaExcelRows, isItalacSupplier, isPaquetaSupplier, paquetaExcelTotals } from "@/lib/supplier-billing";
+import { isSemaloSupplier, semaloSections, semaloSheet } from "@/lib/semalo-billing";
 import { FAR_LINHARES_PRINT_COLUMNS, farLinharesPercent, isFarLinharesSupplier, openFarLinharesSheet } from "@/lib/far-linhares-billing";
 import { EditableFreight } from "@/components/ManualFreight";
 import { NotaLink, NotaLinks } from "@/components/Consulta";
@@ -184,6 +185,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const [sendTitle, setSendTitle] = useState("");
   const [sendBoleto, setSendBoleto] = useState("");
   const [sendDue, setSendDue] = useState("");
+  const [sendDocs, setSendDocs] = useState({ teresina: "", outras: "" });
   const [sendExtras, setSendExtras] = useState({ carrada: 0, descarga: 0 });
   const [sendTable, setSendTable] = useState<{ qty: CaruplastQty; total: number }>({ qty: CARUPLAST_EMPTY, total: 0 });
   const [pay, setPay] = useState<any>(null);
@@ -209,8 +211,11 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const isUrbanoFormosa = isUrbanoFormosaSupplier(supplierCnpj);
   const withBoleto = isPaqueta || isLopes || isUrbanoFormosa;
   const isFarLinhares = isFarLinharesSupplier(supplierCnpj);
+  const isSemalo = isSemaloSupplier(supplierCnpj);
   const hideDoc = isPaqueta || isFarLinhares;
-  const hideServices = isPaqueta || isFarLinhares;
+  /** Semalo types one NFS-e and one CT-e when sending, so the per-note column is not shown. */
+  const hideDocCol = hideDoc || isSemalo;
+  const hideServices = isPaqueta || isFarLinhares || isSemalo;
   const withServiceTotal = isLopes || isNorsal || isUrbanoSaoGabriel || isUrbanoFormosa;
   const amounts = (r: FinRow & { raw: any }) => lopesAmounts(r.raw.notas_fiscais?.id, r.calculado ? r.valor_frete : null, data.services.manual, data.services.recibos);
   const forn = mine.find((r) => r.raw.fornecedores)?.raw.fornecedores;
@@ -254,6 +259,27 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       return { nf: String(n.numero), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", cidade: `${n.cidade ?? ""}/${n.uf ?? ""}`, entrega: d(r.data_entrega), peso: Number(n.peso ?? 0), valorNf, percentual: farLinharesPercent(valorNf, r.valor_frete, r.raw.calculos_frete?.memoria, r.raw.valor_manual), frete: r.valor_frete };
     }), farLinharesPrint.selected);
     if (!ok) toast.error("Permita pop-ups para imprimir a folha");
+  }
+  const place = (r: FinRow & { raw: any }) => ({ cidade: r.raw.notas_fiscais?.cidade, uf: r.raw.notas_fiscais?.uf });
+  const selSections = isSemalo ? semaloSections(selRows, place) : [];
+  function exportSemaloExcel() {
+    if (!selRows.length || selPending) return;
+    const cells = semaloSheet(selRows.map((r) => { const n = r.raw.notas_fiscais; return { nf: String(n?.numero ?? ""), cliente: alias(n?.cliente, n?.cnpj_destinatario) ?? "", cidade: String(n?.cidade ?? ""), uf: String(n?.uf ?? ""), entrega: d(r.data_entrega), peso: Number(n?.peso ?? 0), valorNf: Number(n?.valor ?? 0), frete: r.valor_frete }; }));
+    const ws = XLSX.utils.aoa_to_sheet(cells);
+    cells.forEach((row, r) => { for (const c of [4, 5, 6]) { const cell = ws[XLSX.utils.encode_cell({ c, r })]; if (cell?.t === "n") cell.z = "#,##0.00"; } void row; });
+    ws["!cols"] = [{ wch: 22 }, { wch: 36 }, { wch: 24 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 16 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Semalo");
+    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    downloadBlob(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `financeiro-${nome.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${today()}.xlsx`);
+  }
+  /** Registers the typed NFS-e (Teresina) and CT-e (other cities) on the selected notes before the charge is sent. */
+  async function saveSemaloDocs() {
+    const values = selSections.flatMap((s) => { const numero = sendDocs[s.key].trim(); return numero ? s.rows.map((r) => ({ nota_id: r.raw.notas_fiscais.id as string, tipo: s.key === "teresina" ? "nfse" : "cte", numero })) : []; });
+    if (!values.length) return true;
+    const r = await supabase.from("documentos_cobranca_nota").upsert(values);
+    if (r.error) { toast.error(r.error.message); return false; }
+    return true;
   }
   function exportItalacExcel() {
     const exportRows = buildItalacExcelRows(list, sel, {
@@ -345,24 +371,28 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         {!isFugini && <div className="ml-auto text-sm">{sel.length} selecionada(s) · <b>{fmtBRL(selTotal)}</b>{selPending && <span className="text-warning-tint-foreground"> · há cálculo pendente</span>}</div>}
         {isItalac && <Button variant="outline" disabled={!list.length} onClick={exportItalacExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
         {isPaqueta && <Button variant="outline" disabled={!sel.length || selPending} title={selPending ? "Há nota selecionada com cálculo de frete pendente" : "Exportar somente as notas selecionadas"} onClick={exportPaquetaExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
+        {isSemalo && selRows.length > 0 && <Button variant="outline" disabled={selPending} title={selPending ? "Há nota selecionada com cálculo de frete pendente" : "Exportar somente as notas selecionadas, Teresina separada das demais cidades"} onClick={exportSemaloExcel}><FileDown className="h-4 w-4 mr-1" />Exportar Excel</Button>}
         {isLopes && selRows.length > 0 && <Button variant="outline" disabled={selPending || busy} onClick={() => lopesPrint.ask(printLopes)}><Printer className="h-4 w-4 mr-1" />Imprimir folha</Button>}
         {isFarLinhares && selRows.length > 0 && <Button variant="outline" disabled={selPending || busy} onClick={() => farLinharesPrint.ask(printFarLinhares)}><Printer className="h-4 w-4 mr-1" />Imprimir folha</Button>}
         {!isFugini && <Button disabled={!sel.length || selPending || busy} onClick={() => setSend(true)}>Marcar como enviada</Button>}
       </div>
       <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max">
-        <thead><tr>{!isFugini && <th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>}{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}<th className="text-right">Peso</th><th className="text-right">Valor NF</th>{!hideDoc && th("doc", "CT-e / NFS-e")}{!withServiceTotal && <th className="text-right">Frete</th>}{!hideServices && <><th className="text-right">Descarga</th><th className="text-right">Diária</th></>}{withServiceTotal && <th className="text-right">Frete total</th>}</tr></thead>
-        <tbody>{list.map((r) => { const n = r.raw.notas_fiscais;
+        <thead><tr>{!isFugini && <th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>}{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}<th className="text-right">Peso</th><th className="text-right">Valor NF</th>{!hideDocCol && th("doc", "CT-e / NFS-e")}{!withServiceTotal && <th className="text-right">Frete</th>}{!hideServices && <><th className="text-right">Descarga</th><th className="text-right">Diária</th></>}{withServiceTotal && <th className="text-right">Frete total</th>}</tr></thead>
+        <tbody>{(isSemalo ? semaloSections(list, place) : [{ key: "", label: "", rows: list }]).flatMap((s) => [s.label ? <tr key={s.key} className="bg-muted">
+          <td><Checkbox aria-label={`Selecionar as notas de ${s.label}`} checked={s.rows.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...s.rows.map((r) => r.id)])] : sel.filter((id) => !s.rows.some((r) => r.id === id)))} /></td>
+          <td colSpan={7} className="font-semibold">{s.label} <span className="font-normal text-muted-foreground">· {s.rows.length} nota(s) · {fmtBRL(s.rows.reduce((t, r) => t + (r.calculado ? r.valor_frete : 0), 0))}</span></td>
+        </tr> : null, ...s.rows.map((r) => { const n = r.raw.notas_fiscais;
           const freightCell = <td className="text-right">{r.calculado ? r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button> : <span className="text-warning-tint-foreground font-semibold">Cálculo pendente</span>}</td>;
           return <tr key={r.id}>
           {!isFugini && <td><Checkbox aria-label={`Selecionar NF ${n?.numero}`}  checked={sel.includes(r.id)} onCheckedChange={(v) => setSel((s) => v === true ? [...s, r.id] : s.filter((x) => x !== r.id))} /></td>}
           <td className="font-mono"><NotaLink id={n?.id} numero={n?.numero} />{n?.romaneio?.numero && <div className="font-sans text-[10px] text-muted-foreground">Romaneio {n.romaneio.numero}</div>}</td><td title={n?.cliente}>{alias(n?.cliente, n?.cnpj_destinatario)}</td><td>{n?.cidade}/{n?.uf}</td><td>{d(r.data_entrega)}</td>
           <td className="text-right">{fmtNum(n?.peso, 2)}{Number(r.raw.calculos_frete?.memoria?.peso_devolvido) > 0 && <div className="text-[10px] text-muted-foreground" title="Peso original − peso devolvido">líq. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_liquido), 2)} (dev. {fmtNum(Number(r.raw.calculos_frete.memoria.peso_devolvido), 2)})</div>}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
-          {!hideDoc && <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>}
+          {!hideDocCol && <td><DocCell nota={n} doc={data.docs.get(n?.id)} /></td>}
           {!withServiceTotal && freightCell}
           {!hideServices && <ServiceCells notas={[{ id: n?.id, numero: String(n?.numero ?? "") }]} services={withServiceTotal ? { manual: data.services.manual, recibos: lopesReceipts(n.id, data.services.recibos) } : data.services} />}
           {withServiceTotal && <td className="text-right" title={isNorsal ? "Frete original + descarga + diária. Serviços não alteram a base do imposto do frete." : "Frete base + descarga + diária"}>{r.calculado ? <><b>{fmtBRL(amounts(r).total)}</b><div className="text-[10px] text-muted-foreground">{isNorsal ? "Frete original: " : "Base: "}{r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <button className="underline decoration-dotted" onClick={() => setMemory(r.raw.calculos_frete?.memoria)}>{fmtBRL(r.valor_frete)}</button>}</div></> : <span className="text-warning-tint-foreground font-semibold">Cálculo pendente</span>}</td>}
-        </tr>; })}
-          {!list.length && <tr><td colSpan={hideDoc ? 8 : 11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
+        </tr>; })])}
+          {!list.length && <tr><td colSpan={hideDocCol ? 8 : 11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
       </table></div>
     </>}
     {perDocument && tab !== "pendente" && <PiracanjubaSent key={tab} lines={sentLines} rows={mine} dff={data.dff} paid={tab === "paga"} onReverse={(p) => setReverse({ p, motivo: "" })} onUndo={(c) => setUndo({ c, motivo: "" })} onFile={openFile} />}
@@ -396,6 +426,13 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
     <Dialog open={send} onOpenChange={(o) => !busy && setSend(o)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Marcar cobrança como enviada</DialogTitle></DialogHeader>
       <p className="text-sm">{sel.length} nota(s) · <b>{fmtBRL(layout === "tabela" ? sendTable.total : selTotal + (layout === "pallet" ? sendExtras.carrada + sendExtras.descarga : 0))}</b></p>
       {layout === "pallet" && <p className="text-xs text-muted-foreground">Frete {fmtBRL(selTotal)} · descarga no cliente {fmtBRL(sendExtras.descarga)} · frete indústria → depósito {fmtBRL(sendExtras.carrada)}</p>}
+      {isSemalo && <div className="rounded-md border p-2 text-sm space-y-2" aria-label="Notas marcadas por região">
+        {selSections.map((s) => <div key={s.key}>
+          <div><b>{s.key === "teresina" ? "Teresina" : "Demais cidades"}:</b> {s.rows.length} nota(s) · {fmtBRL(s.rows.reduce((t, r) => t + r.valor_frete, 0))}</div>
+          <Label htmlFor={`send-doc-${s.key}`} className="text-[11px]">{s.key === "teresina" ? "Nota fiscal de serviço (Teresina)" : "CT-e (demais cidades)"}</Label>
+          <Input id={`send-doc-${s.key}`} className="h-8" maxLength={60} value={sendDocs[s.key]} onChange={(e) => setSendDocs({ ...sendDocs, [s.key]: e.target.value })} placeholder="Número do documento (opcional)" />
+        </div>)}
+      </div>}
       <div><Label>Data de envio</Label><Input aria-label="Data de envio" type="date" value={sendDate} onChange={(e) => setSendDate(e.target.value)} /></div>
       {(perDocument || isPaqueta) && <div><Label htmlFor="send-title">{isPaqueta ? "Título do envio" : "Número do título / envio"}</Label><Input id="send-title" maxLength={100} value={sendTitle} onChange={(e) => setSendTitle(e.target.value)} placeholder="Número particular desta cobrança" /></div>}
       {withBoleto && <>
@@ -403,7 +440,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
         <div><Label htmlFor="send-due">Data de vencimento do boleto</Label><Input id="send-due" type="date" value={sendDue} onChange={(e) => setSendDue(e.target.value)} /></div>
       </>}
       <div><Label>Observação</Label><Textarea aria-label="Observação da cobrança" value={sendObs} onChange={(e) => setSendObs(e.target.value)} /></div>
-      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || (withBoleto && !lopesBoletoValid(sendBoleto, sendDue))} onClick={async () => { if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "tabela" ? supabase.rpc("enviar_cobranca_caruplast", { _financeiros: sel, _data: sendDate, _obs: sendObs, _paletes: sendTable.qty.paletes, _paletes_madeira: sendTable.qty.paletesMadeira, _carretas: sendTable.qty.carretas, _trucks: sendTable.qty.trucks, _tocos: sendTable.qty.tocos, _total_esperado: sendTable.total }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : isLopes ? supabase.rpc("enviar_cobranca_lopes_boleto", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isUrbanoFormosa ? supabase.rpc("enviar_cobranca_urbano_formosa", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isUrbanoSaoGabriel ? supabase.rpc("enviar_cobranca_urbano_sao_gabriel", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : isNorsal ? supabase.rpc("enviar_cobranca_norsal", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); } }}>Confirmar envio</Button></DialogFooter>
+      <DialogFooter><Button disabled={busy || !sendDate || ((perDocument || isPaqueta) && !sendTitle.trim()) || (withBoleto && !lopesBoletoValid(sendBoleto, sendDue))} onClick={async () => { if (isSemalo && !(await saveSemaloDocs())) return; if (await rpc(() => perDocument ? supabase.rpc("enviar_cobranca_titulo", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle }) : isPaqueta ? supabase.rpc("enviar_cobranca_paqueta", { _financeiros: sel, _data: sendDate, _obs: sendObs, _titulo: sendTitle, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : layout === "tabela" ? supabase.rpc("enviar_cobranca_caruplast", { _financeiros: sel, _data: sendDate, _obs: sendObs, _paletes: sendTable.qty.paletes, _paletes_madeira: sendTable.qty.paletesMadeira, _carretas: sendTable.qty.carretas, _trucks: sendTable.qty.trucks, _tocos: sendTable.qty.tocos, _total_esperado: sendTable.total }) : layout === "pallet" ? supabase.rpc("enviar_cobranca_pallet", { _financeiros: sel, _data: sendDate, _obs: sendObs, _carrada: sendExtras.carrada }) : isLopes ? supabase.rpc("enviar_cobranca_lopes_boleto", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isUrbanoFormosa ? supabase.rpc("enviar_cobranca_urbano_formosa", { _financeiros: sel, _data: sendDate, _obs: sendObs, _boleto_numero: sendBoleto, _boleto_vencimento: sendDue }) : isUrbanoSaoGabriel ? supabase.rpc("enviar_cobranca_urbano_sao_gabriel", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : isNorsal ? supabase.rpc("enviar_cobranca_norsal", { _financeiros: sel, _data: sendDate, _obs: sendObs }) : supabase.rpc("enviar_cobranca", { _financeiros: sel, _data: sendDate, _obs: sendObs }), "Cobrança registrada como enviada")) { setSend(false); setSel([]); setSendObs(""); setSendTitle(""); setSendBoleto(""); setSendDue(""); setSendDocs({ teresina: "", outras: "" }); } }}>Confirmar envio</Button></DialogFooter>
     </DialogContent></Dialog>
     <Dialog open={!!pay} onOpenChange={(o) => !o && !busy && setPay(null)}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Baixa de pagamento — cobrança #{pay?.c.numero}</DialogTitle></DialogHeader>
       {pay && <div className="space-y-2">
