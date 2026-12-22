@@ -54,7 +54,19 @@ import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData 
 import { ManualNoteDialog } from "@/components/ManualNoteDialog";
 
 export const Route = createFileRoute("/_authenticated/cargas-previstas")({
-  validateSearch: (search: Record<string, unknown>) => ({ carga: typeof search.carga === "string" ? search.carga : undefined }),
+  validateSearch: (search: Record<string, unknown>): { carga?: string; noteFilters?: ColFilters; noteSort?: ColSort; groupFilters?: ColFilters; groupSort?: ColSort } => {
+    const result: { carga?: string; noteFilters?: ColFilters; noteSort?: ColSort; groupFilters?: ColFilters; groupSort?: ColSort } = {};
+    if (typeof search["carga"] === "string") result.carga = search["carga"];
+    for (const key of ["noteFilters", "groupFilters"] as const) {
+      const value = search[key];
+      if (value && typeof value === "object" && !Array.isArray(value)) result[key] = Object.fromEntries(Object.entries(value).filter(([, v]) => Array.isArray(v) && v.every(x => typeof x === "string")));
+    }
+    for (const key of ["noteSort", "groupSort"] as const) {
+      const value = search[key];
+      if (value && typeof value === "object" && "key" in value && typeof value.key === "string" && "dir" in value && (value.dir === "asc" || value.dir === "desc")) result[key] = { key: value.key, dir: value.dir };
+    }
+    return result;
+  },
   head: () => pageHead("Cargas de Entrada", "Transportes vindos dos fornecedores, antes do recebimento"),
   component: CargasEntradaPage,
 });
@@ -76,7 +88,7 @@ function CargasEntradaPage() {
   const [form, setForm] = useState<any>(null);
   const navigate = useNavigate({ from: "/cargas-previstas" });
   const openId = search.carga ?? null;
-  const setOpenId = (id: string | null) => navigate({ search: { carga: id ?? undefined }, replace: true });
+  const setOpenId = (id: string | null) => navigate({ search: prev => ({ ...prev, carga: id ?? undefined, noteFilters: undefined, noteSort: undefined, groupFilters: undefined, groupSort: undefined }), replace: true });
   const [statusF, setStatusF] = useState("__all__");
   const [stateF, setStateF] = useState("ativa");
   const qc = useQueryClient();
@@ -322,12 +334,38 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
     },
   });
   const notas: any[] = data?.notas_fiscais ?? [];
+  const search = useSearch({ from: "/_authenticated/cargas-previstas" });
+  const navigate = useNavigate({ from: "/cargas-previstas" });
+  const filters = (modo === "individual" ? search.noteFilters : search.groupFilters) ?? {};
+  const noteSort = (modo === "individual" ? search.noteSort : search.groupSort) ?? null;
+  const setFilters = (value: ColFilters) => navigate({ search: prev => ({ ...prev, [modo === "individual" ? "noteFilters" : "groupFilters"]: value }), replace: true });
+  const setNoteSort = (value: ColSort) => navigate({ search: prev => ({ ...prev, [modo === "individual" ? "noteSort" : "groupSort"]: value }), replace: true });
+  const noteGet: Record<string, (n: any) => string> = {
+    numero: n => n.numero ?? "", fornecedor: n => supplierName(n.fornecedor, n.cnpj_emissor),
+    cliente: n => alias(n.cliente, n.cnpj_destinatario), cidade: n => [n.cidade, n.uf].filter(Boolean).join("/"),
+    peso: n => fmtNum(n.peso, 2), volumes: n => String(n.volumes ?? ""), valor: n => fmtBRL(n.valor),
+    cte: n => docLabel(noteDocs.get(n.id)), recebida: n => n.recebida ? "Sim" : "Não",
+  };
+  const visibleNotes = sortRows(applyColumnFilters(notas, search.noteFilters ?? {}, noteGet), search.noteSort ?? null, noteGet, {
+    peso: n => Number(n.peso ?? 0), volumes: n => Number(n.volumes ?? 0), valor: n => Number(n.valor ?? 0),
+  });
   const t = useMemo(() => sum(notas), [notas]);
   const grupos = useMemo(() => {
     const m = new Map<string, any[]>();
     for (const n of notas) { const k = importGroupKey(n); m.set(k, [...(m.get(k) ?? []), n]); }
     return Array.from(m.entries()).map(([k, ns]) => ({ k, ns, t: sum(ns) })).sort((a, b) => String(a.ns[0].cliente).localeCompare(String(b.ns[0].cliente)));
   }, [notas]);
+  const groupGet: Record<string, (g: typeof grupos[number]) => string> = {
+    cliente: g => alias(g.ns[0].cliente, g.ns[0].cnpj_destinatario), cnpj: g => g.ns[0].cnpj_destinatario ?? "",
+    cidade: g => [g.ns[0].cidade, g.ns[0].uf].filter(Boolean).join("/"), notas: g => String(g.t.notas),
+    numero: g => g.ns.map(n => n.numero).join(", "), peso: g => fmtNum(g.t.peso, 2), volumes: g => fmtNum(g.t.volumes),
+    valor: g => fmtBRL(g.t.valor), cte: g => [...new Set(g.ns.map(n => docLabel(noteDocs.get(n.id))).filter(Boolean))].join(", "),
+  };
+  const visibleGroups = sortRows(applyColumnFilters(grupos, search.groupFilters ?? {}, groupGet), search.groupSort ?? null, groupGet, {
+    notas: g => g.t.notas, peso: g => g.t.peso, volumes: g => g.t.volumes, valor: g => g.t.valor,
+  });
+  const noteTh = (key: string, label: string, className = "") => <FilterTh label={label} colKey={key} className={className} filters={filters} setFilters={setFilters} sort={noteSort} setSort={setNoteSort}
+    options={() => modo === "individual" ? cascadeOptions(notas, filters, noteGet, key) : cascadeOptions(grupos, filters, groupGet, key)} />;
   const inativa = data && data.situacao !== "ativa";
   const podeAdicionar = data && canAddInboundNotes(data);
   const [removeIds, setRemoveIds] = useState<string[]>([]);
@@ -489,12 +527,14 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
             </DropdownMenuContent></DropdownMenu>}
             {canWrite && !inativa && <Button size="sm" variant="outline" className="h-8 text-destructive-ink" title={inboundDeleteError(selecionadas) ?? "Excluir as notas selecionadas, recebidas ou não, que ainda não seguiram na operação"} disabled={!!inboundDeleteError(selecionadas) || agrupando || removendo || importando} onClick={() => setRemoveIds(selecionadas.map(n => n.id))}><Trash2 className="h-4 w-4 mr-1" />Excluir notas selecionadas{selecionadas.length ? ` (${selecionadas.length})` : ""}</Button>}
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8">Visualização <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={modo} onValueChange={value => { if(value === "individual" || value === "agrupada") setModo(value); }}><DropdownMenuRadioItem value="individual">Visualização Individual</DropdownMenuRadioItem><DropdownMenuRadioItem value="agrupada">Visualização Agrupada por Cliente</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
+            {(hasActiveFilters(filters) || noteSort) && <Button size="sm" variant="ghost" className="h-8" onClick={() => navigate({ search: prev => ({ ...prev, [modo === "individual" ? "noteFilters" : "groupFilters"]: {}, [modo === "individual" ? "noteSort" : "groupSort"]: null }), replace: true })}>Limpar filtros</Button>}
+            <span className="self-center text-xs text-muted-foreground">{modo === "individual" ? `${visibleNotes.length} de ${notas.length} notas` : `${visibleGroups.length} de ${grupos.length} grupos`}</span>
           </div>
           <div className="border rounded-md overflow-auto">
             {modo === "individual" ? <table className="table-erp">
-              <thead><tr>{podeSelecionar && <th className="w-8"><Checkbox aria-label="Selecionar todas as notas da carga " checked={notas.length > 0 && notas.every(n => selNotas.has(n.id))} onCheckedChange={value => setSelNotas(value === true ? new Set(notas.map(n => n.id)) : new Set())} /></th>}<th>Nº NF</th><th>Fornecedor</th><th>Cliente</th><th>Cidade/UF</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>CT-e</th><th>Recebida</th><th></th></tr></thead>
+              <thead><tr>{podeSelecionar && <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visibleNotes.length > 0 && visibleNotes.every(n => selNotas.has(n.id))} onCheckedChange={value => { const next = new Set(selNotas); visibleNotes.forEach(n => value === true ? next.add(n.id) : next.delete(n.id)); setSelNotas(next); }} /></th>}{noteTh("numero", "Nº NF")}{noteTh("fornecedor", "Fornecedor")}{noteTh("cliente", "Cliente")}{noteTh("cidade", "Cidade/UF")}{noteTh("peso", "Peso", "text-right")}{noteTh("volumes", "Vol.", "text-right")}{noteTh("valor", "Valor", "text-right")}{noteTh("cte", "CT-e")}{noteTh("recebida", "Recebida")}<th></th></tr></thead>
               <tbody>
-                {notas.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id) ? "occurrence-row" : ""}>
+                {visibleNotes.map((n) => <tr key={n.id} className={occurrenceMap.has(n.id) ? "occurrence-row" : ""}>
                   {podeSelecionar && <td><Checkbox aria-label={`Selecionar NF ${n.numero}`} checked={selNotas.has(n.id)} onCheckedChange={value => { const next = new Set(selNotas); if (value === true) next.add(n.id); else next.delete(n.id); setSelNotas(next); }} /></td>}
                   <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} />{n.grupo_importacao && <span title="Nota agrupada com outras do mesmo cliente" className="ml-1 rounded bg-muted px-1 text-[10px] font-sans text-muted-foreground">agrupada</span>}</td><td>{supplierName(n.fornecedor, n.cnpj_emissor)}</td><td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}{n.uf && `/${n.uf}`}</td>
                   <td className="text-right">{fmtNum(n.peso, 2)}</td><td className="text-right">{n.volumes}</td><td className="text-right">{fmtBRL(n.valor)}</td>
@@ -503,15 +543,16 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                   <td>{acoes(n)}</td>
                 </tr>)}
                 {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs ou adicione uma nota manual</td></tr>}
+                {notas.length > 0 && visibleNotes.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Nenhuma nota corresponde aos filtros</td></tr>}
               </tbody>
             </table> : <table className="table-erp">
-              <thead><tr><th></th>{podeSelecionar && <th></th>}<th>Cliente / destinatário</th><th>CNPJ</th><th>Cidade/UF</th><th className="text-right">Notas</th><th>Nº das NFs</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th className="text-right">Valor</th><th>CT-e</th></tr></thead>
+              <thead><tr><th></th>{podeSelecionar && <th></th>}{noteTh("cliente", "Cliente / destinatário")}{noteTh("cnpj", "CNPJ")}{noteTh("cidade", "Cidade/UF")}{noteTh("notas", "Notas", "text-right")}{noteTh("numero", "Nº das NFs")}{noteTh("peso", "Peso", "text-right")}{noteTh("volumes", "Vol.", "text-right")}{noteTh("valor", "Valor", "text-right")}{noteTh("cte", "CT-e")}</tr></thead>
               <tbody>
-                {grupos.map((g) => { const aberto = abertos.has(g.k); const f = g.ns[0]; return [
+                {visibleGroups.map((g) => { const aberto = abertos.has(g.k); const f = g.ns[0]; return [
                   <tr key={g.k} className={`cursor-pointer ${g.ns.some(n=>occurrenceMap.has(n.id))?"occurrence-row":""}`} onClick={() => { const s = new Set(abertos); aberto ? s.delete(g.k) : s.add(g.k); setAbertos(s); }}>
                     <td>{aberto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</td>
                     {podeSelecionar && <td onClick={event => event.stopPropagation()}><Checkbox aria-label={`Selecionar grupo ${f.cliente}`} checked={g.ns.every(n => selNotas.has(n.id))} onCheckedChange={value => { const next = new Set(selNotas); g.ns.forEach(n => value === true ? next.add(n.id) : next.delete(n.id)); setSelNotas(next); }} /></td>}
-                    <td className="font-semibold">{f.cliente}<OcorrenciaGrupoBadge notas={g.ns} /></td><td className="font-mono">{f.cnpj_destinatario || "—"}</td><td>{f.cidade}{f.uf && `/${f.uf}`}</td>
+                    <td className="font-semibold">{alias(f.cliente, f.cnpj_destinatario)}<OcorrenciaGrupoBadge notas={g.ns} /></td><td className="font-mono">{f.cnpj_destinatario || "—"}</td><td>{f.cidade}{f.uf && `/${f.uf}`}</td>
                     <td className="text-right">{g.t.notas}</td><td className="font-mono text-xs">{g.ns.map((n) => n.numero).join(", ")}</td>
                     <td className="text-right">{fmtNum(g.t.peso, 2)}</td><td className="text-right">{fmtNum(g.t.volumes)}</td><td className="text-right">{fmtBRL(g.t.valor)}</td>
                     <td className="font-mono">{[...new Set(g.ns.map((n) => docLabel(noteDocs.get(n.id))).filter(Boolean))].join(", ") || "—"}</td>
@@ -526,6 +567,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
                   </td></tr>,
                 ]; })}
                 {notas.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Importe os XMLs ou adicione uma nota manual</td></tr>}
+                {notas.length > 0 && visibleGroups.length === 0 && <tr><td colSpan={podeSelecionar ? 11 : 10} className="text-center text-muted-foreground py-6">Nenhum grupo corresponde aos filtros</td></tr>}
               </tbody>
             </table>}
           </div>
