@@ -1992,6 +1992,7 @@ export type Database = {
           valor_carrada: number | null
           valor_minimo: number
           valor_pallet: number | null
+          valor_volume: number | null
         }
         ComputedFields: never
         Insert: {
@@ -2018,6 +2019,7 @@ export type Database = {
           valor_carrada?: number | null
           valor_minimo?: number
           valor_pallet?: number | null
+          valor_volume?: number | null
         }
         Update: {
           area_operacional?: string
@@ -2043,6 +2045,7 @@ export type Database = {
           valor_carrada?: number | null
           valor_minimo?: number
           valor_pallet?: number | null
+          valor_volume?: number | null
         }
         Relationships: []
       }
@@ -3916,6 +3919,10 @@ export type Database = {
           apelido: string
           cnpj: string
         }[]
+      }
+      aplicar_frete_banzeiro: {
+        Args: { _financeiros: string[]; _valor_volume: number }
+        Returns: undefined
       }
       aprovar_comprovante: {
         Args: { _data_entrega: string; _id: string; _nota: string }

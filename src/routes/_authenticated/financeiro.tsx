@@ -21,6 +21,8 @@ import { FinanceDashboard } from "@/components/FinanceDashboard";
 import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
 import { PiracanjubaSent } from "@/components/PiracanjubaSent";
 import { isPiracanjuba, sentDocuments, type PaymentAllocation, type SentItem } from "@/lib/billing-documents";
+import { BanzeiroPending } from "@/components/BanzeiroBilling";
+import { isBanzeiroSupplier } from "@/lib/banzeiro-billing";
 import { PalletPending } from "@/components/PalletBilling";
 import { CaruplastPending, CaruplastReprint } from "@/components/CaruplastBilling";
 import { CARUPLAST_EMPTY, isCaruplastSupplier, type CaruplastQty } from "@/lib/caruplast-billing";
@@ -70,7 +72,7 @@ function useFinanceData(enabled: boolean) {
       }
       const fin: any[] = [];
       for (let from = 0; ; ) {
-        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,volumes,carga_entrada_id,grupo_importacao,carga_entrada:carga_entrada_id(numero_transporte),carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,recebida,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome,cnpj,valor_pallet,valor_carrada), calculos_frete(total,memoria)").order("id").range(from, from + 999);
+        const r = await supabase.from("financeiro").select("*, notas_fiscais(id,numero,volumes,carga_entrada_id,grupo_importacao,carga_entrada:carga_entrada_id(numero_transporte),carga_id,cliente,cnpj_destinatario,cidade,uf,fornecedor,status,peso,valor,data_emissao,cnpj_emissor,recebida,peso_frete,destino_entrega_cidade,destino_entrega_uf,tabela_frete_id,romaneio_id,romaneio:romaneio_id(numero)), fornecedores(nome,cnpj,valor_pallet,valor_carrada,valor_volume), calculos_frete(total,memoria)").order("id").range(from, from + 999);
         if (r.error) throw r.error; if (!r.data.length) break; fin.push(...r.data); from += r.data.length;
       }
       const [c, i, p, docs, dff, pal, srv, rec, allocations] = await Promise.all([
@@ -212,7 +214,8 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const withBoleto = isPaqueta || isLopes || isUrbanoFormosa;
   const isFarLinhares = isFarLinharesSupplier(supplierCnpj);
   const isSemalo = isSemaloSupplier(supplierCnpj);
-  const hideDoc = isPaqueta || isFarLinhares;
+  const isBanzeiro = isBanzeiroSupplier(supplierCnpj);
+  const hideDoc = isPaqueta || isFarLinhares || isBanzeiro;
   /** Semalo types one NFS-e and one CT-e when sending, so the per-note column is not shown. */
   const hideDocCol = hideDoc || isSemalo;
   const hideServices = isPaqueta || isFarLinhares || isSemalo;
@@ -358,11 +361,12 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <TabBtn k="enviada" label="2. Enviadas para cobrança" n={perDocument ? sentLines.filter((l) => l.cobranca.situacao === "enviada" && l.saldo > 0).length : cobs.filter((c) => c.situacao === "enviada").length + awaitingAutomatic.length} />
       <TabBtn k="paga" label="3. Pagas" n={perDocument ? sentLines.filter((l) => l.saldo <= 0).length : cobs.filter((c) => c.situacao === "paga").length} />
     </div>
+    {tab === "pendente" && isBanzeiro && <BanzeiroPending rows={pend} price={num(forn?.valor_volume)} nome={nome} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} />}
     {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} cnpj={supplierCnpj} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
     {tab === "pendente" && layout === "pallet" && <PalletPending rows={mine} stageOf={stageOf} pallets={data.pallets} services={data.services} supplier={{ id: mine.find((r) => r.fornecedor_id)?.fornecedor_id ?? null, nome, valor_pallet: num(forn?.valor_pallet), valor_carrada: num(forn?.valor_carrada) }} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendExtras(x); setSend(true); }} />}
     {tab === "pendente" && layout === "tabela" && <CaruplastPending rows={mine} stageOf={stageOf} nome={nome} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendTable(x); setSend(true); }} />}
     {isFugini && <p className="text-xs text-muted-foreground mb-3">As notas recebidas aguardam a baixa da entrega. Após a confirmação pelo escritório, entram automaticamente em Enviadas para cobrança, sem marcar envio manualmente.</p>}
-    {tab === "pendente" && layout === "padrao" && <>
+    {tab === "pendente" && layout === "padrao" && !isBanzeiro && <>
       <div className="flex flex-wrap gap-2 items-end mb-2">
         <div><Label className="text-[11px]">Entrega de</Label><Input aria-label="Entrega de" type="date" className="h-9" value={f.de} onChange={(e) => setF({ ...f, de: e.target.value })} /></div>
         <div><Label className="text-[11px]">Entrega até</Label><Input aria-label="Entrega até" type="date" className="h-9" value={f.ate} onChange={(e) => setF({ ...f, ate: e.target.value })} /></div>

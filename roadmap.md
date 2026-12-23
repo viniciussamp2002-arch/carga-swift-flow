@@ -306,3 +306,8 @@
 ## Urbano–Formosa — 22/12/2026
 - [x] Frete total no final, somando descarga e diária; envio agrupado com boleto e vencimento obrigatórios.
 - [x] 25 testes passaram; navegador conferiu cinco notas somando R$ 850,00, exigência dos dois campos, envio agrupado e boleto/vencimento em Enviadas com respostas simuladas. Nenhuma cobrança real criada; envio real não exercitado.
+
+## Banzeiro-Cajuína — 23/12/2026
+- [x] Frete persistente de R$ 2 por volume, campo no topo e preservação das cobranças enviadas.
+- [x] Tabela sem CT-e/Diária/Descarga e impressão das notas selecionadas com bancos e totais.
+- [x] 530 testes passaram; cálculo real da NF 1626 (350 volumes × R$ 2 = R$ 700) conferido; seleção, alteração de preço, envio e impressão com bancos conferidos no navegador com respostas simuladas, sem criar cobrança real. Impressora física e envio real não exercitados.

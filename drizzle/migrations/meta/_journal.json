@@ -750,6 +750,20 @@
       "when": 1797942902713,
       "tag": "0106_urbano_formosa_servicos_boleto",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798044729679,
+      "tag": "0107_banzeiro_frete_por_volume",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798044935915,
+      "tag": "0108_banzeiro_calculo_explicito",
+      "breakpoints": true
     }
   ]
 }
