@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { lopesBoletoValid } from "./lopes-billing";
 import { FAR_LINHARES_SHEET_HEADERS, farLinharesPercent, farLinharesSheetTable, fmtPercent, isFarLinharesSupplier } from "./far-linhares-billing";
 
 it("identifica apenas o CNPJ da Far Linhares LTDA", () => {
@@ -33,4 +34,11 @@ it("imprime as 8 colunas pedidas para Far Linhares com % NF e totais sem somar p
   expect(clean).toContain("TOTAL");
   expect(clean).not.toContain("Descarga");
   expect(clean).not.toContain("Diária");
+});
+
+it("envio da Far Linhares exige número e vencimento do boleto", () => {
+  expect(lopesBoletoValid("FAR-123", "2026-12-30")).toBe(true);
+  expect(lopesBoletoValid("   ", "2026-12-30")).toBe(false);
+  expect(lopesBoletoValid("FAR-123", "")).toBe(false);
+  expect(lopesBoletoValid("1".repeat(101), "2026-12-30")).toBe(false);
 });

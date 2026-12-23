@@ -764,6 +764,13 @@
       "when": 1798044935915,
       "tag": "0108_banzeiro_calculo_explicito",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1798045475170,
+      "tag": "0109_far_linhares_boleto_envio",
+      "breakpoints": true
     }
   ]
 }

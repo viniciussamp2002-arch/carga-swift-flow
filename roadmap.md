@@ -311,3 +311,7 @@
 - [x] Frete persistente de R$ 2 por volume, campo no topo e preservação das cobranças enviadas.
 - [x] Tabela sem CT-e/Diária/Descarga e impressão das notas selecionadas com bancos e totais.
 - [x] 530 testes passaram; cálculo real da NF 1626 (350 volumes × R$ 2 = R$ 700) conferido; seleção, alteração de preço, envio e impressão com bancos conferidos no navegador com respostas simuladas, sem criar cobrança real. Impressora física e envio real não exercitados.
+
+## Far Linhares — boleto no envio 23/12/2026
+- [x] Número e vencimento obrigatórios por grupo selecionado, preservando frete e cobranças anteriores.
+- [x] Conferidos os dois campos obrigatórios, envio único de duas notas e apresentação do boleto/vencimento em Enviadas, com respostas simuladas; 12 testes passaram, revisão sem achados. Nenhuma cobrança real criada.
