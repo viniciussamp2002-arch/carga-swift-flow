@@ -2714,6 +2714,40 @@ export type Database = {
         }
         Relationships: []
       }
+      nota_edicao_versoes: {
+        Row: {
+          anterior: NonNullable<Json>
+          atual: NonNullable<Json>
+          autor: string
+          carga_entrada_id: string
+          criado_em: string
+          id: string
+          motivo: string
+          nota_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          anterior: NonNullable<Json>
+          atual: NonNullable<Json>
+          autor: string
+          carga_entrada_id: string
+          criado_em?: string
+          id?: string
+          motivo: string
+          nota_id: string
+        }
+        Update: {
+          anterior?: NonNullable<Json>
+          atual?: NonNullable<Json>
+          autor?: string
+          carga_entrada_id?: string
+          criado_em?: string
+          id?: string
+          motivo?: string
+          nota_id?: string
+        }
+        Relationships: []
+      }
       nota_refaturas: {
         Row: {
           created_at: string
@@ -4033,6 +4067,17 @@ export type Database = {
           _veiculo: string
         }
         Returns: Json
+      }
+      editar_nota_entrada_servidor: {
+        Args: {
+          _autor: string
+          _carga: string
+          _dados: Json
+          _esperado: string
+          _motivo: string
+          _nota: string
+        }
+        Returns: string
       }
       editar_produto_ocorrencia: {
         Args: {

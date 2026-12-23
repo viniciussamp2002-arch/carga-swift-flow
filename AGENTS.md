@@ -40,3 +40,5 @@
 - Themes are classes on `<html>` (`:root` = Executive default, `.theme-classic`, `.dark` = Executive Dark) with every colour as a token in `src/styles.css`; coloured text uses `text-*-ink`/`text-*-tint-foreground`, never the vivid fill token, and `useTheme` saves the choice in `profiles.tema` — so a new screen follows all three themes without per-page colours.
 
 - Canhoto photo corrections use append-only `canhoto_foto_versoes` via an office-only locking RPC; readers use `currentCanhotoPath`, preserving proof identity, delivery and financial snapshots.
+
+- Inbound note corrections use authenticated server functions with the configured secret and a service-role-only transactional RPC; preserved version snapshots and database locks keep password checks out of the browser and protect operational history.

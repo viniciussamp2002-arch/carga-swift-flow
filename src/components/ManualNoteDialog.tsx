@@ -9,18 +9,32 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useServerFn } from "@tanstack/react-start";
+import { saveInboundNoteEdit, unlockInboundNoteEdit } from "@/lib/inbound-note-edit.functions";
+import { inboundEditForm } from "@/lib/inbound-note-edit";
 
 type Supplier = { id: string; nome: string; cnpj: string | null };
 
-export function ManualNoteDialog({ cargaEntradaId, fornecedorInicial = "", cnpjInicial = "", onClose, onSaved }: {
+export function ManualNoteDialog({ cargaEntradaId, fornecedorInicial = "", cnpjInicial = "", editingNote, onClose, onSaved }: {
   cargaEntradaId: string;
   fornecedorInicial?: string;
   cnpjInicial?: string;
+  editingNote?: Record<string, any>;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const supplierName = useSupplierNames();
-  const [form, setForm] = useState<ManualNoteForm>({ ...EMPTY_MANUAL_NOTE, fornecedor: fornecedorInicial, cnpjEmissor: cnpjInicial });
+  const [form, setForm] = useState<ManualNoteForm>(editingNote ? inboundEditForm(editingNote) : { ...EMPTY_MANUAL_NOTE, fornecedor: fornecedorInicial, cnpjEmissor: cnpjInicial });
+  const [senha, setSenha] = useState("");
+  const [unlocked, setUnlocked] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const unlockFn = useServerFn(unlockInboundNoteEdit);
+  const saveFn = useServerFn(saveInboundNoteEdit);
+  const unlock = useMutation({
+    mutationFn: () => unlockFn({ data: { senha } }),
+    onSuccess: () => setUnlocked(true),
+    onError: error => { setSenha(""); toast.error(error instanceof Error ? error.message : "Não foi possível liberar a edição"); },
+  });
   const { data: suppliers = [] } = useQuery({
     queryKey: ["fornecedores-lista"],
     queryFn: async () => {
@@ -33,6 +47,11 @@ export function ManualNoteDialog({ cargaEntradaId, fornecedorInicial = "", cnpjI
 
   const save = useMutation({
     mutationFn: async () => {
+      if (editingNote) {
+        if (!unlocked) throw new Error("Digite a senha para liberar a edição");
+        await saveFn({ data: { notaId: editingNote["id"], cargaId: cargaEntradaId, esperado: editingNote["updated_at"], senha, motivo, form } });
+        return;
+      }
       const built = buildManualNote(form, cargaEntradaId);
       if ("error" in built) throw new Error(built.error);
       const note = built.data;
@@ -43,7 +62,7 @@ export function ManualNoteDialog({ cargaEntradaId, fornecedorInicial = "", cnpjI
       if (inserted.error) throw inserted.error;
     },
     onSuccess: () => {
-      toast.success("Nota adicionada à carga. Confirme a chegada para liberá-la no depósito.");
+      toast.success(editingNote ? "Nota corrigida com histórico preservado" : "Nota adicionada à carga. Confirme a chegada para liberá-la no depósito.");
       onSaved();
       onClose();
     },
@@ -53,11 +72,19 @@ export function ManualNoteDialog({ cargaEntradaId, fornecedorInicial = "", cnpjI
     },
   });
 
+  if (editingNote && !unlocked) return <Dialog open onOpenChange={open => { if (!open && !unlock.isPending) onClose(); }}>
+    <DialogContent className="max-w-sm">
+      <DialogHeader><DialogTitle>Liberar edição da NF {editingNote["numero"]}</DialogTitle><DialogDescription>Digite a senha de edição. Seu acesso ao escritório também será conferido.</DialogDescription></DialogHeader>
+      <Field id="note-edit-password" label="Senha de edição"><Input id="note-edit-password" type="password" autoComplete="off" autoFocus value={senha} onChange={e => setSenha(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && senha && !unlock.isPending) unlock.mutate(); }} /></Field>
+      <DialogFooter><Button variant="outline" disabled={unlock.isPending} onClick={onClose}>Cancelar</Button><Button disabled={!senha || unlock.isPending} onClick={() => unlock.mutate()}>{unlock.isPending ? "Conferindo…" : "Liberar edição"}</Button></DialogFooter>
+    </DialogContent>
+  </Dialog>;
+
   return <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose(); }}>
     <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader>
-        <DialogTitle>Adicionar nota manual</DialogTitle>
-        <DialogDescription>Preencha os dados da NF. Ela ficará nesta carga aguardando a confirmação de chegada.</DialogDescription>
+        <DialogTitle>{editingNote ? `Editar NF ${editingNote["numero"]}` : "Adicionar nota manual"}</DialogTitle>
+        <DialogDescription>{editingNote ? "A correção preserva recebimento, status, produtos do XML e histórico. Notas com movimentação ou cobrança ficam bloqueadas; em grupos, desagrupe antes de mudar fornecedor, cliente ou cidade." : "Preencha os dados da NF. Ela ficará nesta carga aguardando a confirmação de chegada."}</DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field id="manual-numero" label="Número da NF *"><Input id="manual-numero" inputMode="numeric" autoFocus value={form.numero} onChange={event => set("numero", event.target.value)} /></Field>
@@ -83,10 +110,10 @@ export function ManualNoteDialog({ cargaEntradaId, fornecedorInicial = "", cnpjI
         <Field id="manual-regiao" label="Região"><Input id="manual-regiao" value={form.regiao} onChange={event => set("regiao", event.target.value)} /></Field>
         <Field id="manual-observacoes" label="Observações" className="sm:col-span-2"><Textarea id="manual-observacoes" rows={2} value={form.observacoes} onChange={event => set("observacoes", event.target.value)} /></Field>
       </div>
-      <p className="text-xs text-muted-foreground">Sem o XML, a nota não terá a lista de produtos para o picklist. Se houver a chave de acesso, ela poderá ser usada depois para vincular o CT-e.</p>
+      {editingNote ? <Field id="note-edit-reason" label="Motivo da correção *"><Textarea id="note-edit-reason" maxLength={1000} rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} /></Field> : <p className="text-xs text-muted-foreground">Sem o XML, a nota não terá a lista de produtos para o picklist. Se houver a chave de acesso, ela poderá ser usada depois para vincular o CT-e.</p>}
       <DialogFooter>
         <Button variant="outline" disabled={save.isPending} onClick={onClose}>Cancelar</Button>
-        <Button disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Salvando…" : "Adicionar nota"}</Button>
+        <Button disabled={save.isPending || (!!editingNote && motivo.trim().length < 3)} onClick={() => save.mutate()}>{save.isPending ? "Salvando…" : editingNote ? "Salvar correção" : "Adicionar nota"}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>;

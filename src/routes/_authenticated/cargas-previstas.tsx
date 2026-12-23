@@ -306,6 +306,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   const cte = useCteImport();
   const [openChave, setOpenChave] = useState(false);
   const [openManual, setOpenManual] = useState(false);
+  const [editingNote, setEditingNote] = useState<any>(null);
   const [lerCodigos, setLerCodigos] = useState(false);
   const [importando, setImportando] = useState(false);
   const [gerandoPicklist, setGerandoPicklist] = useState(false);
@@ -454,6 +455,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
   }
 
   const acoes = (n: any) => canWrite && !inativa && <div className="flex items-center gap-2 justify-end">
+    <Button variant="ghost" size="sm" aria-label={`Editar nota ${n.numero}`} onClick={() => setEditingNote(n)}>Editar nota</Button>
     <Button variant="ghost" size="sm" title="Registrar Ocorrência" onClick={() => setOcNota(n)} className="text-warning-tint-foreground"><AlertTriangle className="h-3.5 w-3.5" />Ocorrência</Button>
     {<Button variant="ghost" size="icon" title="Excluir nota" aria-label={`Excluir nota ${n.numero}`} onClick={() => setRemoveIds([n.id])} className="text-destructive-ink h-8 w-8"><Trash2 className="h-4 w-4" /></Button>}
   </div>;
@@ -581,6 +583,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
         {ocNota && <RegistrarOcorrencia nota={ocNota} transporte={data?.numero_transporte} cargaEntradaId={id} onClose={() => setOcNota(null)} />}
         {confirmar && data && <ConfirmarChegada carga={data} onClose={() => setConfirmar(false)} onDone={refresh} />}
         {openManual && podeAdicionar && <ManualNoteDialog cargaEntradaId={id} fornecedorInicial={data?.fornecedor || notas[0]?.fornecedor || ""} cnpjInicial={notas.find(n => n.fornecedor === (data?.fornecedor || notas[0]?.fornecedor))?.cnpj_emissor ?? ""} onClose={() => setOpenManual(false)} onSaved={refresh} />}
+        {editingNote && <ManualNoteDialog editingNote={editingNote} cargaEntradaId={id} onClose={() => setEditingNote(null)} onSaved={() => { refresh(); ["finance-billing", "consulta-nota", "consulta-nota-extra", "agendamentos", "ocorrencias", "receiving-history"].forEach(key => qc.invalidateQueries({ queryKey: [key] })); }} />}
         {removeIds.length > 0 && <Dialog open onOpenChange={o => { if (!o && !removendo) { setRemoveIds([]); setRemoveMotivo(""); } }}><DialogContent><DialogHeader><DialogTitle>Excluir {removeIds.length === 1 ? "nota" : `${removeIds.length} notas`} da carga de entrada?</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. Nota já recebida ou com ocorrência também pode ser excluída, desde que ainda não esteja em planejamento, romaneio ou carga de saída e não tenha entrega ou cobrança. A exclusão fica registrada no histórico da carga e não pode ser desfeita.</p>{removeIds.some(hasOccurrence) && <p role="alert" className="text-sm text-destructive-ink">As ocorrências destas notas serão excluídas junto e ficarão descritas no histórico da carga: NF {notas.filter(n => removeIds.includes(n.id) && hasOccurrence(n.id)).map(n => `${n.numero} (${allOccurrences.get(n.id)?.length ?? 0})`).join(", ")}</p>}<p className="text-sm break-words">NF: {notas.filter(n => removeIds.includes(n.id)).map(n => n.numero).join(", ")}</p>{inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && <div><Label htmlFor="motivo-exclusao-nota" className="text-[11px]">Motivo da exclusão (obrigatório para nota já recebida ou com ocorrência)</Label><Textarea id="motivo-exclusao-nota" rows={2} value={removeMotivo} onChange={e => setRemoveMotivo(e.target.value)} /></div>}<DialogFooter><Button variant="outline" disabled={removendo} onClick={() => { setRemoveIds([]); setRemoveMotivo(""); }}>Voltar</Button><Button variant="destructive" disabled={removendo || (inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && !removeMotivo.trim())} onClick={remover}>{removendo ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter></DialogContent></Dialog>}
       </DialogContent>
     </Dialog>

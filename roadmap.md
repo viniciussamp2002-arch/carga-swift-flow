@@ -315,3 +315,7 @@
 ## Far Linhares — boleto no envio 23/12/2026
 - [x] Número e vencimento obrigatórios por grupo selecionado, preservando frete e cobranças anteriores.
 - [x] Conferidos os dois campos obrigatórios, envio único de duas notas e apresentação do boleto/vencimento em Enviadas, com respostas simuladas; 12 testes passaram, revisão sem achados. Nenhuma cobrança real criada.
+
+## Edição de notas de entrada com senha — 23/12/2026
+- [x] Edição dos campos da nota com senha verificada no servidor, autoria e versões preservadas.
+- [x] 536 testes passaram (6 integrações já desativadas); edição, versões, histórico, autoria, conflito, duplicidade e bloqueio operacional conferidos no banco com transação desfeita. Formulário e envio conferidos no computador/celular com respostas simuladas; revisão sem achados e compilação OK. Nenhuma nota real alterada. Senha correta não exercitada pela tela contra o servidor real.
