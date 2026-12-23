@@ -792,6 +792,13 @@
       "when": 1798050130478,
       "tag": "0112_editar_nota_entrada_liberar_movimentacao",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1798056327625,
+      "tag": "0113_banzeiro_descarga_cobranca",
+      "breakpoints": true
     }
   ]
 }
