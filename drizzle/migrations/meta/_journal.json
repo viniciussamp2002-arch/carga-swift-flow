@@ -785,6 +785,13 @@
       "when": 1798046533556,
       "tag": "0111_editar_nota_entrada_comprovantes",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798050130478,
+      "tag": "0112_editar_nota_entrada_liberar_movimentacao",
+      "breakpoints": true
     }
   ]
 }

@@ -84,7 +84,7 @@ export function ManualNoteDialog({ cargaEntradaId, fornecedorInicial = "", cnpjI
     <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>{editingNote ? `Editar NF ${editingNote["numero"]}` : "Adicionar nota manual"}</DialogTitle>
-        <DialogDescription>{editingNote ? "A correção preserva recebimento, status, produtos do XML e histórico. Notas com movimentação ou cobrança ficam bloqueadas; em grupos, desagrupe antes de mudar fornecedor, cliente ou cidade." : "Preencha os dados da NF. Ela ficará nesta carga aguardando a confirmação de chegada."}</DialogDescription>
+        <DialogDescription>{editingNote ? "A correção preserva recebimento, status, produtos do XML e histórico. Fretes já fechados ou enviados para cobrança não são recalculados; em grupos, desagrupe antes de mudar fornecedor, cliente ou cidade." : "Preencha os dados da NF. Ela ficará nesta carga aguardando a confirmação de chegada."}</DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field id="manual-numero" label="Número da NF *"><Input id="manual-numero" inputMode="numeric" autoFocus value={form.numero} onChange={event => set("numero", event.target.value)} /></Field>
