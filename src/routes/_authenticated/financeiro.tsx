@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FilterTh } from "@/components/ColumnFilter";
 import { ServiceCells, type Services } from "@/components/NoteServices";
-import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
+import { applyColumnFilters, cascadeOptions, hasActiveFilters, parseColumnSort, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
 import { FinanceDashboard } from "@/components/FinanceDashboard";
 import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
 import { PiracanjubaSent } from "@/components/PiracanjubaSent";
@@ -47,7 +47,7 @@ export const Route = createFileRoute("/_authenticated/financeiro")({
     ...(typeof s["supplierStatus"] === "string" ? { supplierStatus: s["supplierStatus"] } : {}),
     ...(typeof s["supplierQuery"] === "string" ? { supplierQuery: s["supplierQuery"] } : {}),
     ...(s["supplierFilters"] && typeof s["supplierFilters"] === "object" && !Array.isArray(s["supplierFilters"]) ? { supplierFilters: Object.fromEntries(Object.entries(s["supplierFilters"]).filter(([, v]) => Array.isArray(v) && v.every((x) => typeof x === "string"))) } : {}),
-    ...(s["supplierSort"] && typeof s["supplierSort"] === "object" && "key" in s["supplierSort"] && typeof s["supplierSort"].key === "string" && "dir" in s["supplierSort"] && (s["supplierSort"].dir === "asc" || s["supplierSort"].dir === "desc") ? { supplierSort: { key: s["supplierSort"].key, dir: s["supplierSort"].dir } } : {}),
+    ...(parseColumnSort(s["supplierSort"]) ? { supplierSort: parseColumnSort(s["supplierSort"]) } : {}),
   }),
   head: () => pageHead("Financeiro", "Cobranças de frete por fornecedor: pendentes de envio, enviadas e pagas."),
   component: Finance,

@@ -32,7 +32,7 @@ import { totalsRowHtml } from "@/lib/print-report";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { CargaLink } from "@/components/Consulta";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
-import { EMPTY_VALUE } from "@/lib/column-filters";
+import { addColumnSort, EMPTY_VALUE, sortLevels, type ColSort } from "@/lib/column-filters";
 import { canAddNotesToOutboundLoad, canOfficeDeliverNote, notesRemovableFromOutboundLoad } from "@/lib/load-lifecycle";
 import { FilterPopover } from "@/components/ColumnFilter";
 import { useAuth } from "@/hooks/useAuth";
@@ -66,7 +66,6 @@ export const Route = createFileRoute("/_authenticated/notas")({
   validateSearch: searchSchema,
 });
 
-type SortDir = "asc" | "desc" | null;
 type EditType = "date" | "text" | "number" | "int" | "bool";
 interface ColDef {
   key: string; label: string; width: number; align?: "right";
@@ -148,8 +147,9 @@ function NotasPage() {
   const [prevObs, setPrevObs] = useState("");
   const [hoje, setHoje] = useState(() => hojeTeresina());
   useEffect(() => { const t = setInterval(() => setHoje(hojeTeresina()), 60000); return () => clearInterval(t); }, []);
-  const [sortKey, setSortKey] = useState<string | null>("fluxo");
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [sort, setSort] = useState<ColSort>(null);
+  const sortKey = sort?.key ?? "fluxo";
+  const sortDir = sort?.dir ?? "asc";
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [busca, setBusca] = useState(q ?? "");
   const pesquisando = !!busca.trim();
@@ -239,18 +239,21 @@ function NotasPage() {
     const term = busca.trim().toLowerCase();
     let rows = notas.filter((n: any) => matchesSearch(n, term)
       && Object.entries(filters).every(([k, v]) => matchesColumnFilter(n, k, v)));
-    if (sortKey === "fluxo" || !sortKey) rows = sortNotasFluxo(rows);
-    else if (sortDir) {
-      const dir = sortDir === "asc" ? 1 : -1;
-      const g = colMap[sortKey].get;
+    if (!sort) rows = sortNotasFluxo(rows);
+    else {
       rows = [...rows].sort((a, b) => {
-        const va = g(a), vb = g(b);
-        if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
-        return String(va).localeCompare(String(vb), "pt-BR", { numeric: true }) * dir;
+        for (const level of sortLevels(sort)) {
+          const g = colMap[level.key]?.get;
+          if (!g) continue;
+          const va = g(a), vb = g(b);
+          const difference = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "pt-BR", { numeric: true });
+          if (difference && !Number.isNaN(difference)) return difference * (level.dir === "asc" ? 1 : -1);
+        }
+        return 0;
       });
     }
     return rows;
-  }, [notas, filters, sortKey, sortDir, busca, hoje, supplierName]);
+  }, [notas, filters, sort, busca, hoje, supplierName]);
   const prazoCount = useMemo(() => { const c: Record<Prazo, number> = { no_prazo: 0, proximo: 0, vencido: 0, sem_previsao: 0 };
     baseFiltered.forEach((n: any) => { c[classificarPrazo(n.previsao_entrega, hoje).prazo]++; }); return c; }, [baseFiltered, hoje]);
   const filtered = useMemo(() => prazoFiltro ? baseFiltered.filter((n: any) => classificarPrazo(n.previsao_entrega, hoje).prazo === prazoFiltro) : baseFiltered, [baseFiltered, prazoFiltro, hoje]);
@@ -263,7 +266,7 @@ function NotasPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  useEffect(() => { setPage(0); }, [filters, busca, sortKey, sortDir, prazoFiltro, mostrarTodas]);
+  useEffect(() => { setPage(0); }, [filters, busca, sort, prazoFiltro, mostrarTodas]);
   const pages = Math.max(1, Math.ceil((modoXml === "agrupada" ? new Set(filtered.map((n: any) => importGroupKey(n))).size : filtered.length) / PAGE));
   const pageRows = filtered.slice(page * PAGE, page * PAGE + PAGE);
 
@@ -579,20 +582,26 @@ function NotasPage() {
 
   function ColHeader({ col }: { col: ColDef }) {
     const activeF = (filters[col.key]?.length ?? 0) > 0;
-    const isSorted = sortKey === col.key;
+    const levels = sortLevels(sort);
+    const index = levels.findIndex(level => level.key === col.key);
+    const level = levels[index];
+    const isSorted = !!level;
     const w = view.widths[col.key] ?? col.width;
     return (
       <th key={col.key} className={`relative select-none ${col.align === "right" ? "text-right" : ""}`} style={{ width: w, minWidth: w }}
         draggable onDragStart={() => (dragCol.current = col.key)} onDragOver={(e) => e.preventDefault()} onDrop={() => dropCol(col.key)}>
         <div className={`flex items-center gap-1 ${col.align === "right" ? "justify-end" : ""}`}>
           <span className="truncate cursor-grab">{col.label}</span>
-          {isSorted && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+          {level && <span className="inline-flex shrink-0 items-center" title={`Prioridade ${index + 1} de ordenação`}>
+            {level.dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+            {levels.length > 1 && <sup>{index + 1}</sup>}
+          </span>}
           <FilterPopover selected={filters[col.key] ?? []} options={() => optionsFor(col.key)} sorted={isSorted}
             onApply={(vals) => { const f = { ...filters }; if (vals.length) f[col.key] = vals; else delete f[col.key]; setFilters(f); }}
-            onSort={(dir) => { setSortKey(col.key); setSortDir(dir); }}
+            onSort={(dir) => setSort(addColumnSort(sort, col.key, dir))}
             extra={(close) => <div className="mt-2 border-t pt-2 flex gap-1">
               <Button size="sm" variant="ghost" className="h-7 flex-1" onClick={() => { saveView({ ...view, hidden: [...view.hidden, col.key] }); close(); }}><EyeOff className="h-3 w-3 mr-1" />Ocultar coluna</Button>
-              {isSorted && <Button size="sm" variant="ghost" className="h-7" onClick={() => { setSortKey("fluxo"); setSortDir("asc"); close(); }}><X className="h-3 w-3 mr-1" />Sem ordem</Button>}
+              {isSorted && <Button size="sm" variant="ghost" className="h-7" onClick={() => { setSort(null); close(); }}><X className="h-3 w-3 mr-1" />Sem ordem</Button>}
             </div>} />
         </div>
         <span onMouseDown={(e) => startResize(e, col.key)} className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-primary/40" />
@@ -600,7 +609,7 @@ function NotasPage() {
     );
   }
 
-  const hasFilters = busca || Object.values(filters).some((v) => v.length > 0);
+  const hasFilters = busca || sort || Object.values(filters).some((v) => v.length > 0);
   const displayGroups = new Map<string, any[]>();
   if (modoXml === "agrupada") {
     const all = new Map<string, any[]>();
@@ -701,14 +710,14 @@ function NotasPage() {
           </DropdownMenuContent>
         </DropdownMenu>}
         <select aria-label="Ordenar" className="h-9 rounded-md border bg-card px-2 text-sm" value={`${sortKey}:${sortDir}`}
-          onChange={(e) => { const [k, d] = e.target.value.split(":"); setSortKey(k || null); setSortDir((d as SortDir) || null); }}>
+          onChange={(e) => { const [key, dir] = e.target.value.split(":"); setSort(key && key !== "fluxo" ? { key, dir: dir === "desc" ? "desc" : "asc" } : null); }}>
           <option value="fluxo:asc">Sequência: disponível → planejamento → separação → em rota</option>
           <option value="previsao_entrega:asc">Previsão mais próxima / maior atraso</option>
           <option value="data_chegada:asc">Recebimento mais antigo</option>
           <option value="data_chegada:desc">Recebimento mais recente</option>
           {!["fluxo:asc", "previsao_entrega:asc", "data_chegada:asc", "data_chegada:desc"].includes(`${sortKey}:${sortDir}`) && <option value={`${sortKey}:${sortDir}`}>Ordenação da coluna</option>}
         </select>
-        {hasFilters && <Button size="sm" variant="ghost" className="h-9" onClick={() => { setFilters({}); setBusca(""); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}
+        {hasFilters && <Button size="sm" variant="ghost" className="h-9" onClick={() => { setFilters({}); setBusca(""); setSort(null); }}><X className="h-4 w-4 mr-1" />Limpar filtros</Button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-9 ml-auto"><Columns3 className="h-4 w-4 mr-1" />Colunas</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">

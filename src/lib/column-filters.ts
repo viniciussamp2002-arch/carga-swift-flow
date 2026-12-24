@@ -1,7 +1,31 @@
 /** Shared column-header filter logic: multi-value selections combined across columns over all rows (not only the visible page). */
 export type ColFilters = Record<string, string[]>;
-export type ColSort = { key: string; dir: "asc" | "desc" } | null;
+export type SortLevel = { key: string; dir: "asc" | "desc" };
+export type ColSort = (SortLevel & { then?: SortLevel[]; default?: true }) | null;
 export type Getters<T> = Record<string, (r: T) => string>;
+
+export const sortLevels = (sort: ColSort): SortLevel[] => sort ? [{ key: sort.key, dir: sort.dir }, ...(sort.then ?? [])] : [];
+
+/** Keep the first chosen column primary; later choices break ties without scattering its groups. */
+export function addColumnSort(sort: ColSort, key: string, dir: SortLevel["dir"]): ColSort {
+  const levels = sort?.default ? [] : sortLevels(sort);
+  const index = levels.findIndex(level => level.key === key);
+  if (index < 0) levels.push({ key, dir });
+  else levels[index] = { key, dir };
+  const [first, ...then] = levels;
+  return first ? { ...first, ...(then.length ? { then } : {}) } : null;
+}
+
+/** Accept old single-column URLs as well as multi-level ordering. */
+export function parseColumnSort(value: unknown): ColSort {
+  const valid = (v: unknown): v is SortLevel => !!v && typeof v === "object" && "key" in v && typeof v.key === "string" && "dir" in v && (v.dir === "asc" || v.dir === "desc");
+  if (!valid(value)) return null;
+  let sort: ColSort = { key: value.key, dir: value.dir };
+  if ("then" in value && Array.isArray(value.then)) {
+    for (const level of value.then) if (valid(level)) sort = addColumnSort(sort, level.key, level.dir);
+  }
+  return sort;
+}
 
 export const EMPTY_VALUE = "(vazio)";
 const norm = (v: string) => (v ?? "").trim() || EMPTY_VALUE;
@@ -17,11 +41,16 @@ export function applyColumnFilters<T>(rows: T[], filters: ColFilters, get: Gette
 }
 
 export function sortRows<T>(rows: T[], sort: ColSort, get: Getters<T>, numeric: Record<string, (r: T) => number> = {}): T[] {
-  if (!sort) return rows;
-  const g = get[sort.key]; const n = numeric[sort.key];
-  if (!g && !n) return rows;
-  const m = sort.dir === "asc" ? 1 : -1;
-  return [...rows].sort((a, b) => m * (n ? n(a) - n(b) : g!(a).localeCompare(g!(b), "pt-BR", { numeric: true })));
+  const levels = sortLevels(sort).filter(level => get[level.key] || numeric[level.key]);
+  if (!levels.length) return rows;
+  return [...rows].sort((a, b) => {
+    for (const level of levels) {
+      const g = get[level.key]; const n = numeric[level.key];
+      const difference = n ? n(a) - n(b) : g!(a).localeCompare(g!(b), "pt-BR", { numeric: true });
+      if (difference && !Number.isNaN(difference)) return difference * (level.dir === "asc" ? 1 : -1);
+    }
+    return 0;
+  });
 }
 
 export const hasActiveFilters = (f: ColFilters) => Object.values(f).some((v) => v.length > 0);

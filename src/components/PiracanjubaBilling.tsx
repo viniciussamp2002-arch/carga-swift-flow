@@ -22,7 +22,7 @@ const day = (v: string | null | undefined) => (v ? fmtDate(v.slice(0, 10) + "T12
 const nota = (r: Row) => r.raw.notas_fiscais ?? {};
 type Ref = { dff: string; chave_cte: string };
 /** Opens with the newest load on top. */
-const DEFAULT_SORT: ColSort = { key: "carga", dir: "desc" };
+const DEFAULT_SORT: ColSort = { key: "carga", dir: "desc", default: true };
 const money = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** One editable value shared by every note of the line; empty when the notes disagree, so typing replaces all of them. */
@@ -71,7 +71,7 @@ export function PiracanjubaPending({ rows, stageOf, docs, dff, cnpj, sel, setSel
   const th = (key: string, label: string) => <FilterTh label={label} colKey={key} options={() => cascadeOptions(base, cf, get, key)} filters={cf} setFilters={setCf} sort={sort} setSort={setSort} />;
   const isTeresina = (l: Line) => l.notas.every((r) => suggestBillingDocument(nota(r).cidade, nota(r).uf) === "nfse");
   const sections = [{ key: "teresina", label: "Teresina · nota fiscal de serviço", lines: list.filter(isTeresina) }, { key: "outras", label: "Demais cidades · CT-e", lines: list.filter((l) => !isTeresina(l)) }].filter((s) => s.lines.length);
-  const sortChanged = sort?.key !== DEFAULT_SORT!.key || sort?.dir !== DEFAULT_SORT!.dir;
+  const sortChanged = sort?.key !== DEFAULT_SORT!.key || sort?.dir !== DEFAULT_SORT!.dir || !!sort?.then?.length;
   const ids = (l: Line) => l.pendentes.map((r) => r.id);
   const isSel = (l: Line) => ids(l).every((id) => sel.includes(id));
   const chosen = lines.filter((l) => lineReady(l) && isSel(l));

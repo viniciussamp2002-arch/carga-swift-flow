@@ -24,7 +24,7 @@ export function PiracanjubaSent({ lines, rows, dff, paid, onReverse, onUndo, onF
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const [cf, setCf] = useState<ColFilters>({});
-  const [sort, setSort] = useState<ColSort>({ key: "envio", dir: "desc" });
+  const [sort, setSort] = useState<ColSort>({ key: "envio", dir: "desc", default: true });
   const [selected, setSelected] = useState<string[]>([]);
   const [payment, setPayment] = useState<{ lines: SentDocument[]; data: string; obs: string; pedido: string } | null>(null);
   const fin = new Map(rows.map((r) => [r.id, r]));
@@ -59,7 +59,7 @@ export function PiracanjubaSent({ lines, rows, dff, paid, onReverse, onUndo, onF
   return <>
     <div className="flex flex-wrap items-center gap-2 mb-2">
       <Input aria-label="Buscar nos envios" placeholder="Buscar CT-e, nota, cliente, título..." className="h-9 w-72" value={q} onChange={(e) => setQ(e.target.value)} />
-      <Button variant="ghost" size="sm" onClick={() => { setCf({}); setSort({ key: "envio", dir: "desc" }); setQ(""); }}>Limpar filtros</Button>
+      <Button variant="ghost" size="sm" onClick={() => { setCf({}); setSort({ key: "envio", dir: "desc", default: true }); setQ(""); }}>Limpar filtros</Button>
       {!paid && <><span className="ml-auto text-sm">{chosen.length} documento(s) selecionado(s) · <b>{fmtBRL(total)}</b></span><Button disabled={!chosen.length || mutation.isPending} onClick={() => setPayment({ lines: chosen, data: new Date().toLocaleDateString("sv-SE", { timeZone: "America/Fortaleza" }), obs: "", pedido: crypto.randomUUID() })}>Dar baixa nos selecionados</Button></>}
     </div>
     {!paid && <p className="text-xs text-muted-foreground mb-2">Cada linha é um CT-e / NFS-e. A baixa quita só os documentos marcados; os demais continuam aguardando pagamento.</p>}

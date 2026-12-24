@@ -36,7 +36,7 @@ import { ReceivingOccurrenceDocuments } from "@/components/ReceivingOccurrenceDo
 import { useSearch, useNavigate } from "@tanstack/react-router";
 import { FilterTh } from "@/components/ColumnFilter";
 import { sortByDataCarregamento } from "@/lib/default-order";
-import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
+import { applyColumnFilters, cascadeOptions, hasActiveFilters, parseColumnSort, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
 import { esc, openReport, tableHtml } from "@/lib/print-report";
 import { Printer } from "lucide-react";
 import { inboundSuppliers, supplierCards } from "@/lib/inbound-supplier-cards";
@@ -63,7 +63,8 @@ export const Route = createFileRoute("/_authenticated/cargas-previstas")({
     }
     for (const key of ["noteSort", "groupSort"] as const) {
       const value = search[key];
-      if (value && typeof value === "object" && "key" in value && typeof value.key === "string" && "dir" in value && (value.dir === "asc" || value.dir === "desc")) result[key] = { key: value.key, dir: value.dir };
+      const sort = parseColumnSort(value);
+      if (sort) result[key] = sort;
     }
     return result;
   },

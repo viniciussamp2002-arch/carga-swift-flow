@@ -319,3 +319,7 @@
 ## Edição de notas de entrada com senha — 23/12/2026
 - [x] Edição dos campos da nota com senha verificada no servidor, autoria e versões preservadas.
 - [x] 536 testes passaram (6 integrações já desativadas); edição, versões, histórico, autoria, conflito, duplicidade e bloqueio operacional conferidos no banco com transação desfeita. Formulário e envio conferidos no computador/celular com respostas simuladas; revisão sem achados e compilação OK. Nenhuma nota real alterada. Senha correta não exercitada pela tela contra o servidor real.
+
+## Ordenação acumulada — 24/12/2026
+- [x] Acumular ordenações por coluna, manter prioridades e mostrar a ordem nos cabeçalhos, incluindo Depósito e URLs de Entrada/Financeiro.
+- [x] Conferidos Depósito, Rancheiro, Agendamentos e Carga de Entrada com dados simulados; 552 testes passaram e compilação OK. Nenhum registro real alterado.

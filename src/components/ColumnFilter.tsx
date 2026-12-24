@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Filter, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { ColFilters, ColSort, FilterOption } from "@/lib/column-filters";
+import { addColumnSort, sortLevels, type ColFilters, type ColSort, type FilterOption } from "@/lib/column-filters";
 
 type Opts = () => { total: number; options: FilterOption[] };
 
@@ -12,15 +12,21 @@ export function FilterTh({ label, colKey, options, filters, setFilters, sort, se
   label: React.ReactNode; colKey: string; options: Opts; filters: ColFilters; setFilters: (f: ColFilters) => void;
   sort: ColSort; setSort: (s: ColSort) => void; className?: string;
 }) {
-  const sorted = sort?.key === colKey;
+  const levels = sortLevels(sort);
+  const index = levels.findIndex(level => level.key === colKey);
+  const level = levels[index];
+  const sorted = !!level;
   return (
     <th className={className}>
       <div className="flex items-center gap-1">
         <span className="truncate">{label}</span>
-        {sorted && (sort!.dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+        {level && <span className="inline-flex shrink-0 items-center" title={`Prioridade ${index + 1} de ordenação`}>
+          {level.dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+          {levels.length > 1 && <sup>{index + 1}</sup>}
+        </span>}
         <FilterPopover selected={filters[colKey] ?? []} options={options} sorted={sorted}
           onApply={(vals) => { const f = { ...filters }; if (vals.length) f[colKey] = vals; else delete f[colKey]; setFilters(f); }}
-          onSort={(dir) => setSort({ key: colKey, dir })} />
+          onSort={(dir) => setSort(addColumnSort(sort, colKey, dir))} />
       </div>
     </th>
   );
