@@ -323,3 +323,7 @@
 ## Ordenação acumulada — 24/12/2026
 - [x] Acumular ordenações por coluna, manter prioridades e mostrar a ordem nos cabeçalhos, incluindo Depósito e URLs de Entrada/Financeiro.
 - [x] Conferidos Depósito, Rancheiro, Agendamentos e Carga de Entrada com dados simulados; 552 testes passaram e compilação OK. Nenhum registro real alterado.
+
+## Itambé — financeiro 24/12
+- [x] Notas do mesmo agrupamento salvo em uma linha, número de transporte, CT-e/NFS-e e retirada de Diária/Valor NF; seleção conserva os registros individuais e valores.
+- [x] Conferido no computador e celular com respostas simuladas: grupo, transporte, documento, total, seleção, confirmação sem envio real e pesquisa. 31 testes passaram; compilação OK.

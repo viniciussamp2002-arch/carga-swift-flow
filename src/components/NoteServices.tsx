@@ -28,7 +28,7 @@ export function AmountInput({ label, value, placeholder, save, className = "w-20
  * Descarga and Diária cells of one Finance line. Unloading comes from the client unloading receipt until the office
  * types a value; a typed value is kept on the first note of the line so a grouped line never multiplies it.
  */
-export function ServiceCells({ notas, services, only }: { notas: { id: string; numero: string }[]; services: Services; only?: "diaria" }) {
+export function ServiceCells({ notas, services, only }: { notas: { id: string; numero: string }[]; services: Services; only?: "diaria" | "descarga" }) {
   const qc = useQueryClient();
   const ids = notas.map((n) => n.id);
   const label = notas.map((n) => n.numero).join(" / ");
@@ -45,6 +45,6 @@ export function ServiceCells({ notas, services, only }: { notas: { id: string; n
       <AmountInput label={`Descarga NF ${label}`} value={u.valor} save={(v) => save("descarga", v)} className="w-24" />
       {u.recibos.length > 0 && <div className="text-[10px] text-muted-foreground" title="Valor puxado do recibo de descarga no cliente">Recibo nº {u.recibos.join(", ")}</div>}
     </td>}
-    <td className="text-right"><AmountInput label={`Diária NF ${label}`} value={dailyOf(ids, services.manual)} save={(v) => save("diaria", v)} className="w-24" /></td>
+    {only !== "descarga" && <td className="text-right"><AmountInput label={`Diária NF ${label}`} value={dailyOf(ids, services.manual)} save={(v) => save("diaria", v)} className="w-24" /></td>}
   </>;
 }
