@@ -14,6 +14,11 @@ export function isNfeAccessKey(value: string) {
 export function officeCanUseDanfe(active: string | null, roles: string[]) {
   return active === "ativo" && roles.some(r => r === "administrador" || r === "operacional" || r === "financeiro" || r === "consulta" || r === "conferente");
 }
+/** A paid search is always an explicit option for a valid key without XML, not tied to a provider error code. */
+export function danfeSearchAction(key: string, hasXml: boolean, requested: boolean, canWrite: boolean) {
+  if (!canWrite || hasXml || !isNfeAccessKey(key)) return null;
+  return requested ? "verify" : "request";
+}
 export function readDanfePayload(payload: unknown, format: "xml" | "da") {
   if (!payload || typeof payload !== "object" || !("data" in payload) || typeof payload.data !== "string") throw new Error("Resposta inválida do MeuDANFE");
   const content = payload.data;
