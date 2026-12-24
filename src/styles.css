@@ -34,6 +34,7 @@
   --color-success-ink: var(--success-ink);
   --color-warning-ink: var(--warning-ink);
   --color-destructive-ink: var(--destructive-ink);
+  --color-pedido-ink: var(--pedido-ink);
   --color-success-tint-foreground: var(--success-tint-foreground);
   --color-warning-tint-foreground: var(--warning-tint-foreground);
   --color-destructive-tint-foreground: var(--destructive-tint-foreground);
@@ -123,6 +124,8 @@
   --success-ink: #15803D;
   --warning-ink: #854D0E;
   --destructive-ink: #C2264B;
+  /* Rancheiro pedido not billed yet: reads as "still an order, not an invoice". */
+  --pedido-ink: #6D28D9;
   --success-tint-foreground: #15803D;
   --warning-tint-foreground: #713F12;
   --destructive-tint-foreground: #C2264B;
@@ -242,6 +245,7 @@
   --success-ink: var(--success);
   --warning-ink: var(--warning);
   --destructive-ink: var(--destructive);
+  --pedido-ink: oklch(0.46 0.2 300);
   --success-tint-foreground: var(--success-foreground);
   --warning-tint-foreground: var(--warning-foreground);
   --destructive-tint-foreground: var(--destructive-foreground);
@@ -297,6 +301,7 @@
   --success-ink: #22C55E;
   --warning-ink: #FACC15;
   --destructive-ink: #FF647C;
+  --pedido-ink: #C4B5FD;
   --success-tint-foreground: #22C55E;
   --warning-tint-foreground: #FACC15;
   --destructive-tint-foreground: #FF647C;
@@ -405,6 +410,9 @@
 .theme-classic .stage-entrada { background: oklch(89.4% 0.057 293.283); color: oklch(28.3% 0.141 291.089); border-color: oklch(70.2% 0.183 293.541); }
 .theme-classic .stage-em_entrega { background: oklch(90.1% 0.076 70.697); color: oklch(26.6% 0.079 36.259); border-color: oklch(75% 0.183 55.934); }
 .theme-classic .stage-entregue { background: oklch(92% 0.004 286.32); color: oklch(27.4% 0.006 286.033); border-color: oklch(70.5% 0.015 286.067); }
+/* Pedido lines among note lines (Agendamentos, plans, loads). */
+.table-erp tbody tr.pedido-row td, .pedido-row { color: var(--pedido-ink); }
+.pedido-tag { display: inline-block; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; font-size: 10px; font-weight: 600; line-height: 16px; color: var(--pedido-ink); }
 .client-row-cinza { background: var(--client-row-cinza); }
 .client-row-laranja { background: var(--client-row-laranja); }
 .client-row-azul { background: var(--client-row-azul); }

@@ -23,6 +23,8 @@ import { RecusaNotaButton } from "@/components/Refusal";
 import { LoadRouteButton } from "@/components/LoadRoute";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { PackagePlus } from "lucide-react";
+import { PedidosAnexados } from "@/components/PedidoReservas";
+import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/_authenticated/cargas/$id")({
   head: () => pageHead("Detalhes da Carga", "Notas, motorista e veículo da carga de saída."), component: CargaDetail });
@@ -30,6 +32,7 @@ export const Route = createFileRoute("/_authenticated/cargas/$id")({
 function CargaDetail() {
   const { id } = Route.useParams();
   const alias = useClientAliases();
+  const { canWrite } = useAuth();
   const [panel, setPanel] = useState<"history" | "finance" | null>(null);
   const { data: carga } = useQuery({
     queryKey: ["carga", id],
@@ -128,6 +131,7 @@ function CargaDetail() {
           </tbody>
         </table>
       </div>
+      {carga.situacao === "ativa" && ["separacao", "carregamento"].includes(carga.status) && <PedidosAnexados cargaId={id} canWrite={canWrite} />}
       <RegistroMapa carga={carga} notas={notas} />
       <Dialog open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-4xl max-h-[85dvh] overflow-y-auto">

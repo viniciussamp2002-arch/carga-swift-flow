@@ -21,6 +21,7 @@ import { orderedCities, planLayout, planTotals, planTree, splitRomaneios, withWh
 import { PLAN_PRINT_COLUMNS, printPlans } from "@/lib/planning-print";
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 import { toast } from "sonner";
+import { PedidosAnexados, usePedidosReservados } from "@/components/PedidoReservas";
 import { ChevronDown, ChevronRight, GripVertical, Merge, Plus, Printer, Send, Trash2 } from "lucide-react";
 
 /** Planning area of Montagem de Cargas: free edits, no justification; only "Enviar para Separação" creates the official load. */
@@ -33,6 +34,8 @@ export function PlanningBoard({ focus }: { focus?: string | undefined }) {
   const [open, setOpen] = useState<Set<string>>(new Set(focus ? [focus] : []));
   const [marked, setMarked] = useState<Set<string>>(new Set());
   const [novo, setNovo] = useState(false);
+  const { data: pedidos = [] } = usePedidosReservados();
+  const pedidosDe = (id: string) => pedidos.filter((x) => x.planejamento_id === id).length;
   useEffect(() => { if (focus) setOpen((s) => new Set(s).add(focus)); }, [focus]);
   const printCols = usePrintColumns("planejamentos-lista", PLAN_PRINT_COLUMNS);
   const print = (list: Planejamento[]) => printCols.ask(() => { if (!list.length) return; if (!printPlans(list, name, supplierName, printCols.selected)) toast.error("Permita pop-ups para imprimir"); });
@@ -57,7 +60,7 @@ export function PlanningBoard({ focus }: { focus?: string | undefined }) {
               <td className="font-mono font-semibold">{p.numero}</td>
               <td>{p.identificacao || "—"}</td>
               <td className="max-w-[320px]"><span title={orderedCities(p.notas, p.sequencia).join(" → ")} className="line-clamp-2">{orderedCities(p.notas, p.sequencia).join(" → ") || "—"}</span></td>
-              <td className="text-right">{t.clientes}</td><td className="text-right">{t.notas}</td><td className="text-right">{fmtKg(t.peso)}</td><td className="text-right">{fmtNum(t.volumes)}</td>
+              <td className="text-right">{t.clientes}</td><td className="text-right">{t.notas}{pedidosDe(p.id) > 0 && <span className="pedido-tag ml-1" title="Pedidos do Rancheiro anexados, ainda sem nota">+{pedidosDe(p.id)} ped.</span>}</td><td className="text-right">{fmtKg(t.peso)}</td><td className="text-right">{fmtNum(t.volumes)}</td>
               <td title={p.created_by_nome ?? ""}>{fmtDate(p.created_at)}</td>
               <td className="max-w-[220px] truncate" title={p.observacoes}>{p.observacoes || "—"}</td>
               <td className="whitespace-nowrap"><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Imprimir planejamento ${p.numero ?? ""}`.trim()} title="Imprimir planejamento" onClick={() => print([p])}><Printer className="h-4 w-4" /></Button></td>
@@ -137,6 +140,7 @@ function PlanDetail({ plano, outros, name, canWrite }: { plano: Planejamento; ou
       <Button size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => pedirMovimento(null)}>Retirar do planejamento</Button>
       <Button size="sm" variant="ghost" className="h-8" onClick={() => setSel(new Set())}>Limpar</Button>
     </div>}
+    <PedidosAnexados planejamentoId={plano.id} canWrite={canWrite} />
     <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
       <SortableContext items={order} strategy={verticalListSortingStrategy}>
         <div className="space-y-2">{tree.map((c, i) => { const cityIds = c.clientes.flatMap((cl) => cl.notas.map((n) => n.id)); return <SortableCity key={c.key} id={c.key} disabled={!canWrite}>{(handle) => <>

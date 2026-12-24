@@ -26,3 +26,9 @@ export function useClientAliases() {
   return (original: string | null | undefined, cnpj: string | null | undefined) =>
     schedulingClientName(original ?? "", cnpj ?? null, data.filter((c) => c.ativo));
 }
+
+/** Active clients flagged as requiring scheduling (the names offered when a Rancheiro pedido goes to Agendamentos). */
+export function useSchedulingClients() {
+  const { data = [] } = useClients();
+  return data.filter((c) => c.ativo && c.necessita_agendamento);
+}

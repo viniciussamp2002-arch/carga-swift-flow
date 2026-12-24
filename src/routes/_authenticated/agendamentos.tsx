@@ -39,6 +39,8 @@ const AG_PRINT_DEFAULT = ["cliente", "fornecedor", "cidade", "nf", "status", "da
 import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import { FilterTh } from "@/components/ColumnFilter";
+import { patchPedidos, usePedidosReservados } from "@/components/PedidoReservas";
+import { PEDIDO_FORNECEDOR_LABEL, pedidoAgendaRow, pedidoSituacao } from "@/lib/pedido-reservas";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
 
 export const Route = createFileRoute("/_authenticated/agendamentos")({
@@ -68,7 +70,7 @@ function AgendamentosPage() {
   const hist = useUndoRedo();
   const hoje = operationDate();
 
-  const { data: rows = [] } = useQuery({
+  const { data: notaRows = [] } = useQuery({
     queryKey: ["agendamentos"],
     queryFn: async () => {
       const { data, error } = await supabase.from("agendamentos")
@@ -80,6 +82,9 @@ function AgendamentosPage() {
     },
   });
 
+  // Rancheiro pedidos sent here before billing: same table, pedido colour; once billed the note row replaces them.
+  const { data: pedidos = [] } = usePedidosReservados();
+  const rows: any[] = useMemo(() => [...notaRows, ...pedidos.filter((p) => p.agenda_data).map(pedidoAgendaRow)], [notaRows, pedidos]);
   const alias = useClientAliases();
   const clienteCor = useClientColors();
   const supplierName = useSupplierNames();
@@ -95,7 +100,7 @@ function AgendamentosPage() {
   };
 
   const colGet: Record<string, (r: any) => string> = {
-    nf: (r) => String(r.nota.numero ?? ""), forn: (r) => supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), cli: (r) => clienteNome(r.nota) ?? "",
+    nf: (r) => String(r.nota.numero ?? ""), forn: (r) => r.pedido ? PEDIDO_FORNECEDOR_LABEL : supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), cli: (r) => clienteNome(r.nota) ?? "",
     cid: (r) => `${r.nota.cidade ?? ""}/${r.nota.uf ?? ""}`, data: (r) => r.data_agendada ? fmtDate(r.data_agendada + "T12:00") : "",
     st: (r) => STAGE_LABEL[stageOf(r)], ent: (r) => REC_CLIENTE_LABEL[r.status_recebimento] ?? "",
   };
@@ -175,7 +180,7 @@ function AgendamentosPage() {
     const sum = (rs: any[], k: "peso" | "volumes") => rs.reduce((a: number, r: any) => a + Number(r.nota[k] ?? 0), 0);
     const uniq = (vs: string[]) => [...new Set(vs.filter(Boolean))].join(" / ");
     const rowsOut = lines.map((rs) => {
-      const by: Record<string, string> = { data: colGet.data!(rs[0]) || "Sem data", cliente: clienteNome(rs[0].nota), fornecedor: supplierName(rs[0].nota.fornecedor, rs[0].nota.cnpj_emissor), cidade: uniq(rs.map((r) => colGet.cid!(r))),
+      const by: Record<string, string> = { data: colGet.data!(rs[0]) || "Sem data", cliente: clienteNome(rs[0].nota), fornecedor: colGet.forn!(rs[0]), cidade: uniq(rs.map((r) => colGet.cid!(r))),
         nf: rs.map((r) => r.nota.numero).join(", "), status: uniq(rs.map((r) => colGet.st!(r))), peso: fmtNum(sum(rs, "peso"), 2), volumes: fmtNum(sum(rs, "volumes")), obs: uniq(rs.map((r) => r.observacoes ?? "")),
         horario: uniq(rs.map((r) => r.horario ?? "")), recebimento: uniq(rs.map((r) => colGet.rec!(r))), situacao: uniq(rs.map((r) => colGet.sit!(r))), carga: uniq(rs.map((r) => colGet.carga!(r))), planejamento: uniq(rs.map((r) => colGet.plan!(r))) };
       return AG_PRINT.map((c) => by[c.key] ?? "");
@@ -192,7 +197,7 @@ function AgendamentosPage() {
 
   function exportar() {
     const ws = XLSX.utils.json_to_sheet(filtered.map((r: any) => ({
-      "Nº NF": r.nota.numero, Fornecedor: supplierName(r.nota.fornecedor, r.nota.cnpj_emissor), Cliente: clienteNome(r.nota),
+      "Nº NF": r.nota.numero, Fornecedor: colGet.forn!(r), Cliente: clienteNome(r.nota),
       CNPJ: r.nota.cnpj_destinatario, "Cidade/UF": `${r.nota.cidade}/${r.nota.uf ?? ""}`, Peso: r.nota.peso, Volumes: r.nota.volumes,
       Valor: r.nota.valor, Recebimento: r.nota.data_chegada ,
       "Data agendada": r.data_agendada, Horário: r.horario, Status: STAGE_LABEL[stageOf(r)], Carga: colGet.carga!(r), Planejamento: colGet.plan!(r),
@@ -263,14 +268,14 @@ function AgendamentosPage() {
       <div className="bg-card border rounded-md max-h-[calc(100vh-280px)] overflow-auto">
         <table className="table-erp [&_th]:px-1.5 [&_td]:px-1.5 [&_td]:py-0.5">
           <thead><tr>
-            <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visible.length > 0 && visible.every((r: any) => marc.has(r.nota.id))} onCheckedChange={(c) => setMarc(c === true ? new Set(visible.map((r: any) => r.nota.id)) : new Set())} /></th>
+            <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visible.some((r: any) => !r.pedido) && visible.every((r: any) => r.pedido || marc.has(r.nota.id))} onCheckedChange={(c) => setMarc(c === true ? new Set(visible.filter((r: any) => !r.pedido).map((r: any) => r.nota.id)) : new Set())} /></th>
             {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("peso", "Peso (kg)", "text-right")}{th("carga", "Carga")}{th("plan", "Planejamento")}{th("data", "Data de Agendamento")}
             {th("st", "Status")}{th("obs", "Observação")}
           </tr></thead>
           <tbody>
             {groupSchedules(visible).map((g) => g.header
               ? <tr key={g.key} className="bg-muted/60"><td colSpan={11} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
-              : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} cor={clienteCor(rs[0].nota.cnpj_destinatario)} saveMany={saveMany}
+              : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => rs[0].pedido ? <PedidoRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} cor={clienteCor(rs[0].pedido.cnpj)} /> : <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} cor={clienteCor(rs[0].nota.cnpj_destinatario)} saveMany={saveMany}
                   checked={rs.every((r) => marc.has(r.nota.id))} onCheck={(on) => pickNotas(rs.map((r) => r.nota.id), on)} />))}
             {visible.length === 0 && <tr><td colSpan={11} className="text-center text-muted-foreground py-8">
               Nenhum agendamento. Notas de clientes marcados com agendamento em Cadastros › Clientes aparecem aqui ao serem recebidas.</td></tr>}
@@ -316,6 +321,36 @@ function GroupRow({ rows, canWrite, nome, cor, saveMany, checked, onCheck }: { r
           {MANUAL_STAGES.map((k) => <option key={k} value={k} className="bg-background text-foreground">{STAGE_LABEL[k]}</option>)}</select>}</td>
     <td>{canWrite ? <input aria-label={`Observação NF ${notas.map((x) => x.numero).join(", ")}`} defaultValue={obs.length === 1 ? obs[0] : ""} placeholder={obs.length > 1 ? "Observações diferentes" : "Responsável, orientações…"} key={obs.join("|")} className="h-7 w-48 border rounded px-1 bg-background"
       onBlur={(e) => { if (obs.length === 1 && e.target.value === obs[0]) return; if (obs.length > 1 && !e.target.value) return; saveMany(rows, { observacoes: e.target.value }, "Observação"); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /> : (obs.join(" / ") || "—")}</td>
+  </tr>;
+}
+
+/** Rancheiro pedido(s) scheduled before billing: pedido colour, status fixed as Agendado, no note actions. */
+function PedidoRow({ rows, canWrite, cor }: { rows: any[]; canWrite: boolean; cor: string | null }) {
+  const qc = useQueryClient();
+  const peds = rows.map((r) => r.pedido);
+  const ids = peds.map((p) => p.id);
+  const nums = peds.map((p) => p.numero_pedido).join(", ");
+  const date = [...new Set(rows.map((r) => r.data_agendada ?? ""))];
+  const obs = [...new Set(rows.map((r) => r.observacoes ?? ""))];
+  const save = async (patch: Record<string, unknown>, msg: string) => { try { await patchPedidos(ids, patch); toast.success(msg); qc.invalidateQueries(); } catch (e: any) { toast.error(e.message); } };
+  const n = rows[0].nota;
+  const planos = [...new Map(peds.filter((p) => p.planejamento?.numero).map((p) => [p.planejamento_id as string, p.planejamento.numero])).entries()];
+  const cargas = [...new Map(peds.filter((p) => p.carga?.numero).map((p) => [p.carga_id as string, p.carga.numero])).entries()];
+  return <tr className={`pedido-row ${cor ? `client-row-${cor}` : ""}`} title={peds.map((p) => `Pedido ${p.numero_pedido}: ${pedidoSituacao(p)}`).join("\n")}>
+    <td />
+    <td className="font-semibold">{n.cliente}</td>
+    <td>{PEDIDO_FORNECEDOR_LABEL}</td>
+    <td>{[...new Set(rows.map((r) => r.nota.cidade).filter(Boolean))].join(" / ") || "—"}</td>
+    <td className="font-mono whitespace-nowrap"><span className="pedido-tag mr-1">Pedido</span>{nums}</td>
+    <td className="text-right font-mono whitespace-nowrap">{fmtNum(rows.reduce((s, r) => s + Number(r.nota.peso ?? 0), 0), 2)}</td>
+    <td className="font-mono whitespace-nowrap">{cargas.length ? cargas.map(([id, num]) => <Link key={id} to="/cargas/$id" params={{ id }} className="mr-1 font-semibold hover:underline">#{num}</Link>) : "—"}</td>
+    <td className="whitespace-nowrap">{planos.length ? planos.map(([id, num]) => <Link key={id} to="/cargas" search={{ aba: "planejamentos", p: id }} className="mr-1 underline decoration-dotted underline-offset-2">Plan. {num}</Link>) : "—"}</td>
+    <td>{canWrite ? <input type="date" aria-label={`Data de agendamento pedido ${nums}`} defaultValue={date.length === 1 ? date[0] : ""} key={date.join("|")} className="h-7 w-32 border rounded px-1 bg-background"
+      onBlur={(e) => { if (!e.target.value || (date.length === 1 && e.target.value === date[0])) return; save({ agenda_data: e.target.value }, "Data do pedido alterada"); }} /> : (date[0] ? fmtDate(date[0] + "T12:00") : "—")}</td>
+    <td className="whitespace-nowrap"><span className="inline-block rounded border px-2 py-0.5 text-xs font-semibold stage-agendado" title="Pedido ainda não faturado; ao faturar passa a ser a linha da nota">Agendado</span>
+      {canWrite && <Button size="sm" variant="ghost" className="ml-1 h-7 px-1 text-xs" aria-label={`Retirar pedido ${nums} dos agendamentos`} title="Retirar dos agendamentos (o pedido continua no Rancheiro)" onClick={() => { if (window.confirm(`Retirar o(s) pedido(s) ${nums} dos agendamentos?`)) save({ agenda_data: null }, "Pedido retirado dos agendamentos"); }}><X className="h-3.5 w-3.5" /></Button>}</td>
+    <td>{canWrite ? <input aria-label={`Observação pedido ${nums}`} defaultValue={obs.length === 1 ? obs[0] : ""} key={obs.join("|")} placeholder="Responsável, orientações…" className="h-7 w-48 border rounded px-1 bg-background"
+      onBlur={(e) => { if (obs.length === 1 && e.target.value === obs[0]) return; if (obs.length > 1 && !e.target.value) return; save({ agenda_obs: e.target.value }, "Observação salva"); }} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /> : (obs.join(" / ") || "—")}</td>
   </tr>;
 }
 

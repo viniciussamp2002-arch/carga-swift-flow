@@ -31,6 +31,11 @@ const PEDIDO_PRINT_COLUMNS = [{ key: "numero", label: "Pedido" }, { key: "client
 import { RomaneioPrepDialog, RomaneiosArea } from "@/components/Romaneios";
 import { FaturamentoArea } from "@/components/RancheiroFaturamento";
 import { RomaneioFormDialog } from "@/components/RomaneioEdit";
+import { AgendarPedidosDialog, AnexarPedidosDialog, patchPedidos } from "@/components/PedidoReservas";
+import { canReservePedido, schedulingClientOf } from "@/lib/pedido-reservas";
+import { useSchedulingClients } from "@/hooks/useClientAliases";
+import { Link } from "@tanstack/react-router";
+import { CalendarClock, ClipboardPen, PackagePlus } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/pedidos-rancheiro")({
   head: () => pageHead("Rancheiro", "Pedidos, romaneios e finalização da operação do Rancheiro"),
@@ -79,12 +84,22 @@ function PedidosPage() {
   const [form, setForm] = useState<any>(null);
   const [faturar, setFaturar] = useState(false);
   const [detalhe, setDetalhe] = useState<any>(null);
+  const [reserva, setReserva] = useState<"agenda" | "planejamento" | "carga" | null>(null);
+  const qc = useQueryClient();
+  const agClients = useSchedulingClients();
+  const deAgendamento = (p: any) => !!schedulingClientOf(p.cnpj, agClients);
+  const destino = (p: any) => [p.agenda_data ? `Agendado ${d(p.agenda_data)}` : "", p.planejamento?.numero ? `Plan. ${p.planejamento.numero}` : "", p.carga?.numero ? `Carga #${p.carga.numero}` : ""].filter(Boolean).join(" · ");
+  const soltar = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Record<string, unknown> }) => patchPedidos([id], patch),
+    onSuccess: () => { toast.success("Pedido retirado"); qc.invalidateQueries(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const { data: pedidos = [] } = useQuery({
     queryKey: ["pedidos-rancheiro"],
     queryFn: async () => {
       const r = await supabase.from("pedidos_fornecedor")
-        .select("*, romaneio:romaneio_id(numero,status), pedido_notas(nota_id, created_at, registrado_por_nome, notas_fiscais(id, numero, chave_nfe, data_emissao, recebida, status, peso, valor, carga_id))")
+        .select("*, romaneio:romaneio_id(numero,status), planejamento:planejamento_id(numero), carga:carga_id(numero), pedido_notas(nota_id, created_at, registrado_por_nome, notas_fiscais(id, numero, chave_nfe, data_emissao, recebida, status, peso, valor, carga_id))")
         .eq("fornecedor", FORNECEDOR).order("data_tela", { ascending: true, nullsFirst: false });
       if (r.error) throw r.error;
       return r.data ?? [];
@@ -98,6 +113,7 @@ function PedidosPage() {
     fat: (p) => d(p.data_faturamento), peso: (p) => fmtNum(p.peso, 2), valor: (p) => fmtBRL(p.valor), m3: (p) => fmtNum(p.m3, 3),
     status: (p) => PEDIDO_STATUS_LABEL[p.status] ?? p.status,
     romaneio: (p) => p.romaneio?.numero ?? "",
+    destino: (p) => destino(p),
   };
   const numeric: Record<string, (p: any) => number> = {
     peso: (p) => Number(p.peso), valor: (p) => Number(p.valor), m3: (p) => Number(p.m3), lead: (p) => lt(p).dias ?? -1,
@@ -111,6 +127,9 @@ function PedidosPage() {
   const t = tot(rows); const ts = tot(selRows);
   /** Pedidos that can enter a new romaneio: not cancelled and not already in one (billed pedidos from before romaneios are allowed). */
   const aptos = selRows.filter((p: any) => p.status !== "cancelado" && !p.romaneio_id);
+  /** Open pedidos can be attached; only those of a registered scheduling client go to Agendamentos. */
+  const reservaveis = selRows.filter(canReservePedido);
+  const agendaveis = reservaveis.filter(deAgendamento);
   const pendentesFisicos = pedidos.flatMap((p: any) => (p.pedido_notas ?? []).map((v: any) => v.notas_fiscais)).filter((n: any) => n && !n.recebida);
   const pendUnicas = [...new Map(pendentesFisicos.map((n: any) => [n.id, n])).values()];
 
@@ -151,33 +170,49 @@ function PedidosPage() {
         <span>Pedidos: <b>{t.n}</b></span><span>Peso: <b>{fmtNum(t.peso, 2)}</b></span><span>Valor: <b>{fmtBRL(t.valor)}</b></span><span>M³: <b>{fmtNum(t.m3, 3)}</b></span>
         {selRows.length > 0 && <span className="text-primary">Selecionados: <b>{ts.n}</b> • {fmtNum(ts.peso, 2)} • {fmtBRL(ts.valor)} • {fmtNum(ts.m3, 3)} m³</span>}
       </div>
+      {canWrite && selRows.length > 0 && <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
+        <span className="font-semibold">{selRows.length} pedido(s) selecionado(s)</span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button size="sm" className="h-8" disabled={!agendaveis.length} title={agendaveis.length ? undefined : "Selecione pedidos em aberto de clientes cadastrados como agendamento"} onClick={() => setReserva("agenda")}><CalendarClock className="h-3.5 w-3.5 mr-1" />Enviar para Agendamentos{agendaveis.length ? ` (${agendaveis.length})` : ""}</Button>
+          <Button size="sm" variant="outline" className="h-8" disabled={!reservaveis.length} onClick={() => setReserva("planejamento")}><ClipboardPen className="h-3.5 w-3.5 mr-1" />Anexar ao planejamento</Button>
+          <Button size="sm" variant="outline" className="h-8" disabled={!reservaveis.length} onClick={() => setReserva("carga")}><PackagePlus className="h-3.5 w-3.5 mr-1" />Anexar à carga</Button>
+          <Button size="sm" variant="ghost" className="h-8" onClick={() => setSel(new Set())}><X className="h-3.5 w-3.5 mr-1" />Limpar</Button>
+        </div>
+      </div>}
       <div className="bg-card border rounded-md max-h-[calc(100vh-300px)] overflow-auto">
         <table className="table-erp">
           <thead><tr>
             <th className="w-8"><Checkbox aria-label="Selecionar todos filtrados" checked={rows.length > 0 && rows.every((p: any) => sel.has(p.id))} onCheckedChange={(c) => setSel(c === true ? new Set(rows.map((p: any) => p.id)) : new Set())} /></th>
             {th("numero", "Nº pedido")}{th("cliente", "Cliente")}{th("cnpj", "CNPJ")}{th("rota", "Rota")}{th("cidade", "Cidade")}{th("tela", "Data na tela")}
-            {th("lead", "Lead time")}{th("fat", "Data faturamento")}{th("peso", "Peso", "text-right")}{th("valor", "Valor do pedido", "text-right")}{th("m3", "M³", "text-right")}{th("status", "Status")}{th("romaneio", "Romaneio")}<th />
+            {th("lead", "Lead time")}{th("fat", "Data faturamento")}{th("peso", "Peso", "text-right")}{th("valor", "Valor do pedido", "text-right")}{th("m3", "M³", "text-right")}{th("status", "Status")}{th("romaneio", "Romaneio")}{th("destino", "Agendamento / montagem")}<th />
           </tr></thead>
           <tbody>
             {rows.map((p: any) => { const l = lt(p); return (
               <tr key={p.id} className={sel.has(p.id) ? "bg-accent/40" : ""}>
                 <td><Checkbox aria-label={`Selecionar pedido ${p.numero_pedido}`} checked={sel.has(p.id)} onCheckedChange={(c) => { const s = new Set(sel); if (c === true) s.add(p.id); else s.delete(p.id); setSel(s); }} /></td>
-                <td className="font-mono font-semibold">{p.numero_pedido}</td><td>{p.cliente || "—"}</td><td className="font-mono">{p.cnpj || "—"}</td><td>{p.rota || "—"}</td><td>{p.cidade || "—"}</td>
+                <td className="font-mono font-semibold">{p.numero_pedido}</td><td>{p.cliente || "—"}{deAgendamento(p) && <span className="pedido-tag ml-1" title="CNPJ de cliente cadastrado como agendamento">Agendamento</span>}</td><td className="font-mono">{p.cnpj || "—"}</td><td>{p.rota || "—"}</td><td>{p.cidade || "—"}</td>
                 <td>{d(p.data_tela) || "—"}</td>
                 <td className={l.futura ? "text-destructive-ink" : ""}>{l.futura ? <span title="Data na tela posterior a hoje"><AlertTriangle className="inline h-3 w-3 mr-1" />Data futura</span> : l.dias === null ? "Não definido" : `${l.dias} dia(s)`}</td>
                 <td>{d(p.data_faturamento) || "—"}</td>
                 <td className="text-right">{fmtNum(p.peso, 2)}</td><td className="text-right">{fmtBRL(p.valor)}</td><td className="text-right">{fmtNum(p.m3, 3)}</td>
                 <td className={STATUS_CLASS[p.status]}>{PEDIDO_STATUS_LABEL[p.status]}{p.status_fornecedor ? <span className="text-muted-foreground"> • {p.status_fornecedor}</span> : null}</td>
                 <td>{p.romaneio ? <span title={p.romaneio.status === "preparacao" ? "Romaneio em preparação" : undefined}>{p.romaneio.numero}{p.romaneio.status === "preparacao" ? " (em preparação)" : ""}</span> : "—"}</td>
+                <td className="whitespace-nowrap pedido-row">{destino(p) ? <>
+                  {p.agenda_data && <span className="mr-2"><Link to="/agendamentos" className="underline decoration-dotted" title={p.agenda_cliente ?? ""}>Agendado {d(p.agenda_data)}</Link>{canWrite && <button type="button" className="ml-0.5 align-middle" aria-label={`Retirar pedido ${p.numero_pedido} dos agendamentos`} onClick={() => soltar.mutate({ id: p.id, patch: { agenda_data: null } })}><X className="inline h-3 w-3" /></button>}</span>}
+                  {p.planejamento?.numero && <span className="mr-2"><Link to="/cargas" search={{ aba: "planejamentos", p: p.planejamento_id }} className="underline decoration-dotted">Plan. {p.planejamento.numero}</Link>{canWrite && <button type="button" className="ml-0.5 align-middle" aria-label={`Retirar pedido ${p.numero_pedido} do planejamento`} onClick={() => soltar.mutate({ id: p.id, patch: { planejamento_id: null } })}><X className="inline h-3 w-3" /></button>}</span>}
+                  {p.carga?.numero && <span><Link to="/cargas/$id" params={{ id: p.carga_id }} className="underline decoration-dotted">Carga #{p.carga.numero}</Link>{canWrite && <button type="button" className="ml-0.5 align-middle" aria-label={`Retirar pedido ${p.numero_pedido} da carga`} onClick={() => soltar.mutate({ id: p.id, patch: { carga_id: null } })}><X className="inline h-3 w-3" /></button>}</span>}
+                </> : <span className="text-muted-foreground">—</span>}</td>
                 <td className="whitespace-nowrap">
                   {canWrite && <Button size="sm" variant="ghost" className="h-7" onClick={() => setForm(p)}>Editar</Button>}
                   <Button size="sm" variant="ghost" className="h-7" aria-label="Detalhes e histórico" onClick={() => setDetalhe(p)}><History className="h-3.5 w-3.5" /></Button>
                 </td>
               </tr>); })}
-            {!rows.length && <tr><td colSpan={15} className="text-center text-muted-foreground py-8">Nenhum pedido. Use IMPORTAR PEDIDOS ou Pedido manual.</td></tr>}
+            {!rows.length && <tr><td colSpan={16} className="text-center text-muted-foreground py-8">Nenhum pedido. Use IMPORTAR PEDIDOS ou Pedido manual.</td></tr>}
           </tbody>
         </table>
       </div>
+      {reserva === "agenda" && <AgendarPedidosDialog pedidos={reservaveis} onClose={(ok) => { setReserva(null); if (ok) setSel(new Set()); }} />}
+      {(reserva === "planejamento" || reserva === "carga") && <AnexarPedidosDialog pedidos={reservaveis} modo={reserva} onClose={(ok) => { setReserva(null); if (ok) setSel(new Set()); }} />}
       {importOpen && <ImportDialog existentes={pedidos} onClose={() => setImportOpen(false)} />}
       {form && <PedidoForm pedido={form} onClose={() => setForm(null)} />}
       {faturar && <RomaneioPrepDialog romaneio={null} pedidos={aptos} onClose={(ok) => { setFaturar(false); if (ok) setSel(new Set()); }} />}

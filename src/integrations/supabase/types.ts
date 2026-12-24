@@ -3281,6 +3281,12 @@ export type Database = {
       }
       pedidos_fornecedor: {
         Row: {
+          agenda_cliente: string | null
+          agenda_data: string | null
+          agenda_em: string | null
+          agenda_obs: string
+          agenda_por_nome: string | null
+          carga_id: string | null
           cidade: string
           cliente: string
           cnpj: string
@@ -3297,6 +3303,7 @@ export type Database = {
           numero_pedido: string
           observacoes: string
           peso: number
+          planejamento_id: string | null
           romaneio_id: string | null
           rota: string
           status: string
@@ -3306,6 +3313,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agenda_cliente?: string | null
+          agenda_data?: string | null
+          agenda_em?: string | null
+          agenda_obs?: string
+          agenda_por_nome?: string | null
+          carga_id?: string | null
           cidade?: string
           cliente?: string
           cnpj?: string
@@ -3322,6 +3335,7 @@ export type Database = {
           numero_pedido: string
           observacoes?: string
           peso?: number
+          planejamento_id?: string | null
           romaneio_id?: string | null
           rota?: string
           status?: string
@@ -3330,6 +3344,12 @@ export type Database = {
           valor?: number
         }
         Update: {
+          agenda_cliente?: string | null
+          agenda_data?: string | null
+          agenda_em?: string | null
+          agenda_obs?: string
+          agenda_por_nome?: string | null
+          carga_id?: string | null
           cidade?: string
           cliente?: string
           cnpj?: string
@@ -3346,6 +3366,7 @@ export type Database = {
           numero_pedido?: string
           observacoes?: string
           peso?: number
+          planejamento_id?: string | null
           romaneio_id?: string | null
           rota?: string
           status?: string
@@ -3354,6 +3375,20 @@ export type Database = {
           valor?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "pedidos_fornecedor_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "cargas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pedidos_fornecedor_planejamento_id_fkey"
+            columns: ["planejamento_id"]
+            isOneToOne: false
+            referencedRelation: "planejamentos"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "pedidos_fornecedor_romaneio_id_fkey"
             columns: ["romaneio_id"]
