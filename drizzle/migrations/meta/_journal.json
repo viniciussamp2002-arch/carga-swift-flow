@@ -813,6 +813,13 @@
       "when": 1798114057289,
       "tag": "0115_pedidos_agenda_so_cliente_agendamento",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798114496474,
+      "tag": "0116_pedido_faturado_acompanha_planejamento",
+      "breakpoints": true
     }
   ]
 }
