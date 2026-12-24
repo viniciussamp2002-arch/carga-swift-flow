@@ -33,7 +33,7 @@ import { FaturamentoArea } from "@/components/RancheiroFaturamento";
 import { RomaneioFormDialog } from "@/components/RomaneioEdit";
 import { AgendarPedidosDialog, AnexarPedidosDialog, patchPedidos } from "@/components/PedidoReservas";
 import { canReservePedido, schedulingClientOf } from "@/lib/pedido-reservas";
-import { useSchedulingClients } from "@/hooks/useClientAliases";
+import { usePedidoClientNames, useSchedulingClients } from "@/hooks/useClientAliases";
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, ClipboardPen, PackagePlus } from "lucide-react";
 
@@ -87,6 +87,7 @@ function PedidosPage() {
   const [reserva, setReserva] = useState<"agenda" | "planejamento" | "carga" | null>(null);
   const qc = useQueryClient();
   const agClients = useSchedulingClients();
+  const clientName = usePedidoClientNames();
   const deAgendamento = (p: any) => !!schedulingClientOf(p.cnpj, agClients);
   const destino = (p: any) => [p.agenda_data ? `Agendado ${d(p.agenda_data)}` : "", p.planejamento?.numero ? `Plan. ${p.planejamento.numero}` : "", p.carga?.numero ? `Carga #${p.carga.numero}` : ""].filter(Boolean).join(" · ");
   const soltar = useMutation({
@@ -108,7 +109,7 @@ function PedidosPage() {
 
   const lt = (p: any) => leadTime(p.data_tela, hoje, p.status === "faturado" ? p.data_faturamento : null);
   const get: Record<string, (p: any) => string> = {
-    numero: (p) => p.numero_pedido, cliente: (p) => p.cliente, cnpj: (p) => p.cnpj, rota: (p) => p.rota, cidade: (p) => p.cidade,
+    numero: (p) => p.numero_pedido, cliente: (p) => clientName(p.cliente, p.cnpj), cnpj: (p) => p.cnpj, rota: (p) => p.rota, cidade: (p) => p.cidade,
     tela: (p) => d(p.data_tela), lead: (p) => { const l = lt(p); return l.futura ? "Data futura" : l.dias === null ? "Não definido" : `${l.dias} dia(s)`; },
     fat: (p) => d(p.data_faturamento), peso: (p) => fmtNum(p.peso, 2), valor: (p) => fmtBRL(p.valor), m3: (p) => fmtNum(p.m3, 3),
     status: (p) => PEDIDO_STATUS_LABEL[p.status] ?? p.status,
@@ -120,8 +121,8 @@ function PedidosPage() {
     tela: (p) => Date.parse(p.data_tela ?? "9999-12-31"), fat: (p) => Date.parse(p.data_faturamento ?? "9999-12-31"),
   };
   const base = useMemo(() => pedidos.filter((p: any) => (visao === "todos" || (visao === "abertos" ? ["disponivel", "parcial"].includes(p.status) : p.status === visao))
-    && (!busca.trim() || Object.values(get).some((g) => g(p).toLowerCase().includes(busca.trim().toLowerCase())))), [pedidos, visao, busca]);
-  const rows = useMemo(() => sortRows(applyColumnFilters(base, cf, get), sort, get, numeric), [base, cf, sort]);
+    && (!busca.trim() || Object.values(get).some((g) => g(p).toLowerCase().includes(busca.trim().toLowerCase())))), [pedidos, visao, busca, clientName]);
+  const rows = useMemo(() => sortRows(applyColumnFilters(base, cf, get), sort, get, numeric), [base, cf, sort, clientName]);
   const selRows = rows.filter((p: any) => sel.has(p.id));
   const tot = (ps: any[]) => ps.reduce((a, p) => ({ n: a.n + 1, peso: a.peso + Number(p.peso), valor: a.valor + Number(p.valor), m3: a.m3 + Number(p.m3) }), { n: 0, peso: 0, valor: 0, m3: 0 });
   const t = tot(rows); const ts = tot(selRows);
@@ -190,7 +191,7 @@ function PedidosPage() {
             {rows.map((p: any) => { const l = lt(p); return (
               <tr key={p.id} className={sel.has(p.id) ? "bg-accent/40" : ""}>
                 <td><Checkbox aria-label={`Selecionar pedido ${p.numero_pedido}`} checked={sel.has(p.id)} onCheckedChange={(c) => { const s = new Set(sel); if (c === true) s.add(p.id); else s.delete(p.id); setSel(s); }} /></td>
-                <td className="font-mono font-semibold">{p.numero_pedido}</td><td>{p.cliente || "—"}{deAgendamento(p) && <span className="pedido-tag ml-1" title="CNPJ de cliente cadastrado como agendamento">Agendamento</span>}</td><td className="font-mono">{p.cnpj || "—"}</td><td>{p.rota || "—"}</td><td>{p.cidade || "—"}</td>
+                <td className="font-mono font-semibold">{p.numero_pedido}</td><td title={p.cliente}>{clientName(p.cliente, p.cnpj)}{deAgendamento(p) && <span className="pedido-tag ml-1" title="CNPJ de cliente cadastrado como agendamento">Agendamento</span>}</td><td className="font-mono">{p.cnpj || "—"}</td><td>{p.rota || "—"}</td><td>{p.cidade || "—"}</td>
                 <td>{d(p.data_tela) || "—"}</td>
                 <td className={l.futura ? "text-destructive-ink" : ""}>{l.futura ? <span title="Data na tela posterior a hoje"><AlertTriangle className="inline h-3 w-3 mr-1" />Data futura</span> : l.dias === null ? "Não definido" : `${l.dias} dia(s)`}</td>
                 <td>{d(p.data_faturamento) || "—"}</td>
@@ -336,6 +337,7 @@ function PedidoForm({ pedido, onClose }: { pedido: any; onClose: () => void }) {
 }
 
 function DetalhePedido({ pedido, onClose }: { pedido: any; onClose: () => void }) {
+  const clientName = usePedidoClientNames();
   const { data: hist = [] } = useQuery({
     queryKey: ["pedido-historico", pedido.id],
     queryFn: async () => (await supabase.from("historico").select("id,descricao,created_at,acao").eq("entidade_id", pedido.id).order("created_at", { ascending: false }).limit(100)).data ?? [],
@@ -344,7 +346,7 @@ function DetalhePedido({ pedido, onClose }: { pedido: any; onClose: () => void }
   return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent className="max-w-3xl max-h-[90vh] overflow-auto">
     <DialogHeader><DialogTitle>Pedido {pedido.numero_pedido} — {PEDIDO_STATUS_LABEL[pedido.status]}</DialogTitle></DialogHeader>
     <div className="text-sm grid sm:grid-cols-2 gap-1">
-      <div>Cliente: <b>{pedido.cliente || "—"}</b> ({pedido.cnpj || "sem CNPJ"})</div><div>Rota / cidade: {pedido.rota || "—"} / {pedido.cidade || "—"}</div>
+      <div>Cliente: <b>{clientName(pedido.cliente, pedido.cnpj)}</b> ({pedido.cnpj || "sem CNPJ"})</div><div>Rota / cidade: {pedido.rota || "—"} / {pedido.cidade || "—"}</div>
       <div>Data na tela: {d(pedido.data_tela) || "—"}</div><div>Faturamento: {d(pedido.data_faturamento) || "—"}{pedido.data_faturamento && l.dias !== null ? ` (lead time ${l.dias} dia(s))` : ""}</div>
       <div>Peso {fmtNum(pedido.peso, 2)} • {fmtBRL(pedido.valor)} • {fmtNum(pedido.m3, 3)} m³</div><div>Status do fornecedor: {pedido.status_fornecedor || "—"}</div>
       {pedido.faturado_em && <div className="sm:col-span-2">Registrado por {pedido.faturado_por_nome} em {fmtDateTime(pedido.faturado_em)}</div>}

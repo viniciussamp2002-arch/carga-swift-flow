@@ -1,5 +1,14 @@
 import { expect, it } from "vitest";
-import { clientGroupKey, schedulingClientName } from "./client-display";
+import { clientGroupKey, pedidoClientName, schedulingClientName } from "./client-display";
+it("keeps the Rancheiro client code before the registered nickname", () => {
+  expect(pedidoClientName("00123 - CLIENTE EMPRESARIAL", "Assaí Centro")).toBe("00123 - Assaí Centro");
+  expect(pedidoClientName("00123 CLIENTE EMPRESARIAL", "Assaí Centro")).toBe("00123 - Assaí Centro");
+});
+it("does not invent a client code or remove the original when no alias exists", () => {
+  expect(pedidoClientName("CLIENTE EMPRESARIAL", "Assaí Centro")).toBe("Assaí Centro");
+  expect(pedidoClientName("00123 - CLIENTE EMPRESARIAL", "00123 - CLIENTE EMPRESARIAL")).toBe("00123 - CLIENTE EMPRESARIAL");
+  expect(pedidoClientName(null, "")).toBe("—");
+});
 it("uses a nickname linked by CNPJ without changing the fiscal name", () => { expect(schedulingClientName("Cliente Empresarial", "12.345.678/0001-90", [{ cnpj: "12345678000190", apelido: "Cliente Curto" }])).toBe("Cliente Curto"); });
 it("retains the original name when no nickname is registered", () => { expect(schedulingClientName("Cliente Empresarial", "12345678000190", [{ cnpj: "12345678000190", apelido: " " }])).toBe("Cliente Empresarial"); });
 it("does not apply another client's nickname", () => { expect(schedulingClientName("Cliente Empresarial", "12345678000190", [{ cnpj: "99999999000199", apelido: "Outro" }])).toBe("Cliente Empresarial"); });

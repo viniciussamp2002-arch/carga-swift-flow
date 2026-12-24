@@ -15,7 +15,7 @@ import { ReturnWeightButton } from "@/components/ReturnWeight";
 import { NovaDevolucao } from "@/components/ReturnsWorkspace";
 import { ConsultaFreteDialog } from "@/components/FreightConsultation";
 import { useAuth } from "@/hooks/useAuth";
-import { useClientAliases } from "@/hooks/useClientAliases";
+import { useClientAliases, usePedidoClientNames } from "@/hooks/useClientAliases";
 import { returnsOptions } from "@/lib/returns-data";
 import { canAddNotesToOutboundLoad } from "@/lib/load-lifecycle";
 import { cityKey } from "@/lib/planning";
@@ -305,6 +305,7 @@ function pedidoRefs(xml: string): string[] {
 /** Romaneio preparation: number/date, pedidos, XMLs of the invoices issued outside the system, then "Confirmar Faturamento". Can be saved and resumed. */
 export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { romaneio: any | null; pedidos: any[]; onClose: (done: boolean) => void }) {
   const qc = useQueryClient();
+  const clientName = usePedidoClientNames();
   const supplierName = useSupplierNames();
   const rasc = romaneio?.rascunho ?? {};
   const [id, setId] = useState<string | null>(romaneio?.id ?? null);
@@ -393,7 +394,7 @@ export function RomaneioPrepDialog({ romaneio, pedidos: iniciais, onClose }: { r
         <div><Label className="text-[11px]">Observações</Label><Input value={obs} onChange={(e) => setObs(e.target.value)} /></div>
       </div>
       <div className="overflow-auto max-h-44 border rounded"><table className="table-erp"><thead><tr><th>Pedido</th><th>Cliente</th><th>CNPJ</th><th>Cidade</th><th className="text-right">Peso</th><th className="text-right">Valor</th><th>Faturamento</th><th /></tr></thead>
-        <tbody>{pedidos.map((p) => <tr key={p.id}><td className="font-mono">{p.numero_pedido}</td><td>{p.cliente}</td><td>{p.cnpj}</td><td>{p.cidade}</td><td className="text-right">{fmtNum(p.peso, 2)}</td><td className="text-right">{fmtBRL(p.valor)}</td>
+        <tbody>{pedidos.map((p) => <tr key={p.id}><td className="font-mono">{p.numero_pedido}</td><td>{clientName(p.cliente, p.cnpj)}</td><td>{p.cnpj}</td><td>{p.cidade}</td><td className="text-right">{fmtNum(p.peso, 2)}</td><td className="text-right">{fmtBRL(p.valor)}</td>
           <td>{p.status === "faturado" ? "Já faturado — notas entram no romaneio" : !vinculados.has(p.id) ? <span className="text-muted-foreground">Sem XML — não será faturado</span>
             : <label className="flex items-center gap-1"><Checkbox checked={!parciais.has(p.id)} onCheckedChange={(c) => { const s = new Set(parciais); if (c === true) s.delete(p.id); else s.add(p.id); setParciais(s); }} />{parciais.has(p.id) ? "Parcial" : "Completo"}</label>}</td>
           <td><Button size="sm" variant="ghost" className="h-6" aria-label={`Retirar pedido ${p.numero_pedido} do romaneio`} onClick={() => setPedidos(pedidos.filter((x) => x.id !== p.id))}><X className="h-3 w-3" /></Button></td></tr>)}

@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { toast } from "sonner";
 import { X, Receipt } from "lucide-react";
 import { fmtBRL, fmtKg, fmtNum } from "@/lib/format";
-import { useSchedulingClients } from "@/hooks/useClientAliases";
+import { usePedidoClientNames, useSchedulingClients } from "@/hooks/useClientAliases";
 import { planejarNotas, usePlanejamentos } from "@/components/Planning";
 import { RomaneioPrepDialog } from "@/components/Romaneios";
 import { nextPlanNumber, planTotals } from "@/lib/planning";
@@ -42,6 +42,7 @@ export function AgendarPedidosDialog({ pedidos, onClose }: { pedidos: PedidoRese
   const qc = useQueryClient();
   const navigate = useNavigate();
   const clients = useSchedulingClients();
+  const clientName = usePedidoClientNames();
   const ok = pedidos.filter((p) => schedulingClientOf(p.cnpj, clients));
   const fora = pedidos.filter((p) => !schedulingClientOf(p.cnpj, clients));
   const [nome, setNome] = useState("");
@@ -62,7 +63,7 @@ export function AgendarPedidosDialog({ pedidos, onClose }: { pedidos: PedidoRese
     <DialogHeader><DialogTitle>Enviar para Agendamentos ({ok.length} pedido(s))</DialogTitle>
       <DialogDescription>O pedido aparece em Agendamentos com cor de pedido e status Agendado. Ao faturar, a nota assume o lugar dele com a mesma data.</DialogDescription></DialogHeader>
     <div className="max-h-32 overflow-auto rounded-md border p-2 text-xs">
-      {ok.map((p) => <div key={p.id} className="pedido-row">Pedido <b>{p.numero_pedido}</b> — {p.cliente || "sem cliente"} · {p.cidade || "—"} · {fmtKg(Number(p.peso ?? 0))}</div>)}
+      {ok.map((p) => <div key={p.id} className="pedido-row">Pedido <b>{p.numero_pedido}</b> — {clientName(p.cliente, p.cnpj)} · {p.cidade || "—"} · {fmtKg(Number(p.peso ?? 0))}</div>)}
       {!ok.length && <div className="text-muted-foreground">Nenhum pedido selecionado é de cliente de agendamento.</div>}
     </div>
     {fora.length > 0 && <p role="status" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
@@ -146,6 +147,7 @@ export function AnexarPedidosDialog({ pedidos, modo, onClose }: { pedidos: Pedid
 export function PedidosAnexados({ planejamentoId, cargaId, canWrite }: { planejamentoId?: string; cargaId?: string; canWrite: boolean }) {
   const qc = useQueryClient();
   const { data: todos = [] } = usePedidosReservados();
+  const clientName = usePedidoClientNames();
   const [romaneio, setRomaneio] = useState(false);
   const pedidos = todos.filter((p) => (planejamentoId ? p.planejamento_id === planejamentoId : p.carga_id === cargaId));
   const retirar = useMutation({
@@ -164,7 +166,7 @@ export function PedidosAnexados({ planejamentoId, cargaId, canWrite }: { planeja
     </div>
     <table className="table-erp"><thead><tr><th>Pedido</th><th>Cliente</th><th>Cidade</th><th>Rota</th><th className="text-right">Peso</th><th className="text-right">M³</th><th className="text-right">Valor</th><th>Situação</th><th /></tr></thead>
       <tbody>{pedidos.map((p) => <tr key={p.id} className="pedido-row">
-        <td className="font-mono font-semibold">{p.numero_pedido}</td><td>{p.cliente || "—"}</td><td>{p.cidade || "—"}</td><td>{p.rota || "—"}</td>
+        <td className="font-mono font-semibold">{p.numero_pedido}</td><td>{clientName(p.cliente, p.cnpj)}</td><td>{p.cidade || "—"}</td><td>{p.rota || "—"}</td>
         <td className="text-right">{fmtKg(Number(p.peso ?? 0))}</td><td className="text-right">{fmtNum(Number(p.m3 ?? 0), 3)}</td><td className="text-right">{fmtBRL(Number(p.valor ?? 0))}</td><td>{pedidoSituacao(p)}</td>
         <td>{canWrite && <Button size="sm" variant="ghost" className="h-7 text-xs" aria-label={`Retirar pedido ${p.numero_pedido}`} disabled={retirar.isPending} onClick={() => retirar.mutate(p)}><X className="h-3.5 w-3.5 mr-1" />Retirar</Button>}</td>
       </tr>)}</tbody></table>

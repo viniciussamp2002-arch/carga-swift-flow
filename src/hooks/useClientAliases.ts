@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { clientRowColor, schedulingClientName } from "@/lib/client-display";
+import { clientRowColor, pedidoClientName, schedulingClientName } from "@/lib/client-display";
 
 /** Display name by recipient CNPJ: the registered alias when one exists, otherwise the original XML name. */
 function useClients() {
@@ -25,6 +25,12 @@ export function useClientAliases() {
   const { data = [] } = useClients();
   return (original: string | null | undefined, cnpj: string | null | undefined) =>
     schedulingClientName(original ?? "", cnpj ?? null, data.filter((c) => c.ativo));
+}
+
+export function usePedidoClientNames() {
+  const alias = useClientAliases();
+  return (original: string | null | undefined, cnpj: string | null | undefined) =>
+    pedidoClientName(original, alias(original, cnpj));
 }
 
 /** Active clients flagged as requiring scheduling (the names offered when a Rancheiro pedido goes to Agendamentos). */

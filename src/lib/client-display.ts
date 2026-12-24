@@ -2,6 +2,13 @@ export function schedulingClientName(original: string, cnpj: string | null, clie
   const digits = (s: string) => s.replace(/\D/g, "");
   return clients.find(c => digits(c.cnpj) === digits(cnpj ?? ""))?.apelido.trim() || original;
 }
+/** Keeps the supplier's leading client code while replacing only the display name. */
+export function pedidoClientName(original: string | null | undefined, nickname: string) {
+  const name = (original ?? "").trim();
+  if (!nickname.trim() || nickname === original) return name || "—";
+  const code = name.match(/^(\d+)\s*(?:[-–—]\s*|\s+)/)?.[1];
+  return code ? `${code} - ${nickname.trim()}` : nickname.trim();
+}
 /** Client identification colours; each theme chooses the surface tint. The stored "laranja" key is kept for existing records. */
 export const CLIENT_ROW_COLORS = [{ key: "cinza", label: "Cinza" }, { key: "laranja", label: "Amarelo" }, { key: "azul", label: "Azul" }] as const;
 export type ClientRowColor = (typeof CLIENT_ROW_COLORS)[number]["key"];
