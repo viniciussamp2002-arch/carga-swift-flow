@@ -26,6 +26,7 @@ export type Database = {
           entrada_em: string | null
           entrada_por: string | null
           entrada_realizada: boolean
+          grupo_exibicao: string | null
           horario: string | null
           id: string
           nota_id: string
@@ -53,6 +54,7 @@ export type Database = {
           entrada_em?: string | null
           entrada_por?: string | null
           entrada_realizada?: boolean
+          grupo_exibicao?: string | null
           horario?: string | null
           id?: string
           nota_id: string
@@ -79,6 +81,7 @@ export type Database = {
           entrada_em?: string | null
           entrada_por?: string | null
           entrada_realizada?: boolean
+          grupo_exibicao?: string | null
           horario?: string | null
           id?: string
           nota_id?: string

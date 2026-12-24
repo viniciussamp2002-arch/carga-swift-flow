@@ -2,7 +2,7 @@ import { useSupplierNames } from "@/hooks/useSupplierNames";
 import { pageHead } from "@/lib/page-head";
 import { useClientAliases, useClientColors } from "@/hooks/useClientAliases";
 import { NotaLinks } from "@/components/Consulta";
-import { groupSchedules } from "@/lib/schedule-groups";
+import { groupSchedules, manualScheduleGroupError } from "@/lib/schedule-groups";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -74,7 +74,7 @@ function AgendamentosPage() {
     queryKey: ["agendamentos"],
     queryFn: async () => {
       const { data, error } = await supabase.from("agendamentos")
-        .select("*, nota:nota_id(id, numero, numeros_agrupados, fornecedor, cnpj_emissor, cliente, cnpj_destinatario, chave_nfe, carga_entrada_id, carga_id, planejamento_id, romaneio_id, cidade, uf, peso, volumes, valor, data_chegada, status, recebida, entregas(resultado, data_evento), cargas:carga_id(numero, status, situacao), planejamento:planejamento_id(numero), romaneio:romaneio_id(numero))")
+        .select("*, nota:nota_id(id, numero, numeros_agrupados, grupo_importacao, fornecedor, cnpj_emissor, cliente, cnpj_destinatario, chave_nfe, carga_entrada_id, carga_id, planejamento_id, romaneio_id, cidade, uf, peso, volumes, valor, data_chegada, status, recebida, entregas(resultado, data_evento), cargas:carga_id(numero, status, situacao), planejamento:planejamento_id(numero), romaneio:romaneio_id(numero))")
         .order("created_at", { ascending: false });
       if (error) throw error;
       // A refused note leaves the scheduling worklist; its refatura is followed in Notas de Devolução.
@@ -170,12 +170,25 @@ function AgendamentosPage() {
   const solicitar = (r: any) => upd.mutate({ r, campo: "status", valor: "solicitado", label: "Status" });
 
   const selNotas = rows.filter((r: any) => marc.has(r.nota.id)).map((r: any) => r.nota);
+  const selectedSchedules = notaRows.filter((r: any) => marc.has(r.nota.id));
+  const groupError = manualScheduleGroupError(selectedSchedules);
+  const groupMutation = useMutation({
+    mutationFn: async (split: boolean) => {
+      if (!canWrite || !selectedSchedules.length) throw new Error("Selecione as notas para alterar o agrupamento");
+      if (!split && groupError) throw new Error(groupError);
+      const { data, error } = await supabase.from("agendamentos").update({ grupo_exibicao: split ? "individual" : crypto.randomUUID() }).in("id", selectedSchedules.map((r) => r.id)).select("id");
+      if (error) throw error;
+      if (data?.length !== selectedSchedules.length) throw new Error("Nem todas as notas puderam ser alteradas. Atualize Agendamentos e tente novamente.");
+    },
+    onSuccess: async (_, split) => { await qc.invalidateQueries({ queryKey: ["agendamentos"] }); setMarc(new Set()); setIndividual(false); toast.success(split ? "Notas separadas em Agendamentos" : "Notas agrupadas em Agendamentos"); },
+    onError: (e: any) => toast.error(e.message),
+  });
   const totSel = selNotas.reduce((a: { peso: number; volumes: number }, n: any) => ({ peso: a.peso + Number(n.peso ?? 0), volumes: a.volumes + Number(n.volumes ?? 0) }), { peso: 0, volumes: 0 });
   const pickNotas = (ids: string[], on: boolean) => { const s = new Set(marc); ids.forEach((i) => (on ? s.add(i) : s.delete(i))); setMarc(s); };
   const printCols = usePrintColumns("agendamentos", AG_PRINT_COLUMNS, AG_PRINT_DEFAULT);
   function imprimir() {
     const list = marc.size ? visible.filter((r: any) => marc.has(r.nota.id)) : visible;
-    // The print follows the screen: grouped view prints one line per client + supplier + date, on a fixed column grid.
+    // Printing uses the same imported or explicitly chosen schedule groups as the screen.
     const lines: any[][] = groupSchedules(list).flatMap((g: any) => g.header ? [] : individual ? g.rows.map((r: any) => [r]) : [g.rows]);
     const sum = (rs: any[], k: "peso" | "volumes") => rs.reduce((a: number, r: any) => a + Number(r.nota[k] ?? 0), 0);
     const uniq = (vs: string[]) => [...new Set(vs.filter(Boolean))].join(" / ");
@@ -241,6 +254,7 @@ function AgendamentosPage() {
         <Button size="sm" variant={visao === "historico" ? "default" : "outline"} className="h-8" onClick={() => setVisao("historico")}>Histórico (entregues)</Button>
         <Button size="sm" variant="outline" className="h-8 ml-2" onClick={() => setIndividual(!individual)}>{individual ? "Visualizar Agrupado" : "Visualizar Individual"}</Button>
       </div>
+      <p className="mb-2 text-xs text-muted-foreground">Grupos da importação são preservados. Notas individuais só se juntam quando você seleciona e agrupa aqui.</p>
       <div className="mb-2 flex flex-wrap gap-2 items-center">
         <select aria-label="Status do agendamento" value={filtro} onChange={(e) => setFiltro(e.target.value as "todos" | ScheduleStage)} className="h-8 border rounded-md px-2 bg-card text-sm">
           {FILTROS.map((f) => <option key={f} value={f}>{f === "todos" ? "Todos os status" : STAGE_LABEL[f]} ({contagem(f)})</option>)}</select>
@@ -253,6 +267,8 @@ function AgendamentosPage() {
       {(canWrite || canFinance) && marc.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
         <span className="font-semibold">{marc.size} nota(s) selecionada(s)</span><span>Peso <b>{fmtNum(totSel.peso, 2)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
         <div className="ml-auto flex flex-wrap gap-2">
+          {canWrite && <><Button size="sm" variant="outline" className="h-8" disabled={!!groupError || groupMutation.isPending} title={groupError ?? "Agrupa somente nesta tela, sem alterar a importação ou o frete"} onClick={() => groupMutation.mutate(false)}>Agrupar selecionadas</Button>
+            <Button size="sm" variant="outline" className="h-8" disabled={groupMutation.isPending} title="Separa somente em Agendamentos, sem alterar os grupos importados" onClick={() => groupMutation.mutate(true)}>Separar selecionadas</Button></>}
           {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" />Consultar frete</Button>}
           {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis e sem carga; a nota em planejamento sai dele ao entrar na carga" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
             <PlanejarButton notas={selNotas} onDone={() => setMarc(new Set())} />
