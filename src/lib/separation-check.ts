@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import { fiscalItems } from "./returns-rules";
 
-export type CheckNote = { id: string; numero?: string | null; cliente?: string | null; cnpj_destinatario?: string | null; fornecedor?: string | null; itens_xml?: unknown };
+export type CheckNote = { id: string; numero?: string | null; cliente?: string | null; cnpj_destinatario?: string | null; fornecedor?: string | null; cidade?: string | null; uf?: string | null; itens_xml?: unknown };
 export type CheckAsk = { notaId: string; numero: string; cliente: string; cnpj: string | null; quantidade: number };
 export type CheckProduct = { key: string; codigo: string; descricao: string; unidade: string; total: number; pedidos: CheckAsk[] };
 export type Discrepancy = { key: string; tipo: "sobra" | "falta"; quantidade: number };

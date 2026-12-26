@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Search, Sparkles, X } from "lucide-react";
+import { Printer, Search, Sparkles, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,9 @@ import { NotaLink } from "@/components/Consulta";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { fmtNum } from "@/lib/format";
 import { parseDecimal } from "@/lib/archive";
+import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
+import { CHECK_PRINT_COLUMNS, checklistMeta, separationChecklist } from "@/lib/separation-check-print";
+import { openReport } from "@/lib/print-report";
 import { analisarSobraFalta } from "@/lib/separation-check.functions";
 import { clueLevel, separationClues, separationProducts, similarProducts, type AiCheck, type CheckNote, type ClueLevel, type Discrepancy } from "@/lib/separation-check";
 
@@ -23,7 +26,7 @@ const LEVEL: Record<ClueLevel, { label: string; cls: string }> = {
 const q = (n: number) => fmtNum(n, Number.isInteger(n) ? 0 : 3);
 
 /** Leftover/shortage search of an inbound load: points to the notes where the separation mistake probably is. Read-only. */
-export function SeparationCheck({ cargaId, notas, open, onOpenChange }: { cargaId: string; notas: CheckNote[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function SeparationCheck({ cargaId, loadLabel, notas, open, onOpenChange }: { cargaId: string; loadLabel: string; notas: CheckNote[]; open: boolean; onOpenChange: (open: boolean) => void }) {
   const alias = useClientAliases();
   const analisar = useServerFn(analisarSobraFalta);
   const { produtos, semItens } = useMemo(() => separationProducts(notas), [notas]);
@@ -33,6 +36,7 @@ export function SeparationCheck({ cargaId, notas, open, onOpenChange }: { cargaI
   const [qtd, setQtd] = useState("");
   const [itens, setItens] = useState<Discrepancy[]>([]);
   const [ai, setAi] = useState<AiCheck | null>(null);
+  const print = usePrintColumns("conferencia-produtos-entrada", CHECK_PRINT_COLUMNS);
 
   const byKey = useMemo(() => new Map(produtos.map((p) => [p.key, p])), [produtos]);
   const matches = useMemo(() => {
@@ -41,6 +45,11 @@ export function SeparationCheck({ cargaId, notas, open, onOpenChange }: { cargaI
     return produtos.filter((p) => { const hay = `${p.codigo} ${p.descricao}`.toUpperCase(); return terms.every((t) => hay.includes(t)); }).slice(0, 30);
   }, [busca, produtos]);
   const chosen = key ? byKey.get(key) : undefined;
+  const requestedProducts = useMemo(() => [...new Set(itens.map((d) => d.key))].flatMap((k) => { const p = byKey.get(k); return p ? [p] : []; }), [itens, byKey]);
+  const printProducts = (products: typeof produtos) => print.ask(() => {
+    const body = separationChecklist(products, notas, print.selected, alias, itens);
+    if (!openReport("Checklist de conferência por produto", checklistMeta(loadLabel, semItens), body)) toast.error("Permita abrir a janela de impressão no navegador e tente novamente.");
+  });
   const clues = useMemo(() => separationClues(produtos, itens), [produtos, itens]);
   const amount = parseDecimal(qtd);
   const change = (next: Discrepancy[]) => { setItens(next); setAi(null); };
@@ -58,13 +67,13 @@ export function SeparationCheck({ cargaId, notas, open, onOpenChange }: { cargaI
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
       <DialogHeader><DialogTitle>Sobra e falta na separação</DialogTitle></DialogHeader>
-      <p className="text-sm text-muted-foreground">Informe o produto que sobrou ou faltou. O sistema mostra as notas desta carga onde o erro de separação provavelmente está. É só uma consulta: nada é alterado.</p>
+      <p className="text-sm text-muted-foreground">Pesquise um produto para ver quem pede e imprimir uma relação para conferir no depósito. Se informar quanto sobrou ou faltou, o sistema também aponta onde o erro provavelmente está. Nada é alterado.</p>
       {!produtos.length && <p className="rounded border border-warning/50 p-3 text-sm text-warning-ink">Nenhuma nota desta carga tem os produtos guardados. Importe o XML das notas para usar esta pesquisa.</p>}
       {!!produtos.length && !!semItens.length && <p className="text-xs text-warning-ink">{semItens.length} nota(s) sem produtos guardados ficam fora da pesquisa: {semItens.join(", ")}</p>}
 
       {!!produtos.length && <div className="space-y-3 rounded border p-3">
         {!chosen ? <div className="space-y-2">
-          <Label htmlFor="sep-busca">Qual produto sobrou ou faltou?</Label>
+          <Label htmlFor="sep-busca">Pesquisar produto para conferência</Label>
           <div className="relative"><Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" /><Input id="sep-busca" className="pl-8" placeholder="Digite o código ou parte do nome" value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" /></div>
           {!!busca.trim() && <ul className="max-h-56 divide-y overflow-y-auto rounded border" aria-label="Produtos encontrados">
             {matches.map((p) => <li key={p.key}><button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 px-2 py-1.5 text-left text-sm hover:bg-accent" onClick={() => setKey(p.key)}>
@@ -78,6 +87,11 @@ export function SeparationCheck({ cargaId, notas, open, onOpenChange }: { cargaI
             <div className="min-w-0 text-sm"><span className="font-mono text-xs text-muted-foreground">{chosen.codigo}</span> <strong className="break-words">{chosen.descricao}</strong><div className="text-xs text-muted-foreground">Pedido nesta carga: {q(chosen.total)} {chosen.unidade} em {chosen.pedidos.length} nota(s)</div></div>
             <Button type="button" size="sm" variant="ghost" className="h-8 shrink-0" onClick={() => setKey(null)}>Trocar produto</Button>
           </div>
+          <section className="space-y-2" aria-label="Clientes que pedem o produto">
+            <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold">Quem pede este produto · {chosen.pedidos.length} nota(s)</h3><Button type="button" size="sm" variant="outline" className="h-8" onClick={() => printProducts([chosen])}><Printer className="mr-1 h-4 w-4" />Imprimir relação deste produto</Button></div>
+            <p className="text-xs text-muted-foreground">Todos os pedidos deste produto na carga, não apenas as notas suspeitas. Não precisa informar sobra ou falta para imprimir.</p>
+            <ul className="max-h-64 space-y-1 overflow-y-auto">{chosen.pedidos.map((a) => { const n = notas.find((note) => note.id === a.notaId); return <li key={a.notaId} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded border p-2 text-sm"><div className="min-w-0"><strong className="break-words">{alias(a.cliente, a.cnpj)}</strong><div className="text-xs text-muted-foreground">NF <NotaLink id={a.notaId} numero={a.numero} /> · {[n?.cidade, n?.uf].filter(Boolean).join(" / ") || "Cidade não informada"}</div></div><span className="shrink-0">{q(a.quantidade)} {chosen.unidade}</span></li>; })}</ul>
+          </section>
           <div className="flex flex-wrap items-end gap-2">
             <div role="group" aria-label="Sobrou ou faltou" className="flex gap-1">
               <Button type="button" size="sm" variant={tipo === "sobra" ? "default" : "outline"} aria-pressed={tipo === "sobra"} onClick={() => setTipo("sobra")}>Sobrou</Button>
@@ -92,6 +106,7 @@ export function SeparationCheck({ cargaId, notas, open, onOpenChange }: { cargaI
           <button type="button" aria-label={`Remover ${p?.descricao ?? "produto"}`} className="rounded p-0.5 hover:bg-accent" onClick={() => change(itens.filter((x) => x !== d))}><X className="h-3.5 w-3.5" /></button>
         </li>; })}</ul>}
         {!!itens.length && <p className="text-xs text-muted-foreground">Se sobrou um produto e faltou outro, informe os dois: o sistema procura a nota onde um pode ter ido no lugar do outro.</p>}
+        {!!requestedProducts.length && <Button type="button" size="sm" variant="outline" onClick={() => printProducts(requestedProducts)}><Printer className="mr-1 h-4 w-4" />Imprimir relação dos produtos pesquisados</Button>}
       </div>}
 
       {!!itens.length && <section className="space-y-2" aria-label="Onde conferir">
@@ -126,6 +141,7 @@ export function SeparationCheck({ cargaId, notas, open, onOpenChange }: { cargaI
           <ul className="mt-1 space-y-0.5">{sim.map((s) => <li key={s.key} className="break-words"><span className="font-mono">{s.codigo}</span> {s.descricao} — {q(s.total)} {s.unidade} em {s.pedidos.length} nota(s)</li>)}</ul>
         </div> : null; })}
       </section>}
+      <PrintColumnsDialog cols={print} />
     </DialogContent>
   </Dialog>;
 }

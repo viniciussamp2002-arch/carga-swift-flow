@@ -584,7 +584,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
           <TabsContent value="historico"><ReceivingHistory loadId={id} notes={notas} /></TabsContent>
           </Tabs>
         </>}
-        {sobraFalta && <SeparationCheck cargaId={id} notas={notas} open onOpenChange={setSobraFalta} />}
+        {sobraFalta && <SeparationCheck cargaId={id} loadLabel={String(data?.numero_transporte || id)} notas={notas} open onOpenChange={setSobraFalta} />}
         {freteNotas && <ConsultaFreteDialog open onOpenChange={open => { if (!open) setFreteNotas(null); }} notes={freteNotas} title={`Consulta de Frete — Carga de Entrada ${data?.numero_transporte ?? ""}`} />}
         {ocNota && <RegistrarOcorrencia nota={ocNota} transporte={data?.numero_transporte} cargaEntradaId={id} onClose={() => setOcNota(null)} />}
         {confirmar && data && <ConfirmarChegada carga={data} onClose={() => setConfirmar(false)} onDone={refresh} />}
