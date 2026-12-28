@@ -10,9 +10,23 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { numeroDaChave, parseCteXml, planCteLinks, type CteNote, type CtePlan, type ParsedCte } from "@/lib/cte-import";
 import { BILLING_DOC_LABEL } from "@/lib/billing-doc";
 import { fmtBRL, fmtDate } from "@/lib/format";
+import { docLabel } from "@/lib/cte-import";
+import { openConsulta } from "@/lib/consulta-store";
 
 type Doc = { tipo: string; numero: string };
 const chunks = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+/** Screen-only CT-e / NFS-e cell: shows the numbers already linked and opens the note still missing one, where it is typed. */
+export function CteCell({ notas, docs }: { notas: { id: string; numero: string }[]; docs: Map<string, Doc> }) {
+  const done = [...new Set(notas.map((n) => docLabel(docs.get(n.id))).filter(Boolean))];
+  const missing = notas.filter((n) => !docs.get(n.id));
+  const first = missing[0];
+  return <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono">
+    {done.length > 0 && <span>{done.join(", ")}</span>}
+    {first && <button type="button" className="font-sans text-xs text-warning-tint-foreground underline decoration-dotted underline-offset-2" title={`Abrir a NF ${first.numero} para informar o CT-e / NFS-e`}
+      onClick={(e) => { e.stopPropagation(); openConsulta({ kind: "nota", id: first.id }); }}>{notas.length > 1 ? `Falta em ${missing.length}` : "Informar"}</button>}
+  </span>;
+}
 
 /** Transport document (CT-e / NFS-e) of every note, for table columns; empty for profiles without access to it. */
 export function useNoteDocs() {

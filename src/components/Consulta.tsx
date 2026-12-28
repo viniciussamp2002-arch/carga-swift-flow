@@ -23,6 +23,7 @@ import { RefaturaDialog } from "@/components/Refusal";
 import { BaixaDiretaDialog } from "@/components/BaixaDiretaDialog";
 import { officeDeliveryBlock } from "@/lib/load-lifecycle";
 import { CheckCircle2 } from "lucide-react";
+import { NoteXmlDownload } from "@/components/NoteXmlDownload";
 
 /** Discreet underlined NF number that opens the shared consultation panel; identified by the note id, never by number alone. */
 export function NotaLink({ id, numero, className = "" }: { id: string | null | undefined; numero: string | number | null | undefined; className?: string }) {
@@ -163,6 +164,7 @@ function NotaResumo({ id }: { id: string }) {
       </li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhuma ocorrência.</p>}
     </Sec>
     <Sec title="Documentos">
+      {canWrite && <NoteXmlDownload nota={n} />}
       {n.chave_nfe && <div className="mb-2"><MeuDanfeButton initialKey={n.chave_nfe} label="DANFE · PDF / XML" /></div>}
       {(extra?.docs ?? []).length ? <ul className="space-y-1 text-sm">{extra?.docs.map((d: any) => <li key={d.id} className="flex flex-wrap items-center gap-2">
         <span>{d.tipo_documento} · {d.status} · {fmtDateTime(d.capturado_em)}</span><CanhotoButtons canhoto={d} numero={n.numero} />

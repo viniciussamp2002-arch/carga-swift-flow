@@ -25,6 +25,7 @@ import { useClientAliases } from "@/hooks/useClientAliases";
 import { PackagePlus } from "lucide-react";
 import { PedidosAnexados } from "@/components/PedidoReservas";
 import { useAuth } from "@/hooks/useAuth";
+import { CteCell, useNoteDocs } from "@/components/CteImport";
 
 export const Route = createFileRoute("/_authenticated/cargas/$id")({
   head: () => pageHead("Detalhes da Carga", "Notas, motorista e veículo da carga de saída."), component: CargaDetail });
@@ -33,6 +34,7 @@ function CargaDetail() {
   const { id } = Route.useParams();
   const alias = useClientAliases();
   const { canWrite } = useAuth();
+  const noteDocs = useNoteDocs();
   const [panel, setPanel] = useState<"history" | "finance" | null>(null);
   const { data: carga } = useQuery({
     queryKey: ["carga", id],
@@ -93,7 +95,7 @@ function CargaDetail() {
         <table className="table-erp">
           <thead>
             <tr>
-              <th>Nº NF</th><th>Cliente</th><th>Cidade</th>
+              <th>Nº NF</th><th>CT-e / NFS-e</th><th>Cliente</th><th>Cidade</th>
               <th className="text-right">Peso</th><th className="text-right">Vol</th><th>Status</th><th>Ação</th>
             </tr>
           </thead>
@@ -101,6 +103,7 @@ function CargaDetail() {
             {notas.map((n: any) => (
               <tr key={n.id}>
                 <td className="font-mono"><NotaLink id={n.id} numero={n.numero} /><OcorrenciaBadge nota={n} allowCreate={carga.situacao === "ativa"} etapa="transporte" /></td>
+                <td><CteCell notas={[n]} docs={noteDocs} /></td>
                 <td title={n.cliente}>{alias(n.cliente, n.cnpj_destinatario)}</td>
                 <td>{n.cidade}/{n.uf}</td>
                 <td className="text-right">{fmtKg(n.peso)}</td>
@@ -120,6 +123,7 @@ function CargaDetail() {
             {retornos.map((r: any) => (
               <tr key={r.id} className="text-muted-foreground">
                 <td className="font-mono"><NotaLink id={r.nota.id} numero={r.nota.numero} /></td>
+                <td><CteCell notas={[r.nota]} docs={noteDocs} /></td>
                 <td title={r.nota.cliente}>{alias(r.nota.cliente, r.nota.cnpj_destinatario)}</td>
                 <td>{r.nota.cidade}/{r.nota.uf}</td>
                 <td className="text-right">{fmtKg(r.nota.peso)}</td>

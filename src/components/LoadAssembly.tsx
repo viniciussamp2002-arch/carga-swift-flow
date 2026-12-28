@@ -18,6 +18,7 @@ import { OC_TIPO_LABEL, useOcorrencias } from "@/components/Ocorrencias";
 import { downloadBlob } from "@/lib/occurrence-pdf";
 import { CARGA_STATUS_LABEL, fmtBRL, fmtNum } from "@/lib/format";
 import { NotaLink } from "@/components/Consulta";
+import { CteCell, useNoteDocs } from "@/components/CteImport";
 import { ResumoFinanceiroCarga } from "@/components/FreightConsultation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,8 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   useEffect(() => { if (!dirty) setLayout(buildLayout(mode, notas, savedLayout, nome)); }, [noteKey, carga.mapa_layout]); // eslint-disable-line react-hooks/exhaustive-deps
   const change = (l: MapGroup[]) => { setLayout(l); setDirty(true); };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // Screen-only column: the printed map is built from `rows` and never receives it.
+  const noteDocs = useNoteDocs();
   const ocMap = useOcorrencias();
   // Open occurrences of this load's notes: printed in the map's occurrences box and flagged in the sequence.
   const occs = useMemo(() => mapOccurrences(notas.flatMap((n) => ocMap.get(n.id) ?? []), layout.flatMap((g) => g.notas).map((id) => notas.find((n) => n.id === id)).filter(Boolean), OC_TIPO_LABEL), [ocMap, notas, layout]);
@@ -116,12 +119,13 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
       if (from >= 0 && to >= 0) change(moveGroup(layout, from, to));
     }}><SortableContext items={layout.map((g) => g.id)} strategy={verticalListSortingStrategy}>
     <div className="overflow-auto"><table className="table-erp min-w-max">
-      <thead><tr>{mode === "personalizado" && editable && <th />}<th>Seq.</th><th>Destino / identificação</th><th>Notas fiscais</th><th>Fornecedor</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th>Vlr. unit. descarga</th><th className="text-right">Total descarga</th>{editable && <th />}</tr></thead>
+      <thead><tr>{mode === "personalizado" && editable && <th />}<th>Seq.</th><th>Destino / identificação</th><th>Notas fiscais</th><th>CT-e / NFS-e</th><th>Fornecedor</th><th className="text-right">Peso</th><th className="text-right">Vol.</th><th>Vlr. unit. descarga</th><th className="text-right">Total descarga</th>{editable && <th />}</tr></thead>
       <tbody>{layout.map((g, i) => { const r = rows[i]; if (!r) return null; return <SortableMapRow key={g.id} id={g.id} position={i + 1} disabled={!editable}>{(handle) => <>
         {mode === "personalizado" && editable && <td><Checkbox aria-label={`Selecionar linha ${i + 1}`} checked={picked.includes(g.id)} onCheckedChange={(v) => setPicked((p) => v === true ? [...p, g.id] : p.filter((x) => x !== g.id))} /></td>}
         <td><div className="flex items-center gap-1">{handle}<span className="font-mono tabular-nums">{String(i + 1).padStart(2, "0")}</span></div></td>
         <td>{editable && mode === "personalizado" ? <Input aria-label={`Descrição da linha ${i + 1}`} className="h-7 w-64" defaultValue={g.descricao} key={g.descricao} onBlur={(e) => { if (e.target.value !== g.descricao) change(layout.map((x) => x.id === g.id ? { ...x, descricao: e.target.value } : x)); }} /> : g.descricao}</td>
         <td className="font-mono">{g.notas.map((id, j) => { const n = byId.get(id); return n ? <span key={id}><NotaLink id={id} numero={n.numero} />{occs.notas.has(id) && <span className="text-destructive-ink font-bold" title="Nota com ocorrência em aberto">*</span>}{j < g.notas.length - 1 ? ", " : ""}</span> : null; })}</td>
+        <td><CteCell notas={g.notas.map((id) => byId.get(id)).filter(Boolean)} docs={noteDocs} /></td>
         <td>{r.fornecedor}</td><td className="text-right">{fmtNum(r.peso, 2)}</td><td className="text-right">{fmtNum(r.volumes)}</td>
         <td>{editable ? <Input aria-label={`Valor unitário da linha ${i + 1}`} className="h-7 w-24" type="number" min="0" step="0.01" defaultValue={g.valor_unit ?? ""} key={`${g.id}-${g.valor_unit}`} onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== (g.valor_unit ?? null)) change(layout.map((x) => x.id === g.id ? { ...x, valor_unit: v } : x)); }} /> : g.valor_unit != null ? fmtBRL(g.valor_unit) : "—"}</td>
         <td className="text-right">{g.valor_unit != null ? fmtBRL(g.valor_unit * r.volumes) : "—"}</td>
@@ -129,8 +133,8 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
           {mode === "personalizado" && g.notas.length > 1 && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => change(splitGroup(layout, g.id, notas, nome))}>Desagrupar</Button>}
         </td>}
       </>}</SortableMapRow>; })}
-      {!layout.length && <tr><td colSpan={10} className="text-center text-muted-foreground py-4">Carga sem notas.</td></tr>}</tbody>
-      <tfoot><tr className="font-semibold"><td colSpan={mode === "personalizado" && editable ? 5 : 4}>Totais — {notas.length} NF em {layout.length} linha(s)</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.peso, 0), 2)}</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.volumes, 0))}</td><td /><td className="text-right">{fmtBRL(unloadingTotal(rows))}</td>{editable && <td />}</tr></tfoot>
+      {!layout.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-4">Carga sem notas.</td></tr>}</tbody>
+      <tfoot><tr className="font-semibold"><td colSpan={mode === "personalizado" && editable ? 6 : 5}>Totais — {notas.length} NF em {layout.length} linha(s)</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.peso, 0), 2)}</td><td className="text-right">{fmtNum(rows.reduce((s, r) => s + r.volumes, 0))}</td><td /><td className="text-right">{fmtBRL(unloadingTotal(rows))}</td>{editable && <td />}</tr></tfoot>
     </table></div>
     </SortableContext></DndContext>
     {occs.linhas.length > 0 && <p className="text-xs mt-1"><span className="text-destructive-ink font-bold">*</span> {occs.linhas.length} ocorrência(s) em aberto nesta carga — serão impressas no quadro de divergências do mapa.</p>}

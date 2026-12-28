@@ -58,6 +58,7 @@
     "date-fns": "^4.1.0",
     "decimal.js": "^10.6.0",
     "embla-carousel-react": "^8.6.0",
+    "fflate": "^0.8.4",
     "input-otp": "^1.4.2",
     "jspdf": "^4.2.1",
     "leaflet": "1.9.4",
