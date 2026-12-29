@@ -1,15 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { classifyKey, recipientGroupKey, validFiscalKey, inboundDeleteError, inboundDeleteNeedsReason } from "./nfe-rules";
+import { classifyKey, recipientGroupKey, validFiscalKey, inboundDeleteError, inboundDeleteNeedsReason, parseDeletePreview, deletePreviewReady } from "./nfe-rules";
 const key = "1".repeat(44);
 describe("exclusão de notas de entrada selecionadas", () => {
   it("exige seleção", () => expect(inboundDeleteError([])).not.toBeNull());
-  it("permite notas recebidas ou não, ainda disponíveis", () => {
+  it("não bloqueia nota em carga de saída, entregue ou cobrada: só avisa", () => {
     expect(inboundDeleteError([{ status: "disponivel", carga_id: null }])).toBeNull();
-    expect(inboundDeleteError([{ status: "disponivel" }, { status: "disponivel" }])).toBeNull();
+    expect(inboundDeleteError([{ status: "disponivel" }, { status: "em_rota", carga_id: "c1" }])).toBeNull();
+    expect(inboundDeleteError([{ status: "entregue", carga_id: "c1" }])).toBeNull();
   });
-  it("bloqueia a seleção inteira se uma nota está em carga de saída ou entregue", () => {
-    expect(inboundDeleteError([{ status: "disponivel" }, { status: "disponivel", carga_id: "c1" }])).not.toBeNull();
-    expect(inboundDeleteError([{ status: "entregue" }])).not.toBeNull();
+  it("exige motivo quando a prévia mostra movimentação, mesmo em nota não recebida", () => {
+    const preview = parseDeletePreview([{ id: "a", numero: "10", avisos: ["sai da carga #43 (finalizada)"], bloqueios: [] }]);
+    expect(inboundDeleteNeedsReason([{ id: "a", recebida: false }], () => false, preview)).toBe(true);
+    expect(inboundDeleteNeedsReason([{ id: "a", recebida: false }], () => false, parseDeletePreview([{ id: "a", numero: "10", avisos: [], bloqueios: [] }]))).toBe(false);
+  });
+  it("só libera a confirmação com a prévia de todas as notas e sem bloqueio", () => {
+    const ok = parseDeletePreview([{ id: "a", numero: "10", avisos: ["já consta como entregue"], bloqueios: [] }]);
+    expect(deletePreviewReady(ok, ["a"])).toBe(true);
+    expect(deletePreviewReady(ok, ["a", "b"])).toBe(false);
+    expect(deletePreviewReady(undefined, ["a"])).toBe(false);
+    expect(deletePreviewReady(parseDeletePreview([{ id: "a", numero: "10", avisos: [], bloqueios: ["tem devolução registrada"] }]), ["a"])).toBe(false);
+    expect(parseDeletePreview({ erro: true })).toEqual([]);
+    expect(parseDeletePreview([{ numero: "10" }, null])).toEqual([]);
   });
   it("exige motivo quando alguma nota já foi recebida", () => {
     expect(inboundDeleteNeedsReason([{ recebida: false }])).toBe(false);

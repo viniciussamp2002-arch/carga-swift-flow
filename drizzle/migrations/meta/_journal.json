@@ -827,6 +827,13 @@
       "when": 1798135578852,
       "tag": "0117_agendamento_agrupamento_exibicao",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798564840792,
+      "tag": "0118_excluir_nota_entrada_liberada",
+      "breakpoints": true
     }
   ]
 }

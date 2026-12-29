@@ -4318,6 +4318,10 @@ export type Database = {
         }[]
       }
       prestar_contas_devolucao: { Args: { _id: string }; Returns: undefined }
+      previa_exclusao_notas_entrada: {
+        Args: { _carga: string; _notas: string[] }
+        Returns: Json
+      }
       quitar_documentos_cobranca: {
         Args: {
           _data: string

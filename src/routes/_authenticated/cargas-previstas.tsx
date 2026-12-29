@@ -18,7 +18,7 @@ import { ENTRADA_STATUS_LABEL } from "@/lib/agenda";
 import { fmtBRL, fmtDate, fmtDateTime, fmtNum } from "@/lib/format";
 import { lerXmls } from "@/lib/nfe-import";
 import { MeuDanfeDialog } from "@/components/MeuDanfe";
-import { importGroupKey, manualGroupError, inboundDeleteError, inboundDeleteNeedsReason } from "@/lib/nfe-rules";
+import { importGroupKey, manualGroupError, inboundDeleteError, inboundDeleteNeedsReason, parseDeletePreview, deletePreviewReady } from "@/lib/nfe-rules";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Plus, Upload, CheckCircle2, Trash2, ChevronRight, ChevronDown, AlertTriangle, Calculator } from "lucide-react";
@@ -436,13 +436,29 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível gerar o picklist"); } finally { setGerandoPicklist(false); }
   }
 
+  // What leaves with each note (load, delivery, charge…) comes from the same server rule the deletion applies.
+  const removePreview = useQuery({
+    queryKey: ["previa-exclusao-notas", id, removeIds],
+    enabled: removeIds.length > 0 && canWrite,
+    staleTime: 0,
+    queryFn: async () => {
+      const { data: previa, error } = await supabase.rpc("previa_exclusao_notas_entrada", { _carga: id, _notas: removeIds });
+      if (error) throw error;
+      return parseDeletePreview(previa);
+    },
+  });
+  const removeSelected = notas.filter(n => removeIds.includes(n.id));
+  const removeNeedsReason = inboundDeleteNeedsReason(removeSelected, hasOccurrence, removePreview.data ?? []);
+  const removeReady = deletePreviewReady(removePreview.data, removeIds);
+
   async function remover() {
     if (!canWrite || inativa || removendo) return;
-    const selected = notas.filter(n => removeIds.includes(n.id));
+    const selected = removeSelected;
     const blocked = inboundDeleteError(selected);
     if (blocked || selected.length !== removeIds.length) { toast.error(blocked ?? "Seleção desatualizada; selecione novamente"); return; }
+    if (!removeReady) { toast.error("Aguarde a conferência do que será excluído junto com a nota"); return; }
     const motivo = removeMotivo.trim();
-    if (inboundDeleteNeedsReason(selected, hasOccurrence) && !motivo) { toast.error("Informe o motivo para excluir nota já recebida ou com ocorrência"); return; }
+    if (removeNeedsReason && !motivo) { toast.error("Informe o motivo para excluir nota já recebida, com ocorrência ou com movimentação"); return; }
     setRemovendo(true);
     try {
       const { data: total, error } = await supabase.rpc("excluir_notas_entrada", { _carga: id, _notas: removeIds, _motivo: motivo });
@@ -453,7 +469,8 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
       setRemoveIds([]);
       setRemoveMotivo("");
       refresh();
-      qc.invalidateQueries({ queryKey: ["ocorrencias"] });
+      // The note may have left a load, a planning, a delivery or a charge: refresh everything that showed it.
+      qc.invalidateQueries();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível excluir as notas"); }
     finally { setRemovendo(false); }
   }
@@ -532,7 +549,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => alterarGrupo("cliente")}>Agrupar todas por cliente</DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu>}
-            {canWrite && !inativa && <Button size="sm" variant="outline" className="h-8 text-destructive-ink" title={inboundDeleteError(selecionadas) ?? "Excluir as notas selecionadas, recebidas ou não, que ainda não seguiram na operação"} disabled={!!inboundDeleteError(selecionadas) || agrupando || removendo || importando} onClick={() => setRemoveIds(selecionadas.map(n => n.id))}><Trash2 className="h-4 w-4 mr-1" />Excluir notas selecionadas{selecionadas.length ? ` (${selecionadas.length})` : ""}</Button>}
+            {canWrite && !inativa && <Button size="sm" variant="outline" className="h-8 text-destructive-ink" title={inboundDeleteError(selecionadas) ?? "Excluir as notas selecionadas; antes de confirmar, o sistema mostra o que será excluído junto"} disabled={!!inboundDeleteError(selecionadas) || agrupando || removendo || importando} onClick={() => setRemoveIds(selecionadas.map(n => n.id))}><Trash2 className="h-4 w-4 mr-1" />Excluir notas selecionadas{selecionadas.length ? ` (${selecionadas.length})` : ""}</Button>}
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8">Visualização <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuRadioGroup value={modo} onValueChange={value => { if(value === "individual" || value === "agrupada") setModo(value); }}><DropdownMenuRadioItem value="individual">Visualização Individual</DropdownMenuRadioItem><DropdownMenuRadioItem value="agrupada">Visualização Agrupada por Cliente</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
             {(hasActiveFilters(filters) || noteSort) && <Button size="sm" variant="ghost" className="h-8" onClick={() => navigate({ search: prev => ({ ...prev, [modo === "individual" ? "noteFilters" : "groupFilters"]: {}, [modo === "individual" ? "noteSort" : "groupSort"]: null }), replace: true })}>Limpar filtros</Button>}
             <span className="self-center text-xs text-muted-foreground">{modo === "individual" ? `${visibleNotes.length} de ${notas.length} notas` : `${visibleGroups.length} de ${grupos.length} grupos`}</span>
@@ -590,7 +607,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
         {confirmar && data && <ConfirmarChegada carga={data} onClose={() => setConfirmar(false)} onDone={refresh} />}
         {openManual && podeAdicionar && <ManualNoteDialog cargaEntradaId={id} fornecedorInicial={data?.fornecedor || notas[0]?.fornecedor || ""} cnpjInicial={notas.find(n => n.fornecedor === (data?.fornecedor || notas[0]?.fornecedor))?.cnpj_emissor ?? ""} onClose={() => setOpenManual(false)} onSaved={refresh} />}
         {editingNote && <ManualNoteDialog editingNote={editingNote} cargaEntradaId={id} onClose={() => setEditingNote(null)} onSaved={() => { refresh(); ["finance-billing", "consulta-nota", "consulta-nota-extra", "agendamentos", "ocorrencias", "receiving-history"].forEach(key => qc.invalidateQueries({ queryKey: [key] })); }} />}
-        {removeIds.length > 0 && <Dialog open onOpenChange={o => { if (!o && !removendo) { setRemoveIds([]); setRemoveMotivo(""); } }}><DialogContent><DialogHeader><DialogTitle>Excluir {removeIds.length === 1 ? "nota" : `${removeIds.length} notas`} da carga de entrada?</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. Nota já recebida ou com ocorrência também pode ser excluída, desde que ainda não esteja em planejamento, romaneio ou carga de saída e não tenha entrega ou cobrança. A exclusão fica registrada no histórico da carga e não pode ser desfeita.</p>{removeIds.some(hasOccurrence) && <p role="alert" className="text-sm text-destructive-ink">As ocorrências destas notas serão excluídas junto e ficarão descritas no histórico da carga: NF {notas.filter(n => removeIds.includes(n.id) && hasOccurrence(n.id)).map(n => `${n.numero} (${allOccurrences.get(n.id)?.length ?? 0})`).join(", ")}</p>}<p className="text-sm break-words">NF: {notas.filter(n => removeIds.includes(n.id)).map(n => n.numero).join(", ")}</p>{inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && <div><Label htmlFor="motivo-exclusao-nota" className="text-[11px]">Motivo da exclusão (obrigatório para nota já recebida ou com ocorrência)</Label><Textarea id="motivo-exclusao-nota" rows={2} value={removeMotivo} onChange={e => setRemoveMotivo(e.target.value)} /></div>}<DialogFooter><Button variant="outline" disabled={removendo} onClick={() => { setRemoveIds([]); setRemoveMotivo(""); }}>Voltar</Button><Button variant="destructive" disabled={removendo || (inboundDeleteNeedsReason(notas.filter(n => removeIds.includes(n.id)), hasOccurrence) && !removeMotivo.trim())} onClick={remover}>{removendo ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter></DialogContent></Dialog>}
+        {removeIds.length > 0 && <Dialog open onOpenChange={o => { if (!o && !removendo) { setRemoveIds([]); setRemoveMotivo(""); } }}><DialogContent><DialogHeader><DialogTitle>Excluir {removeIds.length === 1 ? "nota" : `${removeIds.length} notas`} da carga de entrada?</DialogTitle></DialogHeader><p className="text-sm">Carga {data?.numero_transporte}. A nota será excluída mesmo que já tenha sido recebida, esteja em planejamento, romaneio ou carga, já tenha sido entregue ou cobrada. A exclusão fica registrada no histórico e não pode ser desfeita.</p>{removePreview.isLoading && <p className="text-sm text-muted-foreground">Conferindo o que será excluído junto…</p>}{removePreview.isError && <p role="alert" className="text-sm text-destructive-ink">Não foi possível conferir o que será excluído junto. <button type="button" className="underline" onClick={() => removePreview.refetch()}>Tentar novamente</button></p>}{(removePreview.data ?? []).some(p => p.bloqueios.length > 0) && <div role="alert" className="border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive-ink"><p className="font-semibold">Não pode ser excluída:</p><ul className="list-disc pl-5">{(removePreview.data ?? []).filter(p => p.bloqueios.length > 0).map(p => <li key={p.id}>NF {p.numero}: {p.bloqueios.join("; ")}</li>)}</ul></div>}{(removePreview.data ?? []).some(p => p.avisos.length > 0) && <div role="status" aria-label="O que será excluído junto" className="max-h-56 overflow-y-auto border border-warning/40 bg-warning/15 p-2 text-sm text-warning-tint-foreground"><p className="font-semibold">Será excluído junto:</p><ul className="list-disc pl-5">{(removePreview.data ?? []).filter(p => p.avisos.length > 0).map(p => <li key={p.id} className="break-words">NF {p.numero}: {p.avisos.join("; ")}</li>)}</ul></div>}{removeIds.some(hasOccurrence) && <p role="alert" className="text-sm text-destructive-ink">As ocorrências destas notas serão excluídas junto e ficarão descritas no histórico da carga: NF {notas.filter(n => removeIds.includes(n.id) && hasOccurrence(n.id)).map(n => `${n.numero} (${allOccurrences.get(n.id)?.length ?? 0})`).join(", ")}</p>}<p className="text-sm break-words">NF: {notas.filter(n => removeIds.includes(n.id)).map(n => n.numero).join(", ")}</p>{removeNeedsReason && <div><Label htmlFor="motivo-exclusao-nota" className="text-[11px]">Motivo da exclusão (obrigatório para nota já recebida, com ocorrência ou com movimentação)</Label><Textarea id="motivo-exclusao-nota" rows={2} value={removeMotivo} onChange={e => setRemoveMotivo(e.target.value)} /></div>}<DialogFooter><Button variant="outline" disabled={removendo} onClick={() => { setRemoveIds([]); setRemoveMotivo(""); }}>Voltar</Button><Button variant="destructive" disabled={removendo || !removeReady || (removeNeedsReason && !removeMotivo.trim())} onClick={remover}>{removendo ? "Excluindo…" : "Confirmar exclusão"}</Button></DialogFooter></DialogContent></Dialog>}
       </DialogContent>
     </Dialog>
   );
