@@ -198,6 +198,7 @@ function NotasPage() {
           .select("*, cargas:carga_id(numero, status, situacao, motoristas:motorista_id(nome)), agendamentos(status, data_agendada), entrada:carga_entrada_id(transportadora, numero_transporte), planejamento:planejamento_id(numero)")
           .eq("recebida", true)
           .order("created_at", { ascending: false })
+          .order("id")
           .range(from, from + 999);
         if (!pesquisando) query = query.neq("status", "entregue").or("status.neq.devolvida,refatura.eq.aguardando");
         const { data, error } = await query;

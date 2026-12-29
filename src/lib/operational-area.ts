@@ -17,9 +17,11 @@ export function noteArea(n: AreaNote, cnpjs: ReadonlySet<string>): OperationalAr
   if (isRancheiroNote(n, cnpjs)) return "rancheiro";
   return needsScheduling(n) ? "agendamentos" : "deposito";
 }
-/** Delivered notes and closed refusals are searchable, but hidden from the normal depot list; a refused note still awaiting refatura stays. Area selection remains unchanged. */
+/** Delivered notes and closed refusals are hidden from the normal depot list; a refused note still awaiting refatura stays. While searching, a delivered note shows whatever its area, so it can always be consulted here. */
 export function visibleInDeposito(n: AreaNote, cnpjs: ReadonlySet<string>, includeAgendamentos: boolean, search = "") {
-  if ((n.status === "entregue" || refusalHiddenFromDepot(n)) && !search.trim()) return false;
+  const searching = !!search.trim();
+  if (n.status === "entregue") return searching;
+  if (refusalHiddenFromDepot(n) && !searching) return false;
   const area = noteArea(n, cnpjs);
   return area === "deposito" || (includeAgendamentos && area === "agendamentos");
 }

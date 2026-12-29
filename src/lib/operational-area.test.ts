@@ -35,11 +35,12 @@ describe("áreas operacionais", () => {
     expect(visibleInDeposito(entregue, ranch, false, "544")).toBe(true);
     expect(visibleInDeposito({ ...entregue, status: "disponivel" }, ranch, false)).toBe(true);
   });
-  it("a pesquisa de entregues preserva a seleção de Agendamentos e a área do Rancheiro", () => {
+  it("a pesquisa encontra a nota entregue também quando ela é de Agendamentos ou do Rancheiro", () => {
     const entregue = { cnpj_emissor: "11111111000111", agendamentos: [{}], status: "entregue" };
-    expect(visibleInDeposito(entregue, ranch, false, "544")).toBe(false);
-    expect(visibleInDeposito(entregue, ranch, true, "544")).toBe(true);
-    expect(visibleInDeposito({ ...entregue, cnpj_emissor: "02924249001786" }, ranch, true, "544")).toBe(false);
+    expect(visibleInDeposito(entregue, ranch, false, "544")).toBe(true);
+    expect(visibleInDeposito({ ...entregue, cnpj_emissor: "02924249001786" }, ranch, false, "544")).toBe(true);
+    expect(visibleInDeposito(entregue, ranch, true)).toBe(false);
+    expect(visibleInDeposito({ ...entregue, status: "disponivel" }, ranch, false, "544")).toBe(false);
   });
   it("mantém no depósito a nota recusada que aguarda refatura e esconde a recusa encerrada", () => {
     const none = new Set<string>();
