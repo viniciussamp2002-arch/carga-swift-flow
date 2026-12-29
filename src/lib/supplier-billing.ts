@@ -167,6 +167,9 @@ export const suggestPallets = (volumes: number | null | undefined) => (Number(vo
 
 export const palletFreight = (pallets: number, valorPallet: number) => new Decimal(pallets || 0).times(valorPallet || 0).toDecimalPlaces(2).toNumber();
 
+/** Freight charged for one pallet-billed note: pallet freight plus client unloading, rounded to cents. */
+export const palletLineTotal = (frete: number, descarga: number) => new Decimal(frete || 0).plus(descarga || 0).toDecimalPlaces(2).toNumber();
+
 /** Reads what the office types: "1.234,56", "200" or "200.5". Empty is null; anything else invalid is NaN. */
 export function parseAmount(text: string): number | null {
   const t = text.trim().replace(/^R\$\s*/, "");

@@ -9,21 +9,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FilterTh } from "@/components/ColumnFilter";
-import { AmountInput, ServiceCells, type Services } from "@/components/NoteServices";
+import { AmountInput, type Services } from "@/components/NoteServices";
 import { unloadingOf } from "@/lib/note-services";
 import { NotaLink } from "@/components/Consulta";
 import { EditableFreight } from "@/components/ManualFreight";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
-import { palletSheetTotals, parseAmount, suggestPallets } from "@/lib/supplier-billing";
-import { COMPANY } from "@/lib/company";
+import { palletLineTotal, palletSheetTotals, parseAmount, suggestPallets } from "@/lib/supplier-billing";
 import { openPalletSheet } from "@/lib/pallet-sheet";
+import type { SupplierDocumentParty } from "@/lib/supplier-document";
 import type { FinRow } from "@/lib/billing";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
 
 type Row = FinRow & { raw: any };
 export type PalletInfo = { pallets: number | null; valor_pallet: number | null; descarga: number };
-export type PalletSupplier = { id: string | null; nome: string; valor_pallet: number | null; valor_carrada: number | null };
+export type PalletSupplier = SupplierDocumentParty & { id: string | null; valor_pallet: number | null; valor_carrada: number | null };
 const day = (v: string | null | undefined) => (v ? fmtDate(v.slice(0, 10) + "T12:00") : "—");
 const nota = (r: Row) => r.raw.notas_fiscais ?? {};
 const plain = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
@@ -90,7 +90,7 @@ export function PalletPending({ rows, stageOf, pallets, services, supplier, sel,
   function print() {
     const ordered = list.filter((r) => sel.includes(r.id));
     const ok = openPalletSheet({
-      fornecedor: supplier.nome, carrada, carradas, pix: { favorecido: COMPANY.nome, pix: COMPANY.cnpj, tipo_chave: "CNPJ" },
+      fornecedor: supplier, carrada, carradas,
       rows: ordered.map((r) => ({ cliente: get["cliente"]!(r), cidade: get["cidade"]!(r), nf: get["nf"]!(r), entrega: day(r.data_entrega), volumes: Number(nota(r).volumes ?? 0), pallets: info(r).pallets ?? 0, valorPallet: priceOf(r) ?? 0, frete: r.valor_frete, descarga: info(r).descarga })),
     });
     if (!ok) toast.error("Permita pop-ups para imprimir a folha");
@@ -110,7 +110,7 @@ export function PalletPending({ rows, stageOf, pallets, services, supplier, sel,
     </div>
     <div className="mb-2 text-sm flex flex-wrap gap-x-5 gap-y-1">
       <span>{chosen.length} nota(s) · {fmtNum(totals.pallets, Number.isInteger(totals.pallets) ? 0 : 2)} pallet(s)</span>
-      <span>Frete: <b>{fmtBRL(totals.frete)}</b></span><span>Descarga: <b>{fmtBRL(totals.descarga)}</b></span><span>Indústria → depósito: <b>{fmtBRL(totals.carrada)}</b></span>
+      <span>Frete final: <b>{fmtBRL(palletLineTotal(totals.frete, totals.descarga))}</b></span><span>Descarga: <b>{fmtBRL(totals.descarga)}</b></span><span>Indústria → depósito: <b>{fmtBRL(totals.carrada)}</b></span>
       <span>Total da folha: <b>{fmtBRL(totals.total)}</b></span>
       {pendingCalc && <span className="text-warning-tint-foreground">Informe os pallets de todas as notas marcadas</span>}
     </div>
@@ -118,7 +118,7 @@ export function PalletPending({ rows, stageOf, pallets, services, supplier, sel,
       <thead><tr>
         <th><Checkbox aria-label="Selecionar todas" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? [...new Set([...sel, ...list.map((r) => r.id)])] : sel.filter((id) => !list.some((r) => r.id === id)))} /></th>
         {th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}{th("carga", "Carga")}
-        <th className="text-right">Volumes</th><th className="text-right">Pallets</th><th className="text-right">Valor do pallet</th><th className="text-right">Frete</th><th className="text-right">Descarga no cliente</th><th className="text-right">Diária</th>
+        <th className="text-right">Volumes</th><th className="text-right">Pallets</th><th className="text-right">Valor do pallet</th><th className="text-right">Descarga no cliente</th><th className="text-right">Frete final</th>
       </tr></thead>
       <tbody>{list.map((r) => { const n = nota(r); const i = info(r); const hint = suggestPallets(n.volumes); return <tr key={r.id}>
         <td><Checkbox aria-label={`Selecionar NF ${n.numero}`} checked={sel.includes(r.id)} onCheckedChange={(v) => setSel(v === true ? [...sel, r.id] : sel.filter((x) => x !== r.id))} /></td>
@@ -126,11 +126,10 @@ export function PalletPending({ rows, stageOf, pallets, services, supplier, sel,
         <td className="text-right">{fmtNum(n.volumes)}</td>
         <td className="text-right"><AmountInput label={`Pallets NF ${n.numero}`} value={i.pallets} placeholder={hint ? `≈ ${hint}` : ""} save={(v) => save(r, { pallets: v })} className="w-16" /></td>
         <td className="text-right"><AmountInput label={`Valor do pallet NF ${n.numero}`} value={priceOf(r)} save={(v) => save(r, { valor_pallet: v ?? supplier.valor_pallet })} className="w-24" /></td>
-        <td className="text-right">{!r.calculado ? <span className="text-warning-tint-foreground font-semibold">Informe os pallets</span> : r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(r.valor_frete)}</EditableFreight> : <b>{fmtBRL(r.valor_frete)}</b>}</td>
         <td className="text-right"><AmountInput label={`Descarga no cliente NF ${n.numero}`} value={i.descarga || null} placeholder={plain(unloadingOf([n.id], new Map(), services.recibos).valor)} save={(v) => save(r, { descarga: v ?? 0 })} className="w-24" /></td>
-        <ServiceCells only="diaria" notas={[{ id: n.id, numero: String(n.numero ?? "") }]} services={services} />
+        <td className="text-right" title={`Frete por pallets ${fmtBRL(r.valor_frete)} + descarga ${fmtBRL(i.descarga)}`}>{!r.calculado ? <span className="text-warning-tint-foreground font-semibold">Informe os pallets</span> : r.raw.valor_manual != null ? <EditableFreight items={[{ id: n.id, numero: n.numero, finance: r.raw }]}>{fmtBRL(palletLineTotal(r.valor_frete, i.descarga))}</EditableFreight> : <b>{fmtBRL(palletLineTotal(r.valor_frete, i.descarga))}</b>}</td>
       </tr>; })}
-        {!list.length && <tr><td colSpan={12} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
+        {!list.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">Nenhuma nota pendente de envio.</td></tr>}</tbody>
     </table></div>
     <Dialog open={!!params} onOpenChange={(o) => !o && !saving && setParams(null)}><DialogContent className="max-w-sm"><DialogHeader><DialogTitle>Parâmetros da cobrança por pallet</DialogTitle></DialogHeader>
       {params && <div className="space-y-2">

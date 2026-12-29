@@ -13,23 +13,24 @@ import { AmountInput, type Services } from "@/components/NoteServices";
 import { PrintColumnsDialog, usePrintColumns } from "@/components/PrintColumns";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
-import { BANZEIRO_PRICE, BANZEIRO_PRINT_COLUMNS, banzeiroAmounts, banzeiroTotals, banzeiroUnloading, openBanzeiroSheet, type BanzeiroSheetRow } from "@/lib/banzeiro-billing";
+import { BANZEIRO_PRICE, BANZEIRO_PRINT_COLUMNS, BANZEIRO_PRINT_DEFAULTS, banzeiroAmounts, banzeiroTotals, banzeiroUnloading, openBanzeiroSheet, type BanzeiroSheetRow } from "@/lib/banzeiro-billing";
 import { parseAmount } from "@/lib/supplier-billing";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
 import type { FinRow } from "@/lib/billing";
+import type { SupplierDocumentParty } from "@/lib/supplier-document";
 type Row = FinRow & { raw: any };
 const note = (r: Row) => r.raw.notas_fiscais ?? {};
-export function BanzeiroPending({ rows, price, services, nome, sel, setSel, busy, onSend }: { rows: Row[]; price: number | null; services: Services; nome: string; sel: string[]; setSel: (ids: string[]) => void; busy: boolean; onSend: () => void }) {
+export function BanzeiroPending({ rows, price, services, supplier, sel, setSel, busy, onSend }: { rows: Row[]; price: number | null; services: Services; supplier: SupplierDocumentParty; sel: string[]; setSel: (ids: string[]) => void; busy: boolean; onSend: () => void }) {
   const alias = useClientAliases();
   const qc = useQueryClient();
-  const cols = usePrintColumns("financeiro-banzeiro", BANZEIRO_PRINT_COLUMNS);
+  const cols = usePrintColumns("financeiro-banzeiro", BANZEIRO_PRINT_COLUMNS, BANZEIRO_PRINT_DEFAULTS);
   const [typed, setTyped] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [cf, setCf] = useState<ColFilters>({});
   const [sort, setSort] = useState<ColSort>(null);
   const value = typed ?? String(price ?? BANZEIRO_PRICE).replace(".", ",");
   const parsed = parseAmount(value);
-  const sheet = (r: Row): BanzeiroSheetRow => { const n = note(r); const a = banzeiroAmounts(n.id, r.calculado ? r.valor_frete : null, services.manual, services.recibos); return { nf: String(n.numero ?? ""), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", cidade: `${n.cidade ?? ""}/${n.uf ?? ""}`, entrega: r.data_entrega ? fmtDate(r.data_entrega.slice(0, 10) + "T12:00") : "—", peso: Number(n.peso ?? 0), volumes: Number(n.volumes ?? 0), descarga: a.descarga, frete: a.total ?? 0 }; };
+  const sheet = (r: Row): BanzeiroSheetRow => { const n = note(r); const a = banzeiroAmounts(n.id, r.calculado ? r.valor_frete : null, services.manual, services.recibos); return { nf: String(n.numero ?? ""), cliente: alias(n.cliente, n.cnpj_destinatario) ?? "", cidade: `${n.cidade ?? ""}/${n.uf ?? ""}`, entrega: r.data_entrega ? fmtDate(r.data_entrega.slice(0, 10) + "T12:00") : "—", peso: Number(n.peso ?? 0), volumes: Number(n.volumes ?? 0), valorVolume: price ?? BANZEIRO_PRICE, descarga: a.descarga, frete: a.total ?? 0 }; };
   const get: Getters<Row> = { nf: (r) => sheet(r).nf, cliente: (r) => sheet(r).cliente, cidade: (r) => sheet(r).cidade, entrega: (r) => sheet(r).entrega, peso: (r) => fmtNum(sheet(r).peso, 2), volumes: (r) => note(r).volumes == null ? "Não informado" : fmtNum(sheet(r).volumes), descarga: (r) => fmtBRL(sheet(r).descarga), frete: (r) => r.calculado ? fmtBRL(sheet(r).frete) : "Cálculo pendente" };
   const base = rows.filter((r) => !q || Object.values(get).some((g) => g(r).toLowerCase().includes(q.toLowerCase())));
   const list = sortRows(applyColumnFilters(base, cf, get), sort, get, { peso: (r) => sheet(r).peso, volumes: (r) => sheet(r).volumes, descarga: (r) => sheet(r).descarga, frete: (r) => sheet(r).frete, entrega: (r) => Date.parse(r.data_entrega ?? "1970-01-01") });
@@ -58,7 +59,7 @@ export function BanzeiroPending({ rows, price, services, nome, sel, setSel, busy
       <Button variant="outline" disabled={!allChosen.length || locked || parsed == null || !Number.isFinite(parsed) || parsed < 0} onClick={() => apply.mutate()}>Aplicar às selecionadas</Button>
       <Input aria-label="Buscar nas pendentes" className="h-9 w-56" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar NF, cliente, cidade..." />
       {(q || hasActiveFilters(cf) || sort) && <Button variant="ghost" onClick={() => { setQ(""); setCf({}); setSort(null); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}
-      <Button variant="outline" disabled={disabled} onClick={() => cols.ask(() => { const ordered = [...chosen, ...allChosen.filter((r) => !chosen.includes(r))]; if (!openBanzeiroSheet(nome, ordered.map(sheet), cols.selected)) toast.error("Permita pop-ups para imprimir a folha"); })}><Printer className="mr-1 h-4 w-4" />Imprimir folha</Button>
+      <Button variant="outline" disabled={disabled} onClick={() => cols.ask(() => { const ordered = [...chosen, ...allChosen.filter((r) => !chosen.includes(r))]; if (!openBanzeiroSheet(supplier, ordered.map(sheet), cols.selected)) toast.error("Permita pop-ups para imprimir a folha"); })}><Printer className="mr-1 h-4 w-4" />Imprimir folha</Button>
       <Button disabled={disabled} onClick={onSend}>Marcar como enviada</Button>
     </div>
     <p className="text-xs text-muted-foreground mb-2">Frete final = volumes × valor por volume + descarga. Aplicar atualiza o frete por volume somente nas notas selecionadas ainda não enviadas; o preço fica salvo para novas notas.</p>

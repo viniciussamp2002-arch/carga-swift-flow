@@ -3,6 +3,8 @@ export const COMPANY = {
   apresentacao: "TRANSMERIDA",
   cnpj: "33.146.732/0001-43",
   endereco: "Rua Deputado Paulo Ferraz, nº 810, Bairro Tancredo Neves, Teresina – PI.",
+  email: "alfredodilho1620@hotmail.com",
+  telefone: "(86) 98835-7889",
 };
 /** Bank accounts printed on charge sheets sent to suppliers. */
 export const COMPANY_BANKS = [
