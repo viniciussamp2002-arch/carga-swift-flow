@@ -40,7 +40,7 @@ import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import { FilterTh } from "@/components/ColumnFilter";
 import { patchPedidos, usePedidosReservados } from "@/components/PedidoReservas";
-import { PEDIDO_FORNECEDOR_LABEL, pedidoAgendaRow, pedidoSituacao } from "@/lib/pedido-reservas";
+import { PEDIDO_FORNECEDOR_LABEL, pedidoAgendaRow, pedidoPrintObs, pedidoSituacao } from "@/lib/pedido-reservas";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort } from "@/lib/column-filters";
 
 export const Route = createFileRoute("/_authenticated/agendamentos")({
@@ -169,7 +169,9 @@ function AgendamentosPage() {
   };
   const solicitar = (r: any) => upd.mutate({ r, campo: "status", valor: "solicitado", label: "Status" });
 
-  const selNotas = rows.filter((r: any) => marc.has(r.nota.id)).map((r: any) => r.nota);
+  // Pedidos are selectable for printing only; note actions (load, plan, delivery, freight, grouping) keep acting on real notes.
+  const selNotas = notaRows.filter((r: any) => marc.has(r.nota.id)).map((r: any) => r.nota);
+  const selPedidos = rows.filter((r: any) => r.pedido && marc.has(r.nota.id));
   const selectedSchedules = notaRows.filter((r: any) => marc.has(r.nota.id));
   const groupError = manualScheduleGroupError(selectedSchedules);
   const groupMutation = useMutation({
@@ -183,7 +185,7 @@ function AgendamentosPage() {
     onSuccess: async (_, split) => { await qc.invalidateQueries({ queryKey: ["agendamentos"] }); setMarc(new Set()); setIndividual(false); toast.success(split ? "Notas separadas em Agendamentos" : "Notas agrupadas em Agendamentos"); },
     onError: (e: any) => toast.error(e.message),
   });
-  const totSel = selNotas.reduce((a: { peso: number; volumes: number }, n: any) => ({ peso: a.peso + Number(n.peso ?? 0), volumes: a.volumes + Number(n.volumes ?? 0) }), { peso: 0, volumes: 0 });
+  const totSel = [...selNotas, ...selPedidos.map((r: any) => r.nota)].reduce((a: { peso: number; volumes: number }, n: any) => ({ peso: a.peso + Number(n.peso ?? 0), volumes: a.volumes + Number(n.volumes ?? 0) }), { peso: 0, volumes: 0 });
   const pickNotas = (ids: string[], on: boolean) => { const s = new Set(marc); ids.forEach((i) => (on ? s.add(i) : s.delete(i))); setMarc(s); };
   const printCols = usePrintColumns("agendamentos", AG_PRINT_COLUMNS, AG_PRINT_DEFAULT);
   function imprimir() {
@@ -194,7 +196,7 @@ function AgendamentosPage() {
     const uniq = (vs: string[]) => [...new Set(vs.filter(Boolean))].join(" / ");
     const rowsOut = lines.map((rs) => {
       const by: Record<string, string> = { data: colGet.data!(rs[0]) || "Sem data", cliente: clienteNome(rs[0].nota), fornecedor: colGet.forn!(rs[0]), cidade: uniq(rs.map((r) => colGet.cid!(r))),
-        nf: rs.map((r) => r.nota.numero).join(", "), status: uniq(rs.map((r) => colGet.st!(r))), peso: fmtNum(sum(rs, "peso"), 2), volumes: fmtNum(sum(rs, "volumes")), obs: uniq(rs.map((r) => r.observacoes ?? "")),
+        nf: rs.map((r) => r.nota.numero).join(", "), status: uniq(rs.map((r) => colGet.st!(r))), peso: fmtNum(sum(rs, "peso"), 2), volumes: fmtNum(sum(rs, "volumes")), obs: rs[0].pedido ? pedidoPrintObs(rs.map((r) => r.observacoes ?? "")) : uniq(rs.map((r) => r.observacoes ?? "")),
         horario: uniq(rs.map((r) => r.horario ?? "")), recebimento: uniq(rs.map((r) => colGet.rec!(r))), situacao: uniq(rs.map((r) => colGet.sit!(r))), carga: uniq(rs.map((r) => colGet.carga!(r))), planejamento: uniq(rs.map((r) => colGet.plan!(r))) };
       return AG_PRINT.map((c) => by[c.key] ?? "");
     });
@@ -202,7 +204,7 @@ function AgendamentosPage() {
     // Only the columns chosen before printing are printed.
     const t = pickTable(AG_PRINT.map((c) => c.key), printCols.selected, { head: AG_PRINT.map((c) => c.label), rows: rowsOut, right: [at("peso"), at("volumes")], widths: AG_PRINT.map((c) => c.width), fit: at("nf"), merge: at("data"),
       totals: AG_PRINT.map((c) => (c.key === "peso" ? fmtNum(sum(list, "peso"), 2) : c.key === "volumes" ? fmtNum(sum(list, "volumes")) : "")) });
-    const ok = openReport("Relação de Agendamentos", [`${list.length} nota(s)${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`}`],
+    const ok = openReport("Relação de Agendamentos", [`${[[list.filter((r: any) => !r.pedido).length, "nota(s)"], [list.filter((r: any) => r.pedido).length, "pedido(s) ainda sem nota"]].filter(([n]) => n).map((x) => x.join(" ")).join(" e ") || "0 nota(s)"}${marc.size ? " selecionada(s)" : ""}${individual ? "" : ` em ${lines.length} linha(s) agrupada(s)`}`],
       // One date per day (merged cell) and a thick line between days, even when the date column is not printed.
       tableHtml(t.head, t.rows, t.right, undefined, undefined, t.totals, { groups: lines.map((rs) => rs[0].data_agendada ?? ""), merge: t.merge, compact: true }));
     if (!ok) toast.error("Permita pop-ups para imprimir");
@@ -264,34 +266,35 @@ function AgendamentosPage() {
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar..." className="bg-transparent outline-none text-sm flex-1" />
         </div>
       </div>
-      {(canWrite || canFinance) && marc.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
-        <span className="font-semibold">{marc.size} nota(s) selecionada(s)</span><span>Peso <b>{fmtNum(totSel.peso, 2)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
+      {marc.size > 0 && <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border bg-accent/40 px-3 py-2 text-sm">
+        <span className="font-semibold">{[selNotas.length ? `${selNotas.length} nota(s)` : "", selPedidos.length ? `${selPedidos.length} pedido(s)` : ""].filter(Boolean).join(" e ")} selecionada(s)</span>{selPedidos.length > 0 && <span className="text-xs text-muted-foreground">Pedidos entram só na impressão</span>}<span>Peso <b>{fmtNum(totSel.peso, 2)} kg</b></span><span>Volumes <b>{fmtNum(totSel.volumes)}</b></span>
         <div className="ml-auto flex flex-wrap gap-2">
-          {canWrite && <><Button size="sm" variant="outline" className="h-8" disabled={!!groupError || groupMutation.isPending} title={groupError ?? "Agrupa somente nesta tela, sem alterar a importação ou o frete"} onClick={() => groupMutation.mutate(false)}>Agrupar selecionadas</Button>
+          {canWrite && selNotas.length > 0 && <><Button size="sm" variant="outline" className="h-8" disabled={!!groupError || groupMutation.isPending} title={groupError ?? "Agrupa somente nesta tela, sem alterar a importação ou o frete"} onClick={() => groupMutation.mutate(false)}>Agrupar selecionadas</Button>
             <Button size="sm" variant="outline" className="h-8" disabled={groupMutation.isPending} title="Separa somente em Agendamentos, sem alterar os grupos importados" onClick={() => groupMutation.mutate(true)}>Separar selecionadas</Button></>}
-          {canFinance && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" />Consultar frete</Button>}
-          {canWrite && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis e sem carga; a nota em planejamento sai dele ao entrar na carga" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
+          {canFinance && selNotas.length > 0 && <Button size="sm" variant="outline" className="h-8" onClick={() => setFreteOpen(true)}><Calculator className="h-3.5 w-3.5 mr-1" />Consultar frete</Button>}
+          {canWrite && selNotas.length > 0 && <><Button size="sm" className="h-8" disabled={!canAddNotesToOutboundLoad(selNotas)} title="Somente notas disponíveis e sem carga; a nota em planejamento sai dele ao entrar na carga" onClick={() => setOpenCarga(true)}><PackagePlus className="h-3.5 w-3.5 mr-1" />Adicionar à carga</Button>
             <PlanejarButton notas={selNotas} onDone={() => setMarc(new Set())} />
             <Button size="sm" variant="outline" className="h-8" disabled={selNotas.length !== 1 || !canOfficeDeliverNote(selNotas[0])}
               title={selNotas.length !== 1 ? "Selecione uma nota por vez para dar baixa" : !canOfficeDeliverNote(selNotas[0]) ? (selNotas[0].status === "entregue" ? "Nota já entregue" : "A carga desta nota não está ativa") : undefined}
               onClick={() => setBaixaNota(selNotas[0])}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Dar baixa de entrega</Button></>}
+          <Button size="sm" variant="outline" className="h-8" onClick={() => printCols.ask(imprimir)}><Printer className="h-3.5 w-3.5 mr-1" />Imprimir selecionadas</Button>
           <Button size="sm" variant="ghost" className="h-8" onClick={() => setMarc(new Set())}><X className="h-3.5 w-3.5 mr-1" />Limpar</Button>
         </div>
       </div>}
       {baixaNota && user && <BaixaDiretaDialog nota={baixaNota} open userId={user.id} onClose={() => { setBaixaNota(null); setMarc(new Set()); }} />}
       <ConsultaFreteDialog open={freteOpen} onOpenChange={setFreteOpen} notes={selNotas} title="Consulta de Frete — Agendamentos" />
-      <GerarCargaDialog open={openCarga} onOpenChange={(o) => { setOpenCarga(o); if (!o) setMarc(new Set()); }} notaIds={[...marc]} />
+      <GerarCargaDialog open={openCarga} onOpenChange={(o) => { setOpenCarga(o); if (!o) setMarc(new Set()); }} notaIds={selNotas.map((n: any) => n.id)} />
       <div className="bg-card border rounded-md max-h-[calc(100vh-280px)] overflow-auto">
         <table className="table-erp [&_th]:px-1.5 [&_td]:px-1.5 [&_td]:py-0.5">
           <thead><tr>
-            <th className="w-8"><Checkbox aria-label="Selecionar todas as notas filtradas" checked={visible.some((r: any) => !r.pedido) && visible.every((r: any) => r.pedido || marc.has(r.nota.id))} onCheckedChange={(c) => setMarc(c === true ? new Set(visible.filter((r: any) => !r.pedido).map((r: any) => r.nota.id)) : new Set())} /></th>
+            <th className="w-8"><Checkbox aria-label="Selecionar todas as notas e pedidos filtrados" checked={visible.length > 0 && visible.every((r: any) => marc.has(r.nota.id))} onCheckedChange={(c) => setMarc(c === true ? new Set(visible.map((r: any) => r.nota.id)) : new Set())} /></th>
             {th("cli", "Cliente")}{th("forn", "Fornecedor")}{th("cid", "Cidade")}{th("nf", "Nota Fiscal")}{th("peso", "Peso (kg)", "text-right")}{th("carga", "Carga")}{th("plan", "Planejamento")}{th("data", "Data de Agendamento")}
             {th("st", "Status")}{th("obs", "Observação")}
           </tr></thead>
           <tbody>
             {groupSchedules(visible).map((g) => g.header
               ? <tr key={g.key} className="bg-muted/60"><td colSpan={11} className="font-bold border-t-2 border-foreground/40 pt-2">{g.date ? fmtDate(g.date + "T12:00") : "Sem data definida"} <span className="font-normal text-muted-foreground">· {g.count} nota(s)</span></td></tr>
-              : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => rs[0].pedido ? <PedidoRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} cor={clienteCor(rs[0].pedido.cnpj)} /> : <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} cor={clienteCor(rs[0].nota.cnpj_destinatario)} saveMany={saveMany}
+              : (individual ? g.rows.map((r: any) => [r]) : [g.rows]).map((rs: any[]) => rs[0].pedido ? <PedidoRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} cor={clienteCor(rs[0].pedido.cnpj)} checked={rs.every((r) => marc.has(r.nota.id))} onCheck={(on) => pickNotas(rs.map((r) => r.nota.id), on)} /> : <GroupRow key={individual ? rs[0].id : g.key} rows={rs} canWrite={canWrite} nome={clienteNome(rs[0].nota)} cor={clienteCor(rs[0].nota.cnpj_destinatario)} saveMany={saveMany}
                   checked={rs.every((r) => marc.has(r.nota.id))} onCheck={(on) => pickNotas(rs.map((r) => r.nota.id), on)} />))}
             {visible.length === 0 && <tr><td colSpan={11} className="text-center text-muted-foreground py-8">
               Nenhum agendamento. Notas de clientes marcados com agendamento em Cadastros › Clientes aparecem aqui ao serem recebidas.</td></tr>}
@@ -341,7 +344,7 @@ function GroupRow({ rows, canWrite, nome, cor, saveMany, checked, onCheck }: { r
 }
 
 /** Rancheiro pedido(s) scheduled before billing: pedido colour, status fixed as Agendado, no note actions. */
-function PedidoRow({ rows, canWrite, cor }: { rows: any[]; canWrite: boolean; cor: string | null }) {
+function PedidoRow({ rows, canWrite, cor, checked, onCheck }: { rows: any[]; canWrite: boolean; cor: string | null; checked: boolean; onCheck: (on: boolean) => void }) {
   const qc = useQueryClient();
   const peds = rows.map((r) => r.pedido);
   const ids = peds.map((p) => p.id);
@@ -353,7 +356,7 @@ function PedidoRow({ rows, canWrite, cor }: { rows: any[]; canWrite: boolean; co
   const planos = [...new Map(peds.filter((p) => p.planejamento?.numero).map((p) => [p.planejamento_id as string, p.planejamento.numero])).entries()];
   const cargas = [...new Map(peds.filter((p) => p.carga?.numero).map((p) => [p.carga_id as string, p.carga.numero])).entries()];
   return <tr className={`pedido-row ${cor ? `client-row-${cor}` : ""}`} title={peds.map((p) => `Pedido ${p.numero_pedido}: ${pedidoSituacao(p)}`).join("\n")}>
-    <td />
+    <td><Checkbox aria-label={`Selecionar pedido ${nums}`} checked={checked} onCheckedChange={(v) => onCheck(v === true)} /></td>
     <td className="font-semibold">{n.cliente}</td>
     <td>{PEDIDO_FORNECEDOR_LABEL}</td>
     <td>{[...new Set(rows.map((r) => r.nota.cidade).filter(Boolean))].join(" / ") || "—"}</td>

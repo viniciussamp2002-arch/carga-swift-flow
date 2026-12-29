@@ -52,6 +52,11 @@ export function pedidoTotals(pedidos: PedidoReservado[]) {
   return pedidos.reduce((a, p) => ({ n: a.n + 1, peso: a.peso + num(p.peso), valor: a.valor + num(p.valor), m3: a.m3 + num(p.m3) }), { n: 0, peso: 0, valor: 0, m3: 0 });
 }
 
+export const PEDIDO_PRINT_NOTE = "SÓ PEDIDO (ainda sem nota fiscal)";
+/** Printed observation of a pedido line: always says it is only a pedido, then what the office wrote. */
+export const pedidoPrintObs = (obs: (string | null | undefined)[]) =>
+  [PEDIDO_PRINT_NOTE, ...new Set(obs.map((o) => (o ?? "").trim()).filter(Boolean))].join(" — ");
+
 export const PEDIDO_FORNECEDOR_LABEL = "Rancheiro (pedido)";
 /** Row for the Agendamentos table, shaped like a note schedule so filters, grouping, printing and export treat it the same way. */
 export function pedidoAgendaRow(p: PedidoReservado) {
