@@ -175,6 +175,34 @@ function DocCell({ nota, doc }: { nota: any; doc: any }) {
   return <div className="flex items-center gap-1"><span className="text-[10px] text-muted-foreground">{tipo === "cte" ? "CT-e" : "NFS-e"}</span><Input aria-label={`CT-e / NFS-e NF ${nota.numero}`} className="h-7 w-28" value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>;
 }
 
+function FuginiSentTable({ cobs, rows, items, docs, pagamentos, busy, onPay, onReverse, onFile }: {
+  cobs: Cobranca[]; rows: (FinRow & { raw: any })[]; items: Item[]; docs: Data["docs"]; pagamentos: any[]; busy: boolean;
+  onPay: (c: Cobranca, saldo: number) => void; onReverse: (p: any) => void; onFile: (path: string) => void;
+}) {
+  const alias = useClientAliases();
+  const byFin = new Map(rows.map((r) => [r.id, r]));
+  const lines = cobs.flatMap((c) => items.filter((i) => i.cobranca_id === c.id && i.ativo).map((item) => ({ c, item, row: byFin.get(item.financeiro_id) })));
+  return <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max" aria-label="Cobranças enviadas da Fugini">
+    <thead><tr><th>NF</th><th>Cliente</th><th>Cidade / UF</th><th>Entrega</th><th className="text-right">Peso</th><th className="text-right">Valor NF</th><th>CT-e / NFS-e</th><th className="text-right">Frete</th><th className="text-right">Recebido</th><th className="text-right">Saldo</th><th className="text-right">Pagamento</th></tr></thead>
+    <tbody>{lines.map(({ c, item, row }) => {
+      const n = row?.raw.notas_fiscais;
+      const s = cobrancaSaldo(c, pagamentos);
+      const pays = pagamentos.filter((p) => p.cobranca_id === c.id);
+      const doc = docs.get(item.nota_id);
+      return <tr key={`${c.id}-${item.financeiro_id}`}>
+        <td className="font-mono">{n ? <NotaLink id={n.id} numero={n.numero} /> : "—"}<div className="font-sans text-[10px] text-muted-foreground">Cobrança #{c.numero} · enviada em {d(c.enviada_em)}</div></td>
+        <td title={n?.cliente}>{n ? alias(n.cliente, n.cnpj_destinatario) : "—"}</td><td>{n ? `${n.cidade}/${n.uf}` : "—"}</td><td>{d(row?.data_entrega)}</td>
+        <td className="text-right">{fmtNum(n?.peso, 2)}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
+        <td>{n ? <DocCell nota={n} doc={doc} /> : doc?.numero ?? "—"}</td><td className="text-right">{fmtBRL(row?.valor_frete ?? item.valor)}</td>
+        <td className="text-right text-success-ink">{fmtBRL(s.recebido)}</td><td className="text-right text-destructive-ink">{fmtBRL(s.saldo)}</td>
+        <td><div className="flex flex-col items-end gap-1"><Button size="sm" disabled={busy} onClick={() => onPay(c, s.saldo)}>Dar baixa no pagamento</Button>
+          {pays.length > 0 && <div className="w-full text-left text-[10px] text-muted-foreground">{pays.map((p) => <div key={p.id} className={p.estornado ? "line-through" : ""}>{d(p.data_pagamento)} · {fmtBRL(p.valor)}{p.comprovante_path && <button className="ml-1 underline" onClick={() => onFile(p.comprovante_path)}>comprovante</button>}{p.estornado ? ` · estornado` : <button className="ml-1 underline text-destructive-ink" onClick={() => onReverse(p)}>estornar</button>}</div>)}</div>}
+        </div></td>
+      </tr>;
+    })}</tbody>
+  </table></div>;
+}
+
 function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKeyValue: string; nome: string; rows: (FinRow & { raw: any })[]; data: Data; back: () => void }) {
   const qc = useQueryClient();
   const alias = useClientAliases();
@@ -221,7 +249,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const hideDoc = isPaqueta || isFarLinhares || isBanzeiro;
   /** Semalo types one NFS-e and one CT-e when sending, so the per-note column is not shown. */
   const hideDocCol = hideDoc || isSemalo;
-  const hideServices = isPaqueta || isFarLinhares || isSemalo;
+  const hideServices = isPaqueta || isFarLinhares || isSemalo || isFugini;
   const withServiceTotal = isLopes || isNorsal || isUrbanoSaoGabriel || isUrbanoFormosa;
   const amounts = (r: FinRow & { raw: any }) => lopesAmounts(r.raw.notas_fiscais?.id, r.calculado ? r.valor_frete : null, data.services.manual, data.services.recibos);
   const forn = mine.find((r) => r.raw.fornecedores)?.raw.fornecedores;
@@ -405,7 +433,9 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
     </>}
     {perDocument && tab !== "pendente" && <PiracanjubaSent key={tab} lines={sentLines} rows={mine} dff={data.dff} paid={tab === "paga"} onReverse={(p) => setReverse({ p, motivo: "" })} onUndo={(c) => setUndo({ c, motivo: "" })} onFile={openFile} />}
     {tab === "enviada" && awaitingAutomatic.length > 0 && <div className="bg-card border rounded-md overflow-auto mb-3"><table className="table-erp" aria-label="Fugini aguardando cálculo para cobrança"><thead><tr><th>NF</th><th>Cliente</th><th>Cidade / UF</th><th>Entrega</th><th>Situação</th></tr></thead><tbody>{awaitingAutomatic.map((r) => { const n = r.raw.notas_fiscais; return <tr key={r.id}><td><NotaLink id={n.id} numero={n.numero} /></td><td>{alias(n.cliente, n.cnpj_destinatario)}</td><td>{n.cidade}/{n.uf}</td><td>{d(r.data_entrega)}</td><td className="text-warning-tint-foreground">{r.calculado ? "Aguardando conferência para gerar cobrança" : "Cálculo pendente — cobrança automática após calcular"}</td></tr>; })}</tbody></table></div>}
-    {tab === "enviada" && !perDocument && <div className="space-y-2">{cobs.filter((c) => c.situacao === "enviada").map((c) => { const s = cobrancaSaldo(c, data.pagamentos as Pagamento[]); const pays = (data.pagamentos as any[]).filter((p) => p.cobranca_id === c.id); return <div key={c.id} className="bg-card border rounded-md p-3 text-sm">
+    {tab === "enviada" && isFugini && cobs.some((c) => c.situacao === "enviada") && <FuginiSentTable cobs={cobs.filter((c) => c.situacao === "enviada")} rows={mine} items={data.items as Item[]} docs={data.docs} pagamentos={data.pagamentos as any[]} busy={busy} onPay={(c, saldo) => setPay({ c, data: today(), valor: String(saldo), obs: "", file: null })} onReverse={(p) => setReverse({ p, motivo: "" })} onFile={openFile} />}
+    {tab === "enviada" && isFugini && !awaitingAutomatic.length && !cobs.some((c) => c.situacao === "enviada") && <p className="text-sm text-muted-foreground">Nenhuma cobrança aguardando pagamento.</p>}
+    {tab === "enviada" && !perDocument && !isFugini && <div className="space-y-2">{cobs.filter((c) => c.situacao === "enviada").map((c) => { const s = cobrancaSaldo(c, data.pagamentos as Pagamento[]); const pays = (data.pagamentos as any[]).filter((p) => p.cobranca_id === c.id); return <div key={c.id} className="bg-card border rounded-md p-3 text-sm">
       <div className="flex flex-wrap gap-x-6 gap-y-1 items-center"><b>Cobrança #{c.numero}</b>{isPaqueta && <span>Título: <b>{c.titulo || "—"}</b></span>}{withBoleto && <><span>Boleto: <b>{c.boleto_numero || "—"}</b></span><span>Vencimento: <b>{d(c.boleto_vencimento)}</b></span></>}<span>Enviada em {d(c.enviada_em)}</span><span>Original: <b>{fmtBRL(c.valor_total)}</b></span><span>Recebido: <b className="text-success-ink">{fmtBRL(s.recebido)}</b></span><span>Saldo: <b className="text-destructive-ink">{fmtBRL(s.saldo)}</b></span>
         <span className="ml-auto flex gap-1"><Button size="sm" onClick={() => setPay({ c, data: today(), valor: String(s.saldo), obs: "", file: null })}>Dar baixa no pagamento</Button>{layout === "tabela" && <CaruplastReprint cobranca={c} items={data.items as Item[]} fin={data.fin} nome={nome} />}{!isFugini && !pays.some((p) => !p.estornado) && <Button size="sm" variant="outline" onClick={() => setUndo({ c, motivo: "" })}>Desfazer envio</Button>}</span></div>
       <div className="mt-1">Notas: <NotaLinks notas={notesOf(c.id)} />{!hideDoc && docsOf(c.id).length > 0 && <span className="text-muted-foreground"> · CT-e/NFS-e: {docsOf(c.id).join(", ")}</span>}</div>
