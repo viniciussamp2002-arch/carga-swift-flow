@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "run_id": "01a2c32a-3b81-7957-ad3d-2db88e68ae85",
+  "refreshed_at": "2026-12-29T19:00:16.589472741Z",
+  "nudged_at": "2026-12-29T18:22:57.341Z",
+  "title": "Próximos passos: cada carga entregue na porta",
+  "period": "22 a 29 de dezembro de 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 193
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "reload-after-new-version",
+      "lane": "polish",
+      "title": "Recarregar a tela sozinho quando sai uma versão nova",
+      "status": "open",
+      "why": "6 de 193 visitas da semana deram de cara com a tela de erro ao abrir Cargas, Entregas, Financeiro e outras telas.",
+      "problem": "A equipe às vezes não consegue abrir Cargas ou Entregas",
+      "cause": "Depois de cada publicação, quem está com o sistema aberto vê \"Ocorreu um erro\" com uma mensagem técnica, e \"Tentar novamente\" não resolve sem recarregar a página.",
+      "kind": "change",
+      "source": "user-behavior",
+      "cta": "Recarregar sozinho",
+      "change": "Faça o sistema recarregar a página uma vez sozinho nesse erro, e a tela abre normalmente.",
+      "message": "Quando publico uma versão nova, quem está com o sistema aberto vê \"Ocorreu um erro\" ao abrir telas como Cargas e Entregas (6 de 193 visitas na última semana), e \"Tentar novamente\" não resolve. Faça a página recarregar sozinha uma vez nesse caso e deixe a mensagem de erro em português. Passo reload-after-new-version de .lovable/north-star/next-steps.json.",
+      "context": "Visitas de 22 a 29/12/2026: 6 de 193 tiveram o erro de navegador TypeError \"Failed to fetch dynamically imported module\" em /cargas (2), /entregas, /financeiro, /fornecedores e /notas-devolucao, cada um logo após uma publicação. O ErrorComponent em src/routes/__root.tsx mostra error.message e o botão chama router.invalidate() e reset(), o que não baixa os arquivos novos. Tratar o erro de carregamento de módulo (por exemplo o evento vite:preloadError e o próprio ErrorComponent) com um recarregamento completo, protegido contra repetição em loop."
+    },
+    {
+      "id": "speed-up-inbound-loads",
+      "lane": "speed",
+      "title": "Fazer a Carga de Entrada abrir mais rápido",
+      "status": "open",
+      "why": "13 de 32 aberturas da Carga de Entrada na semana foram lentas, e 3 em cada 4 levaram até 5,9 segundos.",
+      "problem": "A Carga de Entrada demora para abrir na tela mais usada da equipe",
+      "cause": "A tela leva vários segundos para mostrar as notas recebidas, e isso atrasa o registro de cada carga que chega.",
+      "kind": "change",
+      "source": "user-behavior",
+      "cta": "Acelerar Carga de Entrada",
+      "change": "Mostre a lista da Carga de Entrada primeiro e o resto depois, para registrar cargas sem esperar.",
+      "message": "A Carga de Entrada é a tela mais aberta (90 de 193 visitas) e 13 de 32 aberturas foram lentas na última semana, com até 5,9 segundos. Faça ela abrir mais rápido sem mudar o que mostra. Passo speed-up-inbound-loads de .lovable/north-star/next-steps.json.",
+      "journey_step": "Carga de Entrada",
+      "context": "Leituras de LCP de 22 a 29/12/2026 em /cargas-previstas: 32 leituras, p75 5867 ms, 13 avaliadas como ruins. No app todo, LCP p75 4226 ms com 55 ruins de 211; Painel (/dashboard) 8 ruins de 21. Rota em src/routes/_authenticated/cargas-previstas.tsx (667 linhas). Ver o que bloqueia a primeira exibição: consultas em sequência, componentes pesados carregados de início, fontes externas no head."
+    },
+    {
+      "id": "one-delivery-confirmation-rule",
+      "lane": "polish",
+      "title": "Usar uma regra só para a baixa sem canhoto e o frete",
+      "status": "open",
+      "problem": "Uma nota baixada sem canhoto pode ficar Entregue e travar o frete",
+      "cause": "A baixa pelo escritório e o fechamento do frete conferem a confirmação cada um do seu jeito, e uma mudança em só um deles separa os dois.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Unificar a regra da baixa",
+      "change": "Faça a baixa e o frete usarem a mesma regra de confirmação do escritório, mantendo as permissões.",
+      "message": "Uma nota baixada pelo escritório sem canhoto pode aparecer como Entregue e ainda assim não liberar o fechamento do frete se a baixa e o frete deixarem de seguir a mesma regra. Use a mesma regra para reconhecer a confirmação do escritório nos dois, mantendo as permissões de cada etapa. Passo one-delivery-confirmation-rule de .lovable/north-star/next-steps.json.",
+      "journey_step": "Baixa da entrega",
+      "context": "Achado FWGY77XPAY2JFLHT. Arquivos: drizzle/migrations/0064_baixa_escritorio_campos_opcionais.sql, drizzle/migrations/0108_banzeiro_calculo_explicito.sql (também 0101_baixa_escritorio_carga_nao_saida.sql). Correção: Share the database evidence predicate with explicit note, actor and linked-delivery scopes, keeping authorization at each caller. Hoje 0064 (trava de status e tg_financial_lock) e private.prepare_freight em 0108 repetem a mesma checagem de canhoto aprovado ou entrega confirmada pelo escritório. Mudança grande: planejar com o dono antes. 44 de 193 visitas da semana passaram por telas de baixa (Portal do escritório, Entregas, Baixa de canhotos, Motorista)."
+    },
+    {
+      "id": "run-security-scan",
+      "lane": "launch",
+      "title": "Rodar uma verificação de segurança completa",
+      "status": "open",
+      "problem": "O sistema nunca passou por uma verificação de segurança completa",
+      "cause": "O sistema guarda notas, clientes e fretes e exige login, mas ninguém conferiu se cada pessoa só vê e altera o que pode.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Rodar verificação",
+      "change": "Rode a verificação completa e corrija o que ela apontar, para os dados ficarem só com quem deve.",
+      "message": "Quero rodar uma verificação de segurança completa no sistema, que guarda notas, clientes e fretes e exige login e nunca foi verificado. Passo run-security-scan de .lovable/north-star/next-steps.json.",
+      "context": "Última verificação de segurança completa: nunca. O app tem login por CPF, aprovação de contas e dados operacionais e financeiros no backend."
+    },
+    {
+      "id": "check-app-for-bugs",
+      "lane": "launch",
+      "title": "Procurar erros no sistema antes que a equipe os encontre",
+      "status": "open",
+      "problem": "O sistema ainda não passou por uma checagem de erros",
+      "cause": "Nenhuma checagem rodou até hoje. Ela percorre o sistema e lista o que está quebrado, para você escolher o que corrigir.",
+      "kind": "change",
+      "source": "qa-review",
+      "cta": "Procurar erros",
+      "change": "Rode a checagem de erros em todo o sistema e receba a lista do que corrigir primeiro.",
+      "message": "Quero uma checagem de erros em todo o sistema, que nunca passou por uma. Só a lista do que encontrar, sem corrigir ainda. Passo check-app-for-bugs de .lovable/north-star/next-steps.json.",
+      "context": "Revisão de QA: nunca rodou, está pendente; 654 arquivos no projeto. O app guarda dados no backend e exige login. Usar a skill check-for-bugs."
+    }
+  ]
+}
