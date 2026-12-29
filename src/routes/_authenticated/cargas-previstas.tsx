@@ -53,6 +53,7 @@ import { docLabel } from "@/lib/cte-import";
 import { DEFAULT_INBOUND_PRINT_COLUMNS, INBOUND_PRINT_COLUMNS, inboundPrintData } from "@/lib/inbound-print-columns";
 import { ManualNoteDialog } from "@/components/ManualNoteDialog";
 import { SeparationCheck } from "@/components/SeparationCheck";
+import { LoadProductSearch } from "@/components/LoadProductSearch";
 import { PackageSearch } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/cargas-previstas")({
@@ -542,6 +543,7 @@ function DetalheCarga({ id, onClose, onEdit }: { id: string; onClose: () => void
               <DropdownMenuItem disabled={!selNotas.size} onSelect={() => setFreteNotas(notas.filter(n => selNotas.has(n.id)))}>Somente notas selecionadas ({selNotas.size})</DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu>}
             <Button size="sm" variant="outline" className="h-8" disabled={!notas.length || gerandoPicklist} onClick={gerarPicklist}><ClipboardList className="h-4 w-4 mr-1" />Gerar Picklist</Button>
+            <LoadProductSearch notas={notas} loadLabel={String(data?.numero_transporte || id)} />
             <Button size="sm" variant="outline" className="h-8" disabled={!notas.length} onClick={() => setSobraFalta(true)}><PackageSearch className="h-4 w-4 mr-1" />Sobra e falta</Button>
             {canWrite && !inativa && <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-8" disabled={!notas.length || agrupando}><Layers className="h-4 w-4 mr-1" />Agrupar notas <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent>
               <DropdownMenuItem disabled={selecionadas.length < 2} onSelect={() => alterarGrupo("agrupar")}>Agrupar selecionadas ({selecionadas.length})</DropdownMenuItem>

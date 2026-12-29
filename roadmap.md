@@ -327,3 +327,7 @@
 ## Itambé — financeiro 24/12
 - [x] Notas do mesmo agrupamento salvo em uma linha, número de transporte, CT-e/NFS-e e retirada de Diária/Valor NF; seleção conserva os registros individuais e valores.
 - [x] Conferido no computador e celular com respostas simuladas: grupo, transporte, documento, total, seleção, confirmação sem envio real e pesquisa. 31 testes passaram; compilação OK.
+
+## Pesquisa de produtos — 29/12/2026
+- [x] Consulta em Cargas de Entrada por código/nome, dados por nota e preços pelo XML original, sem alteração fiscal.
+- [x] 14 testes passaram; busca por código/nome sem acentos, preço/total/NCM do XML, notas separadas, ausência de resultados/chave e apresentação no computador/celular conferidos com respostas simuladas. Consulta contra MeuDANFE real não exercitada.
