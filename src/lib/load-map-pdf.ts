@@ -2,7 +2,7 @@ import { COMPANY } from "./company";
 import { fmtNum } from "./format";
 import { fitMapCell, mapLinesPerPage, type MapLines, type MapOccurrence, type MapRow } from "./load-map";
 
-export type MapHeader = { carga: string; motorista: string; placa: string; data: string; conferente?: string };
+export type MapHeader = { carga: string; motorista: string; placa: string; data: string; conferente?: string; doca?: string };
 
 /** A4 landscape loading map modelled on Transmerida's paper form. No freight values are printed. */
 /** `occs` are the load's open occurrences: they fill the occurrences box, which grows (taking room from the truck sketch) and shrinks its font so nothing is cut. */
@@ -81,9 +81,16 @@ export async function loadMapPdf(h: MapHeader, rows: MapRow[], lines: MapLines, 
     doc.setLineWidth(0.4); doc.line(m + bodyW / 3, y, m + bodyW / 3, y + th); doc.line(m + 2 * bodyW / 3, y, m + 2 * bodyW / 3, y + th);
     doc.setLineWidth(0.8); doc.roundedRect(m + bodyW + 2, y + 2, 30, th - 4, 4, 4);
     doc.setLineWidth(0.4); doc.line(m + bodyW + 22, y + 5, m + bodyW + 26, y + th / 2); doc.line(m + bodyW + 26, y + th / 2, m + bodyW + 22, y + th - 5);
-    const ix = m + bodyW + 40, iw = W - m - ix, lw = 28; const info: [string, string][] = [["CARGA Nº", h.carga], ["CONFERENTE", h.conferente ?? ""], ["MOTORISTA", h.motorista], ["PLACA", h.placa], ["DATA", h.data], ["HOR. INICIAL", ""], ["HOR. FINAL", ""]];
+    const ix = m + bodyW + 40, iw = W - m - ix, lw = 28; const info: [string, string][] = [["CARGA Nº", h.carga], ["CONFERENTE", h.conferente ?? ""], ["MOTORISTA", h.motorista], ["PLACA", h.placa], ["DATA", h.data], ["HOR. INICIAL", ""], ["HOR. FINAL", ""], ["DOCA", h.doca ?? ""]];
     const ih = th / info.length; doc.setFontSize(7);
-    info.forEach(([k, v], j) => { gray(); doc.rect(ix, y + j * ih, lw, ih, "FD"); doc.setFont("helvetica", "bold"); doc.text(k, ix + 1.5, y + j * ih + ih / 2 + 1); doc.rect(ix + lw, y + j * ih, iw - lw, ih); doc.setFont("helvetica", "normal"); doc.text(v, ix + lw + 1.5, y + j * ih + ih / 2 + 1); });
+    info.forEach(([k, v], j) => {
+      gray(); doc.rect(ix, y + j * ih, lw, ih, "FD"); doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.text(k, ix + 1.5, y + j * ih + ih / 2 + 1);
+      doc.rect(ix + lw, y + j * ih, iw - lw, ih); doc.setFont("helvetica", "normal");
+      const fit = fitMapCell(v, iw - lw - 3, ih, 7, split), lh = fit.size * 0.3528 * 1.12;
+      doc.setFontSize(fit.size);
+      const y0 = y + j * ih + ih / 2 - ((fit.lines.length - 1) * lh) / 2 + fit.size * 0.3528 * 0.35;
+      fit.lines.forEach((ln, q) => doc.text(ln, ix + lw + 1.5, y0 + q * lh));
+    });
     doc.setFontSize(6); doc.text(COMPANY.apresentacao, W - m, H - 3, { align: "right" });
   }
   return doc.output("blob");

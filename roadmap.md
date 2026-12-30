@@ -331,3 +331,7 @@
 ## Pesquisa de produtos — 29/12/2026
 - [x] Consulta em Cargas de Entrada por código/nome, dados por nota e preços pelo XML original, sem alteração fiscal.
 - [x] 14 testes passaram; busca por código/nome sem acentos, preço/total/NCM do XML, notas separadas, ausência de resultados/chave e apresentação no computador/celular conferidos com respostas simuladas. Consulta contra MeuDANFE real não exercitada.
+
+## Doca no mapa de carregamento — 30/12/2026
+- [x] Campo Doca no Registro do mapa preenchido, salvo junto dos demais dados e impresso em nova linha do quadro de identificação.
+- [x] Preenchimento, salvamento, recarga, limpeza opcional e download conferidos no computador/celular com respostas simuladas; PDF renderizado sem cortes na linha Doca; 13 testes do mapa/agrupamento passaram e compilação OK. Nenhuma carga real alterada; impressora física não exercitada.

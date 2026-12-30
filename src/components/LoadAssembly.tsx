@@ -83,7 +83,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   });
   async function print() {
     const d = carga.data_prevista_saida ? String(carga.data_prevista_saida).split("-").reverse().join("/") : "";
-    const blob = await loadMapPdf({ carga: String(carga.numero), motorista: carga.motoristas?.nome ?? "", placa: carga.placa || carga.veiculos?.placa || "", data: d, conferente: carga.conferente ?? "" }, rows, lines, occs.linhas);
+    const blob = await loadMapPdf({ carga: String(carga.numero), motorista: carga.motoristas?.nome ?? "", placa: carga.placa || carga.veiculos?.placa || "", data: d, conferente: carga.conferente ?? "", doca: carga.mapa_registro?.doca ?? "" }, rows, lines, occs.linhas);
     downloadBlob(blob, `mapa-carregamento-${carga.numero}.pdf`);
   }
   const editable = canWrite && carga.situacao === "ativa";
@@ -150,7 +150,7 @@ export function MapaEditor({ carga, notas }: { carga: any; notas: any[] }) {
   </section>;
 }
 
-type Registro = { diarias?: number | null; km_inicial?: number | null; km_final?: number | null; litros?: number | null; valor_combustivel?: number | null; data?: string; hora_inicial?: string; hora_final?: string; divergencias?: string };
+type Registro = { doca?: string; diarias?: number | null; km_inicial?: number | null; km_final?: number | null; litros?: number | null; valor_combustivel?: number | null; data?: string; hora_inicial?: string; hora_final?: string; divergencias?: string };
 
 /** Post-loading record of the paper map, editable after the driver leaves. */
 export function RegistroMapa({ carga, notas }: { carga: any; notas: any[] }) {
@@ -187,6 +187,7 @@ export function RegistroMapa({ carga, notas }: { carga: any; notas: any[] }) {
     <h2 className="font-semibold mb-2">Registro do mapa preenchido (pós-carregamento / viagem)</h2>
     <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
       <div><Label className="text-[11px]">Conferente</Label><Input aria-label="Conferente" className="h-8" disabled={!canWrite} value={conferente} onChange={(e) => setConferente(e.target.value)} /></div>
+      <div><Label htmlFor={`doca-${carga.id}`} className="text-[11px]">Doca</Label><Input id={`doca-${carga.id}`} className="h-8" disabled={!canWrite || carga.situacao !== "ativa"} placeholder="Ex.: Doca 3" value={r.doca ?? ""} onChange={(e) => setR({ ...r, doca: e.target.value })} /><p className="text-[11px] text-muted-foreground mt-1">Salve o registro antes de imprimir o mapa.</p></div>
       <div><Label className="text-[11px]">Data</Label><Input aria-label="Data do carregamento" type="date" className="h-8" disabled={!canWrite} value={r.data ?? ""} onChange={(e) => setR({ ...r, data: e.target.value })} /></div>
       <div><Label className="text-[11px]">Horário inicial</Label><Input aria-label="Horário inicial" type="time" className="h-8" disabled={!canWrite} value={r.hora_inicial ?? ""} onChange={(e) => setR({ ...r, hora_inicial: e.target.value })} /></div>
       <div><Label className="text-[11px]">Horário final</Label><Input aria-label="Horário final" type="time" className="h-8" disabled={!canWrite} value={r.hora_final ?? ""} onChange={(e) => setR({ ...r, hora_final: e.target.value })} /></div>
