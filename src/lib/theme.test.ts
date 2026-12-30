@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_THEME, resolveTheme, storedTheme, themeClasses, THEMES } from "./theme";
+import { DEFAULT_THEME, resolveTheme, storedTheme, themeClasses, THEMES, THEME_BOOT_SCRIPT } from "./theme";
 
 describe("temas", () => {
-  it("oferece exatamente os três temas pedidos", () => {
-    expect(THEMES.map((t) => t.label)).toEqual(["Tema clássico", "Executive", "Executive Dark"]);
+  it("acrescenta Vivo sem retirar os temas anteriores", () => {
+    expect(THEMES.map((t) => t.label)).toEqual(["Tema clássico", "Executive", "Executive Dark", "Vivo"]);
   });
   it("usa Executive para quem ainda não escolheu", () => {
     expect(DEFAULT_THEME).toBe("executive");
@@ -24,8 +24,18 @@ describe("temas", () => {
     expect(resolveTheme(null, "dark")).toBe("executive_dark");
   });
   it("marca a página conforme o tema", () => {
-    expect(themeClasses("classico")).toEqual({ classic: true, dark: false });
-    expect(themeClasses("executive")).toEqual({ classic: false, dark: false });
-    expect(themeClasses("executive_dark")).toEqual({ classic: false, dark: true });
+    expect(themeClasses("classico")).toEqual({ classic: true, dark: false, vivid: false });
+    expect(themeClasses("executive")).toEqual({ classic: false, dark: false, vivid: false });
+    expect(themeClasses("executive_dark")).toEqual({ classic: false, dark: true, vivid: false });
+    expect(themeClasses("vivo")).toEqual({ classic: false, dark: false, vivid: true });
+  });
+  it("mantém Vivo na conta, no aparelho e antes de pintar a página", () => {
+    expect(storedTheme("vivo", "dark")).toBe("vivo");
+    expect(resolveTheme("vivo", "dark")).toBe("vivo");
+    const classes = new Set(["dark", "theme-classic"]);
+    const document = { documentElement: { classList: { toggle: (name: string, enabled: boolean) => enabled ? classes.add(name) : classes.delete(name) } } };
+    const localStorage = { getItem: () => "vivo" };
+    new Function("document", "localStorage", THEME_BOOT_SCRIPT)(document, localStorage);
+    expect([...classes]).toEqual(["theme-vivid"]);
   });
 });

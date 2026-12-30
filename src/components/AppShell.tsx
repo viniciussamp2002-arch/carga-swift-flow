@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { useTheme } from "@/hooks/useTheme";
 import { THEMES, type Theme } from "@/lib/theme";
 
-const THEME_ICON: Record<Theme, typeof Sun> = { classico: Palette, executive: Sun, executive_dark: Moon };
+const THEME_ICON: Record<Theme, typeof Sun> = { classico: Palette, executive: Sun, executive_dark: Moon, vivo: Palette };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, isDriver, signOut } = useAuth();

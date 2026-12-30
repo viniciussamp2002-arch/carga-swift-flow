@@ -1,0 +1,2 @@
+ALTER TABLE public.profiles DROP CONSTRAINT profiles_tema_check;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_tema_check CHECK (tema IS NULL OR tema IN ('classico','executive','executive_dark','vivo'));

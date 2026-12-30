@@ -169,6 +169,41 @@
   --sidebar-ring: #FFFFFF;
 }
 
+/* Vivo is opt-in: white surfaces, black detail and saturated action colours. */
+.theme-vivid {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.2 0 0);
+  --primary: oklch(0.488 0.243 264.376);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.541 0.281 293.009);
+  --secondary-foreground: oklch(1 0 0);
+  --accent: oklch(0.511 0.096 186.391);
+  --accent-foreground: oklch(1 0 0);
+  --control: oklch(0.511 0.096 186.391);
+  --control-foreground: oklch(1 0 0);
+  --header: oklch(1 0 0);
+  --header-foreground: oklch(0.2 0 0);
+  --header-line: oklch(0.2 0 0);
+  --table-head: oklch(0.2 0 0);
+  --table-head-foreground: oklch(1 0 0);
+  --border: oklch(0.87 0 0);
+  --input: oklch(0.7 0 0);
+  --ring: var(--primary);
+  --success: oklch(0.723 0.219 149.579);
+  --success-foreground: oklch(0.2 0 0);
+  --warning: oklch(0.852 0.199 91.936);
+  --warning-foreground: oklch(0.2 0 0);
+  --destructive: oklch(0.645 0.246 16.439);
+  --destructive-foreground: oklch(0.2 0 0);
+  --info: oklch(0.488 0.243 264.376);
+  --info-foreground: oklch(1 0 0);
+  --transit: var(--warning);
+  --occurrence-row: var(--destructive);
+  --live-dot: var(--warning);
+  --brand-accent: var(--primary);
+  --auth-backdrop: var(--background);
+}
+
 /* Tema clássico: the original navy/orange look, kept as its own option. */
 .theme-classic {
   --camera-backdrop: oklch(0 0 0);
@@ -410,6 +445,26 @@
 .theme-classic .stage-entrada { background: oklch(89.4% 0.057 293.283); color: oklch(28.3% 0.141 291.089); border-color: oklch(70.2% 0.183 293.541); }
 .theme-classic .stage-em_entrega { background: oklch(90.1% 0.076 70.697); color: oklch(26.6% 0.079 36.259); border-color: oklch(75% 0.183 55.934); }
 .theme-classic .stage-entregue { background: oklch(92% 0.004 286.32); color: oklch(27.4% 0.006 286.033); border-color: oklch(70.5% 0.015 286.067); }
+/* Every shared action gets a solid colour only in Vivo; table filters keep their existing layout. */
+.theme-vivid [data-button-variant] { border-color: transparent; }
+.theme-vivid [data-button-variant="default"], .theme-vivid [data-button-variant="link"] { background: var(--primary); color: var(--primary-foreground); }
+.theme-vivid [data-button-variant="outline"] { background: var(--control); color: var(--control-foreground); }
+.theme-vivid [data-button-variant="secondary"], .theme-vivid [data-button-variant="ghost"] { background: var(--secondary); color: var(--secondary-foreground); }
+.theme-vivid [data-button-variant="success"] { background: var(--success); color: var(--success-foreground); }
+.theme-vivid [data-button-variant="warning"] { background: var(--warning); color: var(--warning-foreground); }
+.theme-vivid [data-button-variant="destructive"] { background: var(--destructive); color: var(--destructive-foreground); }
+.theme-vivid [data-button-variant]:hover:not(:disabled) { filter: brightness(0.9); }
+.theme-vivid .table-erp thead [data-button-variant] { --primary: var(--info); --primary-foreground: var(--info-foreground); }
+/* Existing status labels stay the same; translucent badges become saturated fills. */
+.theme-vivid :is(span, [data-slot="badge"])[class*="bg-success/"] { background: var(--success); color: var(--success-foreground); border-color: var(--success); }
+.theme-vivid :is(span, [data-slot="badge"])[class*="bg-warning/"] { background: var(--warning); color: var(--warning-foreground); border-color: var(--warning); }
+.theme-vivid :is(span, [data-slot="badge"])[class*="bg-destructive/"] { background: var(--destructive); color: var(--destructive-foreground); border-color: var(--destructive); }
+.theme-vivid :is(span, [data-slot="badge"])[class*="bg-info/"], .theme-vivid :is(span, [data-slot="badge"])[class*="bg-primary/"] { background: var(--info); color: var(--info-foreground); border-color: var(--info); }
+.theme-vivid .stage-solicitado { background: var(--warning); color: var(--warning-foreground); border-color: var(--warning); }
+.theme-vivid .stage-agendado { background: var(--info); color: var(--info-foreground); border-color: var(--info); }
+.theme-vivid .stage-entrada { background: var(--secondary); color: var(--secondary-foreground); border-color: var(--secondary); }
+.theme-vivid .stage-em_entrega { background: var(--warning); color: var(--warning-foreground); border-color: var(--warning); }
+.theme-vivid .stage-entregue { background: var(--success); color: var(--success-foreground); border-color: var(--success); }
 /* Pedido lines among note lines (Agendamentos, plans, loads). */
 .table-erp tbody tr.pedido-row td, .pedido-row { color: var(--pedido-ink); }
 .pedido-tag { display: inline-block; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; font-size: 10px; font-weight: 600; line-height: 16px; color: var(--pedido-ink); }
@@ -454,6 +509,13 @@
   --error-bg: color-mix(in srgb, var(--destructive) 14%, var(--card)); --error-border: color-mix(in srgb, var(--destructive) 55%, var(--card)); --error-text: var(--destructive-ink);
   --warning-bg: color-mix(in srgb, var(--warning) 18%, var(--card)); --warning-border: color-mix(in srgb, var(--warning) 70%, var(--card)); --warning-text: var(--warning-tint-foreground);
   --info-bg: var(--card); --info-border: var(--border); --info-text: var(--foreground);
+}
+
+.theme-vivid [data-sonner-toaster][data-sonner-theme] {
+  --success-bg: var(--success); --success-border: var(--success); --success-text: var(--success-foreground);
+  --error-bg: var(--destructive); --error-border: var(--destructive); --error-text: var(--destructive-foreground);
+  --warning-bg: var(--warning); --warning-border: var(--warning); --warning-text: var(--warning-foreground);
+  --info-bg: var(--info); --info-border: var(--info); --info-text: var(--info-foreground);
 }
 
 /* Load route map: numbered city pins coloured by delivery state, drawn by Leaflet outside React. */
