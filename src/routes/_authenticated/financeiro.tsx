@@ -22,8 +22,8 @@ import { PiracanjubaPending } from "@/components/PiracanjubaBilling";
 import { PiracanjubaSent } from "@/components/PiracanjubaSent";
 import { isPiracanjuba, sentDocuments, type PaymentAllocation, type SentItem } from "@/lib/billing-documents";
 import { BanzeiroPending } from "@/components/BanzeiroBilling";
-import { ItambePending } from "@/components/ItambeBilling";
-import { isItambeSupplier } from "@/lib/itambe-billing";
+import { ItambePending, ItambeUnloading } from "@/components/ItambeBilling";
+import { isItambeSupplier, itambeReceipts } from "@/lib/itambe-billing";
 import { RancheiroPending } from "@/components/RancheiroBilling";
 import { isRancheiroSupplier } from "@/lib/rancheiro-billing";
 import { joinDistinct } from "@/lib/supplier-billing";
@@ -88,7 +88,7 @@ function useFinanceData(enabled: boolean) {
         all((from, to) => supabase.from("notas_dff").select("nota_id,dff,chave_cte").order("nota_id").range(from, to)),
         all((from, to) => supabase.from("frete_pallets").select("nota_id,pallets,valor_pallet,descarga").order("nota_id").range(from, to)),
         all((from, to) => supabase.from("nota_servicos").select("nota_id,descarga,diaria").order("nota_id").range(from, to)),
-        all((from, to) => supabase.from("recibos_descarga_cliente").select("id,numero,valor,recibo_descarga_cliente_notas(nota_id)").eq("cancelado", false).order("id").range(from, to)),
+        all((from, to) => supabase.from("recibos_descarga_cliente").select("id,numero,valor,situacao,data_descarga,cobrado_em,recibo_descarga_cliente_notas(nota_id)").eq("cancelado", false).order("id").range(from, to)),
         all((from, to) => supabase.from("cobranca_pagamento_itens").select("*").order("pagamento_id").order("financeiro_id").range(from, to)),
       ]);
       for (const x of [c, i, p, docs, dff, pal, srv, rec, allocations]) if (x.error) throw x.error;
@@ -96,7 +96,7 @@ function useFinanceData(enabled: boolean) {
       const branchLines = sentDocuments((c.data ?? []).filter((cb) => branchIds.has(cb.fornecedor_id)), i.data ?? [], p.data ?? [], allocations.data ?? []);
       const byFin = new Map(branchLines.flatMap((l) => l.items.map((it) => [it.financeiro_id, { pago_individual: l.saldo <= 0, pago_em: l.pagamentos.filter((p) => !p.estornado).map((p) => p.data_pagamento).sort().at(-1) ?? l.cobranca.paga_em }] as const)));
       return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []).map((it) => ({ ...it, ...byFin.get(it.financeiro_id) })), pagamentos: (p.data ?? []) as any[], allocations: allocations.data ?? [], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])), pallets: new Map((pal.data ?? []).map((x) => [x.nota_id, { pallets: x.pallets == null ? null : Number(x.pallets), valor_pallet: x.valor_pallet == null ? null : Number(x.valor_pallet), descarga: Number(x.descarga) }])),
-        services: { manual: new Map((srv.data ?? []).map((x) => [x.nota_id, { descarga: x.descarga == null ? null : Number(x.descarga), diaria: x.diaria == null ? null : Number(x.diaria) }])), recibos: ((rec.data ?? []) as any[]).map((x) => ({ id: x.id as string, numero: Number(x.numero), valor: Number(x.valor), notas: (x.recibo_descarga_cliente_notas ?? []).map((n: any) => n.nota_id as string) })) } satisfies Services };
+        services: { manual: new Map((srv.data ?? []).map((x) => [x.nota_id, { descarga: x.descarga == null ? null : Number(x.descarga), diaria: x.diaria == null ? null : Number(x.diaria) }])), recibos: ((rec.data ?? []) as any[]).map((x) => ({ id: x.id as string, numero: Number(x.numero), valor: Number(x.valor), notas: (x.recibo_descarga_cliente_notas ?? []).map((n: any) => n.nota_id as string), situacao: String(x.situacao ?? "nao_cobrado"), data: (x.data_descarga ?? null) as string | null, cobradoEm: (x.cobrado_em ?? null) as string | null })) } satisfies Services };
     },
   });
 }
@@ -243,7 +243,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
   const alias = useClientAliases();
   const lopesPrint = usePrintColumns("financeiro-lopes", LOPES_PRINT_COLUMNS);
   const farLinharesPrint = usePrintColumns("financeiro-far-linhares", FAR_LINHARES_PRINT_COLUMNS);
-  const [tab, setTab] = useState<"pendente" | "enviada" | "paga">("pendente");
+  const [tab, setTab] = useState<"pendente" | "enviada" | "paga" | "descarga">("pendente");
   const [sel, setSel] = useState<string[]>([]);
   const [f, setF] = useState({ de: "", ate: "", busca: "" });
   const [send, setSend] = useState(false);
@@ -428,9 +428,11 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       <TabBtn k="pendente" label="1. Pendentes de envio" n={mine.filter((r) => { const it = itemByFin.get(r.id); return financeStage(r, it, it ? cobById.get(it.cobranca_id) : undefined) === "pendente"; }).length} />
       <TabBtn k="enviada" label="2. Enviadas para cobrança" n={perDocument ? sentLines.filter((l) => l.cobranca.situacao === "enviada" && l.saldo > 0).length : cobs.filter((c) => c.situacao === "enviada").length + awaitingAutomatic.length} />
       <TabBtn k="paga" label="3. Pagas" n={perDocument ? sentLines.filter((l) => l.saldo <= 0).length : cobs.filter((c) => c.situacao === "paga").length} />
+      {isItambe && <TabBtn k="descarga" label="Descargas cobradas por fora" n={itambeReceipts(mine.map((r) => r.raw.notas_fiscais?.id), data.services.recibos).filter((r) => r.situacao === "nao_cobrado").length} />}
     </div>
     {tab === "pendente" && isBanzeiro && <BanzeiroPending rows={pend} price={num(forn?.valor_volume)} services={data.services} supplier={{ nome, cnpj: forn?.cnpj ?? supplierCnpj ?? null, endereco: forn?.endereco ?? null, contatos: forn?.contatos ?? null, cidade: forn?.cidade ?? null, uf: forn?.uf ?? null }} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} />}
     {tab === "pendente" && isItambe && <ItambePending rows={mine.filter((r) => stageOf(r) === "pendente")} docs={data.docs} services={data.services} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
+    {tab === "descarga" && isItambe && <ItambeUnloading rows={mine} recibos={data.services.recibos} />}
     {tab === "pendente" && isRancheiro && <RancheiroPending rows={mine} stageOf={stageOf} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
     {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} cnpj={supplierCnpj} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
     {tab === "pendente" && layout === "pallet" && <PalletPending rows={mine} stageOf={stageOf} pallets={data.pallets} services={data.services} supplier={{ id: mine.find((r) => r.fornecedor_id)?.fornecedor_id ?? null, nome, cnpj: forn?.cnpj ?? supplierCnpj ?? null, endereco: forn?.endereco ?? null, contatos: forn?.contatos ?? null, cidade: forn?.cidade ?? null, uf: forn?.uf ?? null, valor_pallet: num(forn?.valor_pallet), valor_carrada: num(forn?.valor_carrada) }} sel={sel} setSel={setSel} busy={busy} onSend={(x) => { setSendExtras(x); setSend(true); }} />}

@@ -3,7 +3,7 @@ import Decimal from "decimal.js";
 /** Service values the office keeps on a note in Finance: client unloading and daily rate. Null means nothing typed. */
 export type NoteService = { descarga: number | null; diaria: number | null };
 /** A client unloading receipt (not cancelled): one amount however many notes it covers. */
-export type UnloadReceipt = { id: string; numero: number; valor: number; notas: string[] };
+export type UnloadReceipt = { id: string; numero: number; valor: number; notas: string[]; situacao?: string; data?: string | null; cobradoEm?: string | null };
 
 const sum = (values: number[]) => values.reduce((s, v) => s.plus(v || 0), new Decimal(0)).toDecimalPlaces(2).toNumber();
 

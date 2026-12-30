@@ -339,3 +339,8 @@
 ## Financeiro do Rancheiro por romaneio — 30/12/2026
 - [x] Pendentes de envio com uma linha por romaneio, notas ao clicar, seleção só com todas as notas entregues, boleto e vencimento no envio, desconto de devolução visível.
 - [x] 7 testes da regra passaram; lista, bloqueios, abertura das notas e envio com boleto conferidos no computador/celular com respostas simuladas. Envio real de cobrança não exercitado.
+
+## Itambé: CT-e digitável e descarga por fora — 30/12/2026
+- [x] Coluna CT-e / NFS-e virou campo de digitação por linha agrupada, mostrando o já atribuído; Descarga ficou só informativa (não soma no frete).
+- [x] Aba "Descargas cobradas por fora": junta recibos, soma, gera mensagem com tabela, marca como faturada e enviada, recebida ou desfaz, usando a situação já existente do recibo.
+- [x] Conferido no computador/celular com respostas simuladas; nenhum recibo real alterado. Texto da mensagem aguardando revisão do dono; envio real de e-mail não exercitado.
