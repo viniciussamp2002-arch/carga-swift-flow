@@ -834,6 +834,13 @@
       "when": 1798564840792,
       "tag": "0118_excluir_nota_entrada_liberada",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798653289041,
+      "tag": "0119_rancheiro_cobranca_por_romaneio_boleto",
+      "breakpoints": true
     }
   ]
 }

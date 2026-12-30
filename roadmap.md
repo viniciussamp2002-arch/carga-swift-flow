@@ -335,3 +335,7 @@
 ## Doca no mapa de carregamento — 30/12/2026
 - [x] Campo Doca no Registro do mapa preenchido, salvo junto dos demais dados e impresso em nova linha do quadro de identificação.
 - [x] Preenchimento, salvamento, recarga, limpeza opcional e download conferidos no computador/celular com respostas simuladas; PDF renderizado sem cortes na linha Doca; 13 testes do mapa/agrupamento passaram e compilação OK. Nenhuma carga real alterada; impressora física não exercitada.
+
+## Financeiro do Rancheiro por romaneio — 30/12/2026
+- [x] Pendentes de envio com uma linha por romaneio, notas ao clicar, seleção só com todas as notas entregues, boleto e vencimento no envio, desconto de devolução visível.
+- [x] 7 testes da regra passaram; lista, bloqueios, abertura das notas e envio com boleto conferidos no computador/celular com respostas simuladas. Envio real de cobrança não exercitado.

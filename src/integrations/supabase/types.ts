@@ -4200,6 +4200,16 @@ export type Database = {
         }
         Returns: string
       }
+      enviar_cobranca_rancheiro: {
+        Args: {
+          _boleto_numero: string
+          _boleto_vencimento: string
+          _data: string
+          _financeiros: string[]
+          _obs: string
+        }
+        Returns: string
+      }
       enviar_cobranca_titulo: {
         Args: {
           _data: string
