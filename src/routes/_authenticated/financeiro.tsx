@@ -175,32 +175,64 @@ function DocCell({ nota, doc }: { nota: any; doc: any }) {
   return <div className="flex items-center gap-1"><span className="text-[10px] text-muted-foreground">{tipo === "cte" ? "CT-e" : "NFS-e"}</span><Input aria-label={`CT-e / NFS-e NF ${nota.numero}`} className="h-7 w-28" value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} /></div>;
 }
 
+type FuginiSentLine = { c: Cobranca; item: Item; row: (FinRow & { raw: any }) | undefined };
+
 function FuginiSentTable({ cobs, rows, items, docs, pagamentos, busy, onPay, onReverse, onFile }: {
   cobs: Cobranca[]; rows: (FinRow & { raw: any })[]; items: Item[]; docs: Data["docs"]; pagamentos: any[]; busy: boolean;
   onPay: (c: Cobranca, saldo: number) => void; onReverse: (p: any) => void; onFile: (path: string) => void;
 }) {
   const alias = useClientAliases();
+  const [filters, setFilters] = useState<ColFilters>({});
+  const [sort, setSort] = useState<ColSort>(null);
   const byFin = new Map(rows.map((r) => [r.id, r]));
-  const lines = cobs.flatMap((c) => items.filter((i) => i.cobranca_id === c.id && i.ativo).map((item) => ({ c, item, row: byFin.get(item.financeiro_id) })));
-  return <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max" aria-label="Cobranças enviadas da Fugini">
-    <thead><tr><th>NF</th><th>Cliente</th><th>Cidade / UF</th><th>Entrega</th><th className="text-right">Peso</th><th className="text-right">Valor NF</th><th>CT-e / NFS-e</th><th className="text-right">Frete</th><th className="text-right">Recebido</th><th className="text-right">Saldo</th><th className="text-right">Pagamento</th></tr></thead>
-    <tbody>{lines.map(({ c, item, row }) => {
-      const n = row?.raw.notas_fiscais;
-      const s = cobrancaSaldo(c, pagamentos);
-      const pays = pagamentos.filter((p) => p.cobranca_id === c.id);
-      const doc = docs.get(item.nota_id);
-      return <tr key={`${c.id}-${item.financeiro_id}`}>
-        <td className="font-mono">{n ? <NotaLink id={n.id} numero={n.numero} /> : "—"}<div className="font-sans text-[10px] text-muted-foreground">Cobrança #{c.numero} · enviada em {d(c.enviada_em)}</div></td>
-        <td title={n?.cliente}>{n ? alias(n.cliente, n.cnpj_destinatario) : "—"}</td><td>{n ? `${n.cidade}/${n.uf}` : "—"}</td><td>{d(row?.data_entrega)}</td>
-        <td className="text-right">{fmtNum(n?.peso, 2)}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
-        <td>{n ? <DocCell nota={n} doc={doc} /> : doc?.numero ?? "—"}</td><td className="text-right">{fmtBRL(row?.valor_frete ?? item.valor)}</td>
-        <td className="text-right text-success-ink">{fmtBRL(s.recebido)}</td><td className="text-right text-destructive-ink">{fmtBRL(s.saldo)}</td>
-        <td><div className="flex flex-col items-end gap-1"><Button size="sm" disabled={busy} onClick={() => onPay(c, s.saldo)}>Dar baixa no pagamento</Button>
-          {pays.length > 0 && <div className="w-full text-left text-[10px] text-muted-foreground">{pays.map((p) => <div key={p.id} className={p.estornado ? "line-through" : ""}>{d(p.data_pagamento)} · {fmtBRL(p.valor)}{p.comprovante_path && <button className="ml-1 underline" onClick={() => onFile(p.comprovante_path)}>comprovante</button>}{p.estornado ? ` · estornado` : <button className="ml-1 underline text-destructive-ink" onClick={() => onReverse(p)}>estornar</button>}</div>)}</div>}
-        </div></td>
-      </tr>;
-    })}</tbody>
-  </table></div>;
+  const lines: FuginiSentLine[] = cobs.flatMap((c) => items.filter((i) => i.cobranca_id === c.id && i.ativo).map((item) => ({ c, item, row: byFin.get(item.financeiro_id) })));
+  const get: Getters<FuginiSentLine> = {
+    nf: ({ row }) => String(row?.raw.notas_fiscais?.numero ?? ""),
+    cliente: ({ row }) => { const n = row?.raw.notas_fiscais; return n ? alias(n.cliente, n.cnpj_destinatario) ?? "" : ""; },
+    cidade: ({ row }) => { const n = row?.raw.notas_fiscais; return n ? `${n.cidade ?? ""}/${n.uf ?? ""}` : ""; },
+    entrega: ({ row }) => d(row?.data_entrega),
+    peso: ({ row }) => fmtNum(row?.raw.notas_fiscais?.peso, 2),
+    valor: ({ row }) => fmtBRL(row?.raw.notas_fiscais?.valor),
+    doc: ({ item }) => docs.get(item.nota_id)?.numero ?? "",
+    frete: ({ row, item }) => fmtBRL(row?.valor_frete ?? item.valor),
+    recebido: ({ c }) => fmtBRL(cobrancaSaldo(c, pagamentos).recebido),
+    saldo: ({ c }) => fmtBRL(cobrancaSaldo(c, pagamentos).saldo),
+  };
+  const numeric: Record<string, (line: FuginiSentLine) => number> = {
+    entrega: ({ row }) => Date.parse(row?.data_entrega ?? ""),
+    peso: ({ row }) => Number(row?.raw.notas_fiscais?.peso ?? 0),
+    valor: ({ row }) => Number(row?.raw.notas_fiscais?.valor ?? 0),
+    frete: ({ row, item }) => Number(row?.valor_frete ?? item.valor ?? 0),
+    recebido: ({ c }) => cobrancaSaldo(c, pagamentos).recebido,
+    saldo: ({ c }) => cobrancaSaldo(c, pagamentos).saldo,
+  };
+  const visibleLines = sortRows(applyColumnFilters(lines, filters, get), sort, get, numeric);
+  const th = (key: string, label: string, className = "") => <FilterTh key={key} label={label} colKey={key} options={() => cascadeOptions(lines, filters, get, key)} filters={filters} setFilters={setFilters} sort={sort} setSort={setSort} className={className} />;
+  return <>
+    <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
+      {(hasActiveFilters(filters) || sort) && <Button size="sm" variant="ghost" onClick={() => { setFilters({}); setSort(null); }}><X className="mr-1 h-4 w-4" />Limpar filtros</Button>}
+      <span className="text-xs text-muted-foreground">{visibleLines.length} de {lines.length} nota(s)</span>
+    </div>
+    <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max" aria-label="Cobranças enviadas da Fugini">
+      <thead><tr>{th("nf", "NF")}{th("cliente", "Cliente")}{th("cidade", "Cidade / UF")}{th("entrega", "Entrega")}{th("peso", "Peso", "text-right")}{th("valor", "Valor NF", "text-right")}{th("doc", "CT-e / NFS-e")}{th("frete", "Frete", "text-right")}{th("recebido", "Recebido", "text-right")}{th("saldo", "Saldo", "text-right")}<th className="text-right">Pagamento</th></tr></thead>
+      <tbody>{visibleLines.map(({ c, item, row }) => {
+        const n = row?.raw.notas_fiscais;
+        const s = cobrancaSaldo(c, pagamentos);
+        const pays = pagamentos.filter((p) => p.cobranca_id === c.id);
+        const doc = docs.get(item.nota_id);
+        return <tr key={`${c.id}-${item.financeiro_id}`}>
+          <td className="font-mono">{n ? <NotaLink id={n.id} numero={n.numero} /> : "—"}<div className="font-sans text-[10px] text-muted-foreground">Cobrança #{c.numero} · enviada em {d(c.enviada_em)}</div></td>
+          <td title={n?.cliente}>{n ? alias(n.cliente, n.cnpj_destinatario) : "—"}</td><td>{n ? `${n.cidade}/${n.uf}` : "—"}</td><td>{d(row?.data_entrega)}</td>
+          <td className="text-right">{fmtNum(n?.peso, 2)}</td><td className="text-right">{fmtBRL(n?.valor)}</td>
+          <td>{n ? <DocCell nota={n} doc={doc} /> : doc?.numero ?? "—"}</td><td className="text-right">{fmtBRL(row?.valor_frete ?? item.valor)}</td>
+          <td className="text-right text-success-ink">{fmtBRL(s.recebido)}</td><td className="text-right text-destructive-ink">{fmtBRL(s.saldo)}</td>
+          <td><div className="flex flex-col items-end gap-1"><Button size="sm" disabled={busy} onClick={() => onPay(c, s.saldo)}>Dar baixa no pagamento</Button>
+            {pays.length > 0 && <div className="w-full text-left text-[10px] text-muted-foreground">{pays.map((p) => <div key={p.id} className={p.estornado ? "line-through" : ""}>{d(p.data_pagamento)} · {fmtBRL(p.valor)}{p.comprovante_path && <button className="ml-1 underline" onClick={() => onFile(p.comprovante_path)}>comprovante</button>}{p.estornado ? ` · estornado` : <button className="ml-1 underline text-destructive-ink" onClick={() => onReverse(p)}>estornar</button>}</div>)}</div>}
+          </div></td>
+        </tr>;
+      })}{!visibleLines.length && <tr><td colSpan={11} className="text-center text-muted-foreground py-6">{lines.length ? "Nenhuma nota corresponde aos filtros." : "Nenhuma cobrança aguardando pagamento."}</td></tr>}</tbody>
+    </table></div>
+  </>;
 }
 
 function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKeyValue: string; nome: string; rows: (FinRow & { raw: any })[]; data: Data; back: () => void }) {
