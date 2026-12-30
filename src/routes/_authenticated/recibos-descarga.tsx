@@ -59,7 +59,9 @@ function Receipts() {
   async function change(r: any, to: string) {
     let motivo = "";
     if (to === "cancelado") { motivo = window.prompt(`Motivo do cancelamento do recibo nº ${r.numero}:`)?.trim() ?? ""; if (!motivo) return; }
-    const res = await supabase.rpc("atualizar_recibo_descarga_cliente", { _id: r.id, _situacao: to, ...(motivo ? { _motivo: motivo } : {}) });
+    let fatura = "";
+    if (to === "cobrado") { fatura = window.prompt(`Número da fatura do recibo nº ${r.numero}:`)?.trim() ?? ""; if (!fatura) return; }
+    const res = await supabase.rpc("atualizar_recibo_descarga_cliente", { _id: r.id, _situacao: to, ...(motivo ? { _motivo: motivo } : {}), ...(fatura ? { _fatura: fatura } : {}) });
     if (res.error) toast.error(res.error.message); else { toast.success(to === "cancelado" ? "Recibo cancelado" : `Recibo marcado como ${RECEIPT_STATUS[to]?.toLowerCase()}`); qc.invalidateQueries({ queryKey: ["recibos-descarga-cliente"] }); qc.invalidateQueries({ queryKey: ["finance-dashboard-extras"] }); }
   }
   async function view(r: any) {

@@ -14,7 +14,7 @@ import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { useClientAliases } from "@/hooks/useClientAliases";
 import { applyColumnFilters, cascadeOptions, hasActiveFilters, sortRows, type ColFilters, type ColSort, type Getters } from "@/lib/column-filters";
-import { ITAMBE_UNLOAD_HEADERS, itambeLines, itambeReceipts, itambeUnloadMessage, itambeUnloadTotal, type ItambeUnloadLine } from "@/lib/itambe-billing";
+import { ITAMBE_UNLOAD_HEADERS, itambeFaturaError, itambeLines, itambeReceipts, itambeUnloadMessage, itambeUnloadTotal, type ItambeUnloadLine } from "@/lib/itambe-billing";
 import { joinDistinct } from "@/lib/supplier-billing";
 import { fmtBRL, fmtDate, fmtNum } from "@/lib/format";
 import type { FinRow } from "@/lib/billing";
@@ -113,6 +113,7 @@ export function ItambeUnloading({ rows, recibos }: { rows: Row[]; recibos: Unloa
   const [sel, setSel] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(todayBR());
+  const [fatura, setFatura] = useState("");
   const [busy, setBusy] = useState(false);
   const notes = new Map(rows.map((r) => [r.raw.notas_fiscais?.id as string, r.raw.notas_fiscais]));
   const all = itambeReceipts([...notes.keys()], recibos).sort((a, b) => a.numero - b.numero);
@@ -125,10 +126,10 @@ export function ItambeUnloading({ rows, recibos }: { rows: Row[]; recibos: Unloa
   const lines = chosen.map(lineOf);
   const message = itambeUnloadMessage(lines);
   const refresh = () => { for (const key of ["finance-billing", "recibos-descarga-cliente", "finance-dashboard-extras"]) qc.invalidateQueries({ queryKey: [key] }); };
-  async function mark(ids: string[], situacao: string, ok: string, data?: string) {
+  async function mark(ids: string[], situacao: string, ok: string, data?: string, fatura?: string) {
     setBusy(true);
     let failed = "";
-    for (const id of ids) { const r = await supabase.rpc("atualizar_recibo_descarga_cliente", { _id: id, _situacao: situacao, ...(data ? { _data: data } : {}) }); if (r.error) { failed = r.error.message; break; } }
+    for (const id of ids) { const r = await supabase.rpc("atualizar_recibo_descarga_cliente", { _id: id, _situacao: situacao, ...(data ? { _data: data } : {}), ...(fatura ? { _fatura: fatura } : {}) }); if (r.error) { failed = r.error.message; break; } }
     setBusy(false); refresh();
     if (failed) { toast.error(failed); return false; }
     toast.success(ok); return true;
@@ -145,17 +146,17 @@ export function ItambeUnloading({ rows, recibos }: { rows: Row[]; recibos: Unloa
     <div className="flex flex-wrap gap-2 items-center mb-2">
       {UNLOAD_VIEWS.map(([k, label]) => <Button key={k} size="sm" variant={view === k ? "secondary" : "ghost"} onClick={() => setView(k)}>{label} ({all.filter((r) => (r.situacao ?? "nao_cobrado") === k).length})</Button>)}
       {view === "nao_cobrado" && <><span className="ml-auto text-sm">{chosen.length} recibo(s) selecionado(s) · <b>{fmtBRL(itambeUnloadTotal(chosen))}</b></span>
-        <Button disabled={!chosen.length || busy} onClick={() => { setDate(todayBR()); setOpen(true); }}>Gerar mensagem e faturar</Button></>}
+        <Button disabled={!chosen.length || busy} onClick={() => { setDate(todayBR()); setFatura(""); setOpen(true); }}>Gerar mensagem e faturar</Button></>}
     </div>
     <div className="bg-card border rounded-md overflow-auto"><table className="table-erp min-w-max" aria-label="Recibos de descarga do Itambé">
-      <thead><tr>{view === "nao_cobrado" && <th><Checkbox aria-label="Selecionar todos os recibos" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? list.map((r) => r.id) : [])} /></th>}<th>Recibo</th><th>Data da descarga</th><th>Notas fiscais</th><th>Número de transporte</th><th>Cliente</th><th>Cidade / UF</th><th className="text-right">Valor</th>{view !== "nao_cobrado" && <th>Faturada e enviada em</th>}{view === "cobrado" && <th>Ações</th>}</tr></thead>
+      <thead><tr>{view === "nao_cobrado" && <th><Checkbox aria-label="Selecionar todos os recibos" checked={list.length > 0 && list.every((r) => sel.includes(r.id))} onCheckedChange={(v) => setSel(v === true ? list.map((r) => r.id) : [])} /></th>}<th>Recibo</th><th>Data da descarga</th><th>Notas fiscais</th><th>Número de transporte</th><th>Cliente</th><th>Cidade / UF</th><th className="text-right">Valor</th>{view !== "nao_cobrado" && <th>Faturada e enviada em</th>}{view !== "nao_cobrado" && <th>Fatura</th>}{view === "cobrado" && <th>Ações</th>}</tr></thead>
       <tbody>{list.map((r) => { const l = lineOf(r); return <tr key={r.id}>
         {view === "nao_cobrado" && <td><Checkbox aria-label={`Selecionar recibo ${r.numero}`} checked={sel.includes(r.id)} onCheckedChange={(v) => setSel(v === true ? [...sel, r.id] : sel.filter((id) => id !== r.id))} /></td>}
         <td>nº {r.numero}</td><td>{l.data}</td><td><NotaLinks notas={r.notas.filter((id) => notes.has(id)).map((id) => ({ id, numero: String(notes.get(id).numero) }))} /></td><td>{l.transporte || "—"}</td><td>{l.cliente}</td><td>{l.cidade}</td><td className="text-right">{fmtBRL(r.valor)}</td>
-        {view !== "nao_cobrado" && <td>{day(r.cobradoEm)}</td>}
+        {view !== "nao_cobrado" && <td>{day(r.cobradoEm)}</td>}{view !== "nao_cobrado" && <td>{r.fatura || "—"}</td>}
         {view === "cobrado" && <td><span className="flex gap-1"><Button size="sm" variant="outline" disabled={busy} onClick={() => mark([r.id], "recebido", `Recibo nº ${r.numero} marcado como recebido`)}>Marcar como recebida</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => mark([r.id], "nao_cobrado", `Recibo nº ${r.numero} voltou para a faturar`)}>Desfazer</Button></span></td>}
-      </tr>; })}{!list.length && <tr><td colSpan={9} className="text-center text-muted-foreground py-6">Nenhum recibo de descarga nesta situação.</td></tr>}
-      {list.length > 0 && <tr className="font-semibold"><td colSpan={view === "nao_cobrado" ? 7 : 6} className="text-right">Total</td><td className="text-right">{fmtBRL(itambeUnloadTotal(list))}</td>{view !== "nao_cobrado" && <td colSpan={view === "cobrado" ? 2 : 1} />}</tr>}</tbody>
+      </tr>; })}{!list.length && <tr><td colSpan={view === "nao_cobrado" ? 8 : view === "cobrado" ? 10 : 9} className="text-center text-muted-foreground py-6">Nenhum recibo de descarga nesta situação.</td></tr>}
+      {list.length > 0 && <tr className="font-semibold"><td colSpan={view === "nao_cobrado" ? 7 : 6} className="text-right">Total</td><td className="text-right">{fmtBRL(itambeUnloadTotal(list))}</td>{view !== "nao_cobrado" && <td colSpan={view === "cobrado" ? 3 : 2} />}</tr>}</tbody>
     </table></div>
     <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}><DialogContent className="max-w-3xl max-h-[90vh] overflow-auto"><DialogHeader><DialogTitle>Cobrança de descarga · {lines.length} recibo(s) · {fmtBRL(itambeUnloadTotal(lines))}</DialogTitle></DialogHeader>
       <div className="text-sm space-y-2">
@@ -165,8 +166,9 @@ export function ItambeUnloading({ rows, recibos }: { rows: Row[]; recibos: Unloa
         <pre aria-label="Texto da mensagem" className="whitespace-pre-wrap text-xs bg-muted rounded-md p-2 max-h-56 overflow-auto font-sans">{message.text}</pre>
         <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={copy}>Copiar mensagem com a tabela</Button><Button variant="outline" asChild><a href={`mailto:?subject=${encodeURIComponent(message.subject)}&body=${encodeURIComponent(message.text)}`}>Abrir no e-mail</a></Button></div>
         <label className="text-xs block w-44">Faturada e enviada em<Input aria-label="Faturada e enviada em" type="date" max={todayBR()} className="h-9" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="text-xs block w-64">Número da fatura<Input aria-label="Número da fatura" className="h-9" value={fatura} onChange={(e) => setFatura(e.target.value)} placeholder="Ex.: NF-e 1234" /></label>
       </div>
-      <DialogFooter><Button variant="ghost" disabled={busy} onClick={() => setOpen(false)}>Fechar</Button><Button disabled={busy || !lines.length || !date} onClick={async () => { if (await mark(chosen.map((r) => r.id), "cobrado", `${chosen.length} recibo(s) marcados como faturados e enviados`, date)) { setOpen(false); setSel([]); } }}>Marcar como faturada e enviada</Button></DialogFooter>
+      <DialogFooter><Button variant="ghost" disabled={busy} onClick={() => setOpen(false)}>Fechar</Button><Button disabled={busy || !lines.length || !date || !!itambeFaturaError(fatura)} onClick={async () => { if (await mark(chosen.map((r) => r.id), "cobrado", `${chosen.length} recibo(s) marcados como faturados e enviados`, date, fatura.trim())) { setOpen(false); setSel([]); setFatura(""); } }}>Marcar como faturada e enviada</Button></DialogFooter>
     </DialogContent></Dialog>
   </>;
 }

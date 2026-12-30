@@ -88,7 +88,7 @@ function useFinanceData(enabled: boolean) {
         all((from, to) => supabase.from("notas_dff").select("nota_id,dff,chave_cte").order("nota_id").range(from, to)),
         all((from, to) => supabase.from("frete_pallets").select("nota_id,pallets,valor_pallet,descarga").order("nota_id").range(from, to)),
         all((from, to) => supabase.from("nota_servicos").select("nota_id,descarga,diaria").order("nota_id").range(from, to)),
-        all((from, to) => supabase.from("recibos_descarga_cliente").select("id,numero,valor,situacao,data_descarga,cobrado_em,recibo_descarga_cliente_notas(nota_id)").eq("cancelado", false).order("id").range(from, to)),
+        all((from, to) => supabase.from("recibos_descarga_cliente").select("id,numero,valor,situacao,data_descarga,cobrado_em,fatura_numero,recibo_descarga_cliente_notas(nota_id)").eq("cancelado", false).order("id").range(from, to)),
         all((from, to) => supabase.from("cobranca_pagamento_itens").select("*").order("pagamento_id").order("financeiro_id").range(from, to)),
       ]);
       for (const x of [c, i, p, docs, dff, pal, srv, rec, allocations]) if (x.error) throw x.error;
@@ -96,7 +96,7 @@ function useFinanceData(enabled: boolean) {
       const branchLines = sentDocuments((c.data ?? []).filter((cb) => branchIds.has(cb.fornecedor_id)), i.data ?? [], p.data ?? [], allocations.data ?? []);
       const byFin = new Map(branchLines.flatMap((l) => l.items.map((it) => [it.financeiro_id, { pago_individual: l.saldo <= 0, pago_em: l.pagamentos.filter((p) => !p.estornado).map((p) => p.data_pagamento).sort().at(-1) ?? l.cobranca.paga_em }] as const)));
       return { fin, cobrancas: (c.data ?? []) as any[], items: (i.data ?? []).map((it) => ({ ...it, ...byFin.get(it.financeiro_id) })), pagamentos: (p.data ?? []) as any[], allocations: allocations.data ?? [], docs: new Map((docs.data ?? []).map((x: any) => [x.nota_id, x])), dff: new Map((dff.data ?? []).map((x) => [x.nota_id, { dff: x.dff, chave_cte: x.chave_cte }])), pallets: new Map((pal.data ?? []).map((x) => [x.nota_id, { pallets: x.pallets == null ? null : Number(x.pallets), valor_pallet: x.valor_pallet == null ? null : Number(x.valor_pallet), descarga: Number(x.descarga) }])),
-        services: { manual: new Map((srv.data ?? []).map((x) => [x.nota_id, { descarga: x.descarga == null ? null : Number(x.descarga), diaria: x.diaria == null ? null : Number(x.diaria) }])), recibos: ((rec.data ?? []) as any[]).map((x) => ({ id: x.id as string, numero: Number(x.numero), valor: Number(x.valor), notas: (x.recibo_descarga_cliente_notas ?? []).map((n: any) => n.nota_id as string), situacao: String(x.situacao ?? "nao_cobrado"), data: (x.data_descarga ?? null) as string | null, cobradoEm: (x.cobrado_em ?? null) as string | null })) } satisfies Services };
+        services: { manual: new Map((srv.data ?? []).map((x) => [x.nota_id, { descarga: x.descarga == null ? null : Number(x.descarga), diaria: x.diaria == null ? null : Number(x.diaria) }])), recibos: ((rec.data ?? []) as any[]).map((x) => ({ id: x.id as string, numero: Number(x.numero), valor: Number(x.valor), notas: (x.recibo_descarga_cliente_notas ?? []).map((n: any) => n.nota_id as string), situacao: String(x.situacao ?? "nao_cobrado"), data: (x.data_descarga ?? null) as string | null, cobradoEm: (x.cobrado_em ?? null) as string | null, fatura: String(x.fatura_numero ?? "") })) } satisfies Services };
     },
   });
 }

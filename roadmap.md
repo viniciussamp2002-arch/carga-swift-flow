@@ -344,3 +344,8 @@
 - [x] Coluna CT-e / NFS-e virou campo de digitação por linha agrupada, mostrando o já atribuído; Descarga ficou só informativa (não soma no frete).
 - [x] Aba "Descargas cobradas por fora": junta recibos, soma, gera mensagem com tabela, marca como faturada e enviada, recebida ou desfaz, usando a situação já existente do recibo.
 - [x] Conferido no computador/celular com respostas simuladas; nenhum recibo real alterado. Texto da mensagem aguardando revisão do dono; envio real de e-mail não exercitado.
+
+## Itambé: número da fatura na descarga por fora — 30/12/2026
+- [x] Campo "Número da fatura" no diálogo de faturamento, obrigatório; número guardado no recibo, mostrado na lista de faturadas e enviadas e limpo ao desfazer.
+- [x] Regra aplicada também na tela de Recibos de Descarga; banco recusa marcar como cobrado sem o número.
+- [x] 7 testes do Itambé passaram; diálogo, coluna Fatura e desfazer conferidos no computador/celular com respostas simuladas. Nenhum recibo real alterado.

@@ -3630,6 +3630,7 @@ export type Database = {
           created_by: string
           created_by_nome: string
           data_descarga: string
+          fatura_numero: string
           id: string
           leitura: NonNullable<Json>
           numero: number
@@ -3650,6 +3651,7 @@ export type Database = {
           created_by: string
           created_by_nome?: string
           data_descarga: string
+          fatura_numero?: string
           id?: string
           leitura?: NonNullable<Json>
           numero?: never
@@ -3669,6 +3671,7 @@ export type Database = {
           created_by?: string
           created_by_nome?: string
           data_descarga?: string
+          fatura_numero?: string
           id?: string
           leitura?: NonNullable<Json>
           numero?: never
@@ -4011,6 +4014,7 @@ export type Database = {
       atualizar_recibo_descarga_cliente: {
         Args: {
           _data?: string
+          _fatura?: string
           _id: string
           _motivo?: string
           _situacao: string

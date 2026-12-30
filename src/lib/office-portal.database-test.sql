@@ -47,9 +47,13 @@ BEGIN
    rejected:=false;
    BEGIN PERFORM public.registrar_recibo_descarga_cliente(gen_random_uuid(),jsonb_build_object('valor',10,'data_descarga',current_date+5)); EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%futura%' THEN rejected:=true; ELSE RAISE; END IF; END;
    IF NOT rejected THEN RAISE EXCEPTION 'Future date accepted'; END IF;
-   PERFORM public.atualizar_recibo_descarga_cliente(rec,'cobrado');
+   rejected:=false;
+   BEGIN PERFORM public.atualizar_recibo_descarga_cliente(rec,'cobrado'); EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%fatura%' THEN rejected:=true; ELSE RAISE; END IF; END;
+   IF NOT rejected THEN RAISE EXCEPTION 'Cobrado accepted without invoice number'; END IF;
+   PERFORM public.atualizar_recibo_descarga_cliente(rec,'cobrado',NULL,NULL,'FAT-0001');
+   IF (SELECT fatura_numero FROM recibos_descarga_cliente WHERE id=rec)<>'FAT-0001' THEN RAISE EXCEPTION 'Invoice number not stored'; END IF;
    PERFORM public.atualizar_recibo_descarga_cliente(rec,'recebido');
-   IF NOT EXISTS(SELECT 1 FROM recibos_descarga_cliente WHERE id=rec AND situacao='recebido' AND cobrado_em IS NOT NULL AND recebido_em IS NOT NULL) THEN RAISE EXCEPTION 'Receipt situation dates missing'; END IF;
+   IF NOT EXISTS(SELECT 1 FROM recibos_descarga_cliente WHERE id=rec AND situacao='recebido' AND cobrado_em IS NOT NULL AND recebido_em IS NOT NULL AND fatura_numero='FAT-0001') THEN RAISE EXCEPTION 'Receipt situation dates missing'; END IF;
    IF (SELECT count(*) FROM historico WHERE entidade_id=rec AND user_id=uid)<3 THEN RAISE EXCEPTION 'Receipt history missing'; END IF;
 
    -- a caller without office access is refused everywhere

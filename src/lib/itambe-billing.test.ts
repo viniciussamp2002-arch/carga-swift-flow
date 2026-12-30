@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isItambeSupplier, itambeLines, itambeReceipts, itambeUnloadMessage, itambeUnloadTotal } from "./itambe-billing";
+import { isItambeSupplier, itambeLines, itambeReceipts, itambeFaturaError, itambeUnloadMessage, itambeUnloadTotal } from "./itambe-billing";
 
 describe("Itambé grouped presentation", () => {
   it("keeps notes of the saved import in one line", () => {
@@ -25,6 +25,12 @@ describe("Itambé unloading billed apart from freight", () => {
   });
   it("sums five receipts into one charge", () => {
     expect(itambeUnloadTotal([10.1, 20.2, 30.3, 40.4, 50.05].map((v, i) => line(i, v)))).toBe(151.05);
+  });
+  it("requires the invoice number before the receipts are billed", () => {
+    expect(itambeFaturaError("")).toBe("Informe o número da fatura");
+    expect(itambeFaturaError("   ")).toBe("Informe o número da fatura");
+    expect(itambeFaturaError(null)).toBe("Informe o número da fatura");
+    expect(itambeFaturaError("NF-e 1234")).toBeNull();
   });
   it("writes the message with one table row per receipt and the total", () => {
     const m = itambeUnloadMessage([line(7, 120), line(8, 80.5)]);

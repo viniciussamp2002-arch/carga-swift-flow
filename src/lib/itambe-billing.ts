@@ -33,6 +33,11 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 export const ITAMBE_UNLOAD_HEADERS = ["Recibo", "Data da descarga", "Notas fiscais", "Nº transporte", "Cliente", "Cidade / UF", "Valor"];
 
 /** Ready e-mail for the unloading receipts billed apart: plain text for any mail app and HTML so the table pastes as a table. */
+/** The unloading charge is only issued with a document number: it identifies the billing to the client. */
+export function itambeFaturaError(fatura: string | null | undefined) {
+  return (fatura ?? "").trim() === "" ? "Informe o número da fatura" : null;
+}
+
 export function itambeUnloadMessage(lines: ItambeUnloadLine[]) {
   const total = fmtBRL(itambeUnloadTotal(lines));
   const cells = (l: ItambeUnloadLine) => [String(l.recibo), l.data, l.notas, l.transporte || "—", l.cliente, l.cidade, fmtBRL(l.valor)];

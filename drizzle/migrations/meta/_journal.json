@@ -841,6 +841,13 @@
       "when": 1798653289041,
       "tag": "0119_rancheiro_cobranca_por_romaneio_boleto",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798654836491,
+      "tag": "0120_itambe_descarga_fatura_numero",
+      "breakpoints": true
     }
   ]
 }
