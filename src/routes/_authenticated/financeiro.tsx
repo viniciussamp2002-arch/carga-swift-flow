@@ -431,7 +431,7 @@ function SupplierArea({ supplierKeyValue, nome, rows, data, back }: { supplierKe
       {isItambe && <TabBtn k="descarga" label="Descargas cobradas por fora" n={itambeReceipts(mine.map((r) => r.raw.notas_fiscais?.id), data.services.recibos).filter((r) => r.situacao === "nao_cobrado").length} />}
     </div>
     {tab === "pendente" && isBanzeiro && <BanzeiroPending rows={pend} price={num(forn?.valor_volume)} services={data.services} supplier={{ nome, cnpj: forn?.cnpj ?? supplierCnpj ?? null, endereco: forn?.endereco ?? null, contatos: forn?.contatos ?? null, cidade: forn?.cidade ?? null, uf: forn?.uf ?? null }} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} />}
-    {tab === "pendente" && isItambe && <ItambePending rows={mine.filter((r) => stageOf(r) === "pendente")} docs={data.docs} services={data.services} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
+    {tab === "pendente" && isItambe && <ItambePending rows={mine.filter((r) => stageOf(r) === "pendente")} docs={data.docs} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
     {tab === "descarga" && isItambe && <ItambeUnloading rows={mine} recibos={data.services.recibos} />}
     {tab === "pendente" && isRancheiro && <RancheiroPending rows={mine} stageOf={stageOf} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
     {tab === "pendente" && layout === "piracanjuba" && <PiracanjubaPending rows={mine} stageOf={stageOf} docs={data.docs} dff={data.dff} cnpj={supplierCnpj} sel={sel} setSel={setSel} busy={busy} onSend={() => setSend(true)} onMemory={setMemory} />}
